@@ -396,7 +396,13 @@ export function validateCommandArguments(command: Command) {
   const schema = schemas[command.action];
   if (!schema) throw new HttpError(400, "Unsupported command.");
   const parsed = schema.safeParse(command.args);
-  if (!parsed.success)
-    throw new HttpError(400, "Check the required fields and values.");
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const where = issue?.path.length ? ` (${issue.path.join(".")})` : "";
+    throw new HttpError(
+      400,
+      `Check the form: ${issue?.message ?? "invalid input"}${where}`,
+    );
+  }
   command.args = parsed.data as unknown[];
 }
