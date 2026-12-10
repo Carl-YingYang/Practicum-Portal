@@ -455,87 +455,125 @@ export function ImportUsersSheet({
     setPhase("creating");
     try {
       const results: CreatedRecord[] = [];
+      const failures: { name: string; email: string; reason: string }[] = [];
       // First pass: create supervisors so we can match them by name when
       // creating students in the second pass.
       const updatedSupervisors = [...supervisors];
       for (const row of validRows) {
         if (row.role !== "supervisor") continue;
-        const companyId =
-          matchCompany(row.companyName, companies) ??
-          (row.companyName.trim()
-            ? upsertCompany({ name: row.companyName })
-            : "");
-        const result = createSupervisor({
-          name: row.name,
-          email: row.email,
-          companyId,
-          title: row.title || "Supervisor",
-          department: (row.department as Supervisor["department"]) || "Other",
-          capacity: 5,
-        });
-        // Read back the freshly-created supervisor to capture the auto-generated idNumber.
-        const created2 = useAppStore
-          .getState()
-          .supervisors.find((s) => s.id === result.supervisorId);
-        updatedSupervisors.push(created2!);
-        results.push({
-          name: row.name,
-          email: row.email,
-          role: "supervisor",
-          idNumber: result.idNumber,
-          tempPassword: result.tempPassword,
-          recordId: result.supervisorId,
-          supervisorAssigned: null,
-        });
+        try {
+          const companyId =
+            matchCompany(row.companyName, companies) ??
+            (row.companyName.trim()
+              ? upsertCompany({ name: row.companyName })
+              : "");
+          const result = createSupervisor({
+            name: row.name,
+            email: row.email,
+            companyId,
+            title: row.title || "Supervisor",
+            department: (row.department as Supervisor["department"]) || "Other",
+            capacity: 5,
+          });
+          // Read back the freshly-created supervisor to capture the auto-generated idNumber.
+          const created2 = useAppStore
+            .getState()
+            .supervisors.find((s) => s.id === result.supervisorId);
+          updatedSupervisors.push(created2!);
+          results.push({
+            name: row.name,
+            email: row.email,
+            role: "supervisor",
+            idNumber: result.idNumber,
+            tempPassword: result.tempPassword,
+            recordId: result.supervisorId,
+            supervisorAssigned: null,
+          });
+        } catch (error) {
+          failures.push({
+            name: row.name,
+            email: row.email,
+            reason:
+              error instanceof Error
+                ? error.message
+                : "Could not create this account.",
+          });
+        }
       }
       // Second pass: create students, resolving the supervisor reference.
       for (const row of validRows) {
         if (row.role !== "student") continue;
-        const companyId =
-          matchCompany(row.companyName, companies) ??
-          (row.companyName.trim()
-            ? upsertCompany({ name: row.companyName })
-            : "");
-        const supervisorId = matchSupervisor(
-          row.supervisorRef,
-          updatedSupervisors,
-        );
-        const result = createStudent({
-          studentNumber: row.studentNumber,
-          name: row.name,
-          email: row.email,
-          course: row.course,
-          requiredHours: Number(row.requiredHours) || 300,
-          companyId,
-          supervisorId,
-          position: "Intern",
-          department: "Other",
-        });
-        const assignedId = useAppStore
-          .getState()
-          .students.find((s) => s.id === result.studentId)?.supervisorId;
-        const sup = assignedId
-          ? updatedSupervisors.find((s) => s.id === assignedId)
-          : null;
-        results.push({
-          name: row.name,
-          email: row.email,
-          role: "student",
-          idNumber: result.idNumber,
-          tempPassword: result.tempPassword,
-          recordId: result.studentId,
-          supervisorAssigned: sup?.name ?? null,
-        });
+        try {
+          const companyId =
+            matchCompany(row.companyName, companies) ??
+            (row.companyName.trim()
+              ? upsertCompany({ name: row.companyName })
+              : "");
+          const supervisorId = matchSupervisor(
+            row.supervisorRef,
+            updatedSupervisors,
+          );
+          const result = createStudent({
+            studentNumber: row.studentNumber,
+            name: row.name,
+            email: row.email,
+            course: row.course,
+            requiredHours: Number(row.requiredHours) || 300,
+            companyId,
+            supervisorId,
+            position: "Intern",
+            department: "Other",
+          });
+          const assignedId = useAppStore
+            .getState()
+            .students.find((s) => s.id === result.studentId)?.supervisorId;
+          const sup = assignedId
+            ? updatedSupervisors.find((s) => s.id === assignedId)
+            : null;
+          results.push({
+            name: row.name,
+            email: row.email,
+            role: "student",
+            idNumber: result.idNumber,
+            tempPassword: result.tempPassword,
+            recordId: result.studentId,
+            supervisorAssigned: sup?.name ?? null,
+          });
+        } catch (error) {
+          failures.push({
+            name: row.name,
+            email: row.email,
+            reason:
+              error instanceof Error
+                ? error.message
+                : "Could not create this account.",
+          });
+        }
       }
-      await flushChanges();
-      setCreated(results);
-      setPhase("results");
-      toast.success(
-        `Imported ${results.length} user${results.length === 1 ? "" : "s"}`,
-        {
-          description: "Passwords are shown once — export them now to share.",
-        },
-      );
+      if (results.length) {
+        await flushChanges();
+        setCreated(results);
+        setPhase("results");
+        toast.success(
+          `Imported ${results.length} user${results.length === 1 ? "" : "s"}`,
+          {
+            description: "Passwords are shown once — export them now to share.",
+          },
+        );
+      } else {
+        setPhase("input");
+      }
+      if (failures.length)
+        toast.error(
+          results.length
+            ? `${failures.length} of ${validRows.length} rows could not be imported`
+            : "No accounts were imported",
+          {
+            description: failures
+              .map((f) => `${f.name} (${f.email}): ${f.reason}`)
+              .join(" · "),
+          },
+        );
     } catch (error) {
       toast.error(
         error instanceof Error

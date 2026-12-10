@@ -282,51 +282,76 @@ export function BulkCreateUsers() {
     setCreating(true);
     try {
       const results: CreatedAccount[] = [];
+      const failures: { name: string; email: string; reason: string }[] = [];
       for (const row of validRows) {
-        if (row.role === "student") {
-          const res = createStudent({
-            studentNumber: row.studentNumber.trim(),
+        try {
+          if (row.role === "student") {
+            const res = createStudent({
+              studentNumber: row.studentNumber.trim(),
+              name: row.name.trim(),
+              email: row.email.trim(),
+              course: row.course.trim(),
+              requiredHours: Number(row.requiredHours),
+              companyId: defaultCompanyId,
+              supervisorId: null,
+              position: "Intern",
+              department: defaultDepartment,
+            });
+            results.push({
+              name: row.name.trim(),
+              email: row.email.trim(),
+              role: "student",
+              idNumber: row.studentNumber.trim(),
+              tempPassword: res.tempPassword,
+              recordId: res.studentId,
+            });
+          } else if (row.role === "supervisor") {
+            const res = createSupervisor({
+              name: row.name.trim(),
+              email: row.email.trim(),
+              companyId: defaultCompanyId,
+              title: "Supervisor",
+              department: defaultDepartment,
+            });
+            results.push({
+              name: row.name.trim(),
+              email: row.email.trim(),
+              role: "supervisor",
+              idNumber: "—",
+              tempPassword: res.tempPassword,
+              recordId: res.supervisorId,
+            });
+          }
+        } catch (error) {
+          failures.push({
             name: row.name.trim(),
             email: row.email.trim(),
-            course: row.course.trim(),
-            requiredHours: Number(row.requiredHours),
-            companyId: defaultCompanyId,
-            supervisorId: null,
-            position: "Intern",
-            department: defaultDepartment,
-          });
-          results.push({
-            name: row.name.trim(),
-            email: row.email.trim(),
-            role: "student",
-            idNumber: row.studentNumber.trim(),
-            tempPassword: res.tempPassword,
-            recordId: res.studentId,
-          });
-        } else if (row.role === "supervisor") {
-          const res = createSupervisor({
-            name: row.name.trim(),
-            email: row.email.trim(),
-            companyId: defaultCompanyId,
-            title: "Supervisor",
-            department: defaultDepartment,
-          });
-          results.push({
-            name: row.name.trim(),
-            email: row.email.trim(),
-            role: "supervisor",
-            idNumber: "—",
-            tempPassword: res.tempPassword,
-            recordId: res.supervisorId,
+            reason:
+              error instanceof Error
+                ? error.message
+                : "Could not create this account.",
           });
         }
       }
-      await flushChanges();
-      setCreated(results);
-      setPhase("results");
-      toast.success(`Created ${results.length} users`, {
-        description: "Credentials are shown once — export them now.",
-      });
+      if (results.length) {
+        await flushChanges();
+        setCreated(results);
+        setPhase("results");
+        toast.success(`Created ${results.length} users`, {
+          description: "Credentials are shown once — export them now.",
+        });
+      }
+      if (failures.length)
+        toast.error(
+          results.length
+            ? `${failures.length} of ${validRows.length} rows could not be created`
+            : "No accounts were created",
+          {
+            description: failures
+              .map((f) => `${f.name} (${f.email}): ${f.reason}`)
+              .join(" · "),
+          },
+        );
     } catch (error) {
       toast.error(
         error instanceof Error
