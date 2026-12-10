@@ -107,25 +107,36 @@ export async function jsonBody(request: Request) {
   }
 }
 export function failure(error: unknown) {
-  const status = error instanceof HttpError ? error.status : 500;
-  if (!(error instanceof HttpError)) {
-    const code =
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      typeof error.code === "string"
-        ? error.code
-        : "UNEXPECTED";
-    console.error("[Portal] request failed:", code);
+  if (error instanceof HttpError)
+    return Response.json({ error: error.message }, { status: error.status });
+  const name = error instanceof Error ? error.name : "";
+  const isPrisma = name.startsWith("PrismaClient");
+  const code =
+    error && typeof error === "object" && "code" in error && typeof error.code === "string"
+      ? error.code
+      : undefined;
+  // Prisma messages can echo the data being saved (including password hashes),
+  // so they are never logged; only the error name, code and metadata are.
+  if (isPrisma) {
+    const meta =
+      error && typeof error === "object" && "meta" in error ? error.meta : undefined;
+    console.error("[Portal] request failed:", name, code, meta);
+  } else if (error instanceof Error) {
+    console.error("[Portal] request failed:", error.stack);
+  } else {
+    console.error("[Portal] request failed:", error);
   }
-  // Do not expose Prisma messages, passwords, connection strings or stack traces.
+  if (isPrisma && code === "P2002")
+    return Response.json(
+      {
+        error:
+          "That value is already used by another record, for example an email address.",
+      },
+      { status: 409 },
+    );
+  // Do not expose Prisma messages, connection strings or stack traces to clients.
   return Response.json(
-    {
-      error:
-        error instanceof HttpError
-          ? error.message
-          : "The server could not save this request. Check database setup and try again.",
-    },
-    { status },
+    { error: "The server could not save this request. Please try again." },
+    { status: 500 },
   );
 }
