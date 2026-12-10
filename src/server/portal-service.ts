@@ -6,6 +6,7 @@ import {
 import type { Prisma, PortalAccount } from "@prisma/client";
 import { db } from "./database";
 import { HttpError, hashPassword } from "./security";
+import { DomainError } from "@/domain/errors";
 import { createPortalStore } from "@/domain/portal/engine";
 import {
   snapshot,
@@ -167,10 +168,18 @@ export async function executeCommand(account: PortalAccount, body: unknown) {
         ) => unknown;
         try {
           action(...command.args);
-        } catch {
+        } catch (error) {
+          if (error instanceof HttpError) throw error;
+          if (error instanceof DomainError)
+            throw new HttpError(409, error.message);
+          console.error(
+            "[Portal] command failed:",
+            command.action,
+            error instanceof Error ? error.stack : error,
+          );
           throw new HttpError(
-            409,
-            "The change could not be applied. Check for duplicate emails or invalid values.",
+            500,
+            "This change could not be applied. Please try again.",
           );
         }
         const next = snapshot(store.getState());
