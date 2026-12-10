@@ -180,17 +180,26 @@ export function SupervisorForm({
       companyCreated = !beforeIds.has(resolveCompanyId);
     }
     if (isEdit && existing) {
-      updateSupervisor(existing.id, {
-        name: name.trim(),
-        email: email.trim(),
-        companyId: resolveCompanyId,
-        title: title.trim(),
-        department: department as Department,
-        capacity: Number(capacity),
-        phone: phone.trim() || undefined,
-        salutation: salutation.trim() || undefined,
-        schoolYear: schoolYear.trim() || undefined,
-      });
+      try {
+        updateSupervisor(existing.id, {
+          name: name.trim(),
+          email: email.trim(),
+          companyId: resolveCompanyId,
+          title: title.trim(),
+          department: department as Department,
+          capacity: Number(capacity),
+          phone: phone.trim() || undefined,
+          salutation: salutation.trim() || undefined,
+          schoolYear: schoolYear.trim() || undefined,
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not save. Please try again.",
+        );
+        return;
+      }
       if (companyCreated) {
         toast.success("Company added", {
           description: `New company record created for “${trimmedCompany}”.`,
@@ -211,17 +220,27 @@ export function SupervisorForm({
         toast.error("Company is required.");
         return;
       }
-      const result = createSupervisor({
-        name: name.trim(),
-        email: email.trim(),
-        companyId: resolveCompanyId,
-        title: title.trim(),
-        department: department as Department,
-        capacity: Number(capacity),
-        phone: phone.trim() || undefined,
-        salutation: salutation.trim() || undefined,
-        schoolYear: schoolYear.trim() || undefined,
-      });
+      let result: ReturnType<typeof createSupervisor>;
+      try {
+        result = createSupervisor({
+          name: name.trim(),
+          email: email.trim(),
+          companyId: resolveCompanyId,
+          title: title.trim(),
+          department: department as Department,
+          capacity: Number(capacity),
+          phone: phone.trim() || undefined,
+          salutation: salutation.trim() || undefined,
+          schoolYear: schoolYear.trim() || undefined,
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not save. Please try again.",
+        );
+        return;
+      }
       if (companyCreated) {
         toast.success("Company added", {
           description: `New company record created for “${trimmedCompany}”.`,

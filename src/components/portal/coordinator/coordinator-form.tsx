@@ -135,24 +135,43 @@ export function CoordinatorForm({
       }
     }
     if (isEdit && existing) {
-      updateCoordinator(existing.id, {
-        name: name.trim(),
-        email: email.trim(),
-        title: title.trim(),
-        department,
-      });
+      try {
+        updateCoordinator(existing.id, {
+          name: name.trim(),
+          email: email.trim(),
+          title: title.trim(),
+          department,
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not save. Please try again.",
+        );
+        return;
+      }
       await flushChanges();
       toast.success("Coordinator updated", {
         description: `${name} saved.`,
       });
       navigate("coordinator.user-management");
     } else {
-      const result = createCoordinator({
-        name: name.trim(),
-        email: email.trim(),
-        title: title.trim(),
-        department,
-      });
+      let result: ReturnType<typeof createCoordinator>;
+      try {
+        result = createCoordinator({
+          name: name.trim(),
+          email: email.trim(),
+          title: title.trim(),
+          department,
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not save. Please try again.",
+        );
+        return;
+      }
       await flushChanges();
       setCreatedCreds({
         name: name.trim(),

@@ -396,42 +396,51 @@ export function BulkCreateUsers() {
       return;
     }
     let result: CreatedAccount;
-    if (qaRole === "student") {
-      const res = createStudent({
-        studentNumber: qaStudentNumber.trim(),
-        name: qaName.trim(),
-        email: qaEmail.trim(),
-        course: qaCourse.trim(),
-        requiredHours: Number(qaRequiredHours),
-        companyId: defaultCompanyId,
-        supervisorId: null,
-        position: "Intern",
-        department: defaultDepartment,
-      });
-      result = {
-        name: qaName.trim(),
-        email: qaEmail.trim(),
-        role: "student",
-        idNumber: qaStudentNumber.trim(),
-        tempPassword: res.tempPassword,
-        recordId: res.studentId,
-      };
-    } else {
-      const res = createSupervisor({
-        name: qaName.trim(),
-        email: qaEmail.trim(),
-        companyId: defaultCompanyId,
-        title: "Supervisor",
-        department: defaultDepartment,
-      });
-      result = {
-        name: qaName.trim(),
-        email: qaEmail.trim(),
-        role: "supervisor",
-        idNumber: "—",
-        tempPassword: res.tempPassword,
-        recordId: res.supervisorId,
-      };
+    try {
+      if (qaRole === "student") {
+        const res = createStudent({
+          studentNumber: qaStudentNumber.trim(),
+          name: qaName.trim(),
+          email: qaEmail.trim(),
+          course: qaCourse.trim(),
+          requiredHours: Number(qaRequiredHours),
+          companyId: defaultCompanyId,
+          supervisorId: null,
+          position: "Intern",
+          department: defaultDepartment,
+        });
+        result = {
+          name: qaName.trim(),
+          email: qaEmail.trim(),
+          role: "student",
+          idNumber: qaStudentNumber.trim(),
+          tempPassword: res.tempPassword,
+          recordId: res.studentId,
+        };
+      } else {
+        const res = createSupervisor({
+          name: qaName.trim(),
+          email: qaEmail.trim(),
+          companyId: defaultCompanyId,
+          title: "Supervisor",
+          department: defaultDepartment,
+        });
+        result = {
+          name: qaName.trim(),
+          email: qaEmail.trim(),
+          role: "supervisor",
+          idNumber: "—",
+          tempPassword: res.tempPassword,
+          recordId: res.supervisorId,
+        };
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not save. Please try again.",
+      );
+      return;
     }
     try {
       await flushChanges();

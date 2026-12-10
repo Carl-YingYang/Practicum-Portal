@@ -249,21 +249,30 @@ export function StudentForm({
       companyCreated = !beforeIds.has(resolvedCompanyId);
     }
     if (isEdit && existing) {
-      updateStudent(existing.id, {
-        name: name.trim(),
-        email: email.trim(),
-        course,
-        section: section.trim() || undefined,
-        schoolYear: schoolYear.trim() || undefined,
-        requiredHours: Number(requiredHours),
-        companyId: resolvedCompanyId,
-        supervisorId: supId,
-        position: resolvedPosition,
-        department: resolvedDepartment,
-        startDate: startDateIso,
-        endDate: endDateIso,
-        workMode,
-      });
+      try {
+        updateStudent(existing.id, {
+          name: name.trim(),
+          email: email.trim(),
+          course,
+          section: section.trim() || undefined,
+          schoolYear: schoolYear.trim() || undefined,
+          requiredHours: Number(requiredHours),
+          companyId: resolvedCompanyId,
+          supervisorId: supId,
+          position: resolvedPosition,
+          department: resolvedDepartment,
+          startDate: startDateIso,
+          endDate: endDateIso,
+          workMode,
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not save. Please try again.",
+        );
+        return;
+      }
       if (companyCreated) {
         toast.success("Company added", {
           description: `New company record created for “${trimmedCompany}”.`,
@@ -279,22 +288,32 @@ export function StudentForm({
       });
       navigate("coordinator.student-view", { studentId: existing.id });
     } else {
-      const result = createStudent({
-        studentNumber: studentNumber.trim(),
-        name: name.trim(),
-        email: email.trim(),
-        course,
-        section: section.trim() || undefined,
-        schoolYear: schoolYear.trim() || undefined,
-        requiredHours: Number(requiredHours),
-        companyId: resolvedCompanyId,
-        supervisorId: supId,
-        position: resolvedPosition,
-        department: resolvedDepartment,
-        startDate: startDateIso,
-        endDate: endDateIso,
-        workMode,
-      });
+      let result: ReturnType<typeof createStudent>;
+      try {
+        result = createStudent({
+          studentNumber: studentNumber.trim(),
+          name: name.trim(),
+          email: email.trim(),
+          course,
+          section: section.trim() || undefined,
+          schoolYear: schoolYear.trim() || undefined,
+          requiredHours: Number(requiredHours),
+          companyId: resolvedCompanyId,
+          supervisorId: supId,
+          position: resolvedPosition,
+          department: resolvedDepartment,
+          startDate: startDateIso,
+          endDate: endDateIso,
+          workMode,
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not save. Please try again.",
+        );
+        return;
+      }
       if (companyCreated) {
         toast.success("Company added", {
           description: `New company record created for “${trimmedCompany}”.`,
