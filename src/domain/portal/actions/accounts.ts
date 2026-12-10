@@ -209,12 +209,57 @@ export function createAccountsActions(
       // personal password on first login. The User ID remains their student number.
       return { studentId: id, tempPassword, idNumber: input.studentNumber };
     },
-    updateStudent: (id, input) =>
+    updateStudent: (id, input) => {
+      const state = get();
+      const target = state.students.find((st) => st.id === id);
+      if (!target) throw new DomainError("Student not found.");
+      const email = input.email?.trim().toLowerCase();
+      if (
+        email &&
+        accountUsers(state).some(
+          (user) =>
+            (user.studentId ?? user.supervisorId ?? user.coordinatorId) !==
+              id && user.email.trim().toLowerCase() === email,
+        )
+      )
+        throw new DomainError("An account already uses this email address.");
+      // Reassignment must respect the same eligibility rules as creation;
+      // silently saving an invalid mentor would hide the mistake. Keeping the
+      // current supervisor never blocks unrelated edits.
+      if (input.supervisorId && input.supervisorId !== target.supervisorId) {
+        const candidate = state.supervisors.find(
+          (sup) => sup.id === input.supervisorId,
+        );
+        if (!candidate) throw new DomainError("Choose an existing supervisor.");
+        if (
+          candidate.status !== "active" ||
+          candidate.accountStatus === "disabled"
+        )
+          throw new DomainError(
+            "This supervisor is not available for new assignments.",
+          );
+        const load = state.students.filter(
+          (s) =>
+            s.supervisorId === candidate.id &&
+            s.status === "active" &&
+            s.id !== id,
+        ).length;
+        if (load >= candidate.capacity)
+          throw new DomainError(
+            `${candidate.name} already mentors the maximum of ${candidate.capacity} active students.`,
+          );
+        const companyId = input.companyId ?? target.companyId;
+        if (companyId && companyId !== candidate.companyId)
+          throw new DomainError(
+            "The student's company does not match this supervisor's company.",
+          );
+      }
       set((s) => ({
         students: s.students.map((st) =>
           st.id === id ? { ...st, ...input } : st,
         ),
-      })),
+      }));
+    },
     createSupervisor: (input) => {
       const duplicate = accountUsers(get()).find(
         (user) =>
@@ -258,12 +303,26 @@ export function createAccountsActions(
       }));
       return { supervisorId: id, tempPassword, idNumber };
     },
-    updateSupervisor: (id, input) =>
+    updateSupervisor: (id, input) => {
+      const state = get();
+      const target = state.supervisors.find((sup) => sup.id === id);
+      if (!target) throw new DomainError("Supervisor not found.");
+      const email = input.email?.trim().toLowerCase();
+      if (
+        email &&
+        accountUsers(state).some(
+          (user) =>
+            (user.studentId ?? user.supervisorId ?? user.coordinatorId) !==
+              id && user.email.trim().toLowerCase() === email,
+        )
+      )
+        throw new DomainError("An account already uses this email address.");
       set((s) => ({
         supervisors: s.supervisors.map((sup) =>
           sup.id === id ? { ...sup, ...input } : sup,
         ),
-      })),
+      }));
+    },
     upsertCompany: (input) => {
       const name = input.name.trim();
       if (!name) return "";
@@ -348,11 +407,25 @@ export function createAccountsActions(
       }));
       return { coordinatorId: id, tempPassword, idNumber };
     },
-    updateCoordinator: (id, input) =>
+    updateCoordinator: (id, input) => {
+      const state = get();
+      const target = state.coordinators.find((c) => c.id === id);
+      if (!target) throw new DomainError("Coordinator not found.");
+      const email = input.email?.trim().toLowerCase();
+      if (
+        email &&
+        accountUsers(state).some(
+          (user) =>
+            (user.studentId ?? user.supervisorId ?? user.coordinatorId) !==
+              id && user.email.trim().toLowerCase() === email,
+        )
+      )
+        throw new DomainError("An account already uses this email address.");
       set((s) => ({
         coordinators: s.coordinators.map((c) =>
           c.id === id ? { ...c, ...input } : c,
         ),
-      })),
+      }));
+    },
   };
 }
