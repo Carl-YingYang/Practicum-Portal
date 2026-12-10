@@ -9,6 +9,8 @@ export function schoolBudget() {
     (Number.isFinite(mb) && mb >= 1 && mb <= 102400 ? mb : 512) * 1024 * 1024
   );
 }
+/** Byte usage is tracked with size metadata columns: the file contents
+ * themselves live in the private Supabase Storage bucket, not in PostgreSQL. */
 export async function storageUsage(
   schoolId: string,
   tx: Prisma.TransactionClient = db,
@@ -18,10 +20,19 @@ export async function storageUsage(
     _sum: { size: true },
     _count: true,
   });
-  const rows = await tx.$queryRaw<{ bytes: bigint | number }[]>`
-    SELECT COALESCE((SELECT SUM(COALESCE(length(wordBytes),0) + COALESCE(length(exampleBytes),0)) FROM PracticumTemplate WHERE schoolId=${schoolId}),0)
-    + COALESCE((SELECT SUM(length(v.wordBytes) + COALESCE(length(v.exampleBytes),0)) FROM PracticumTemplateVersion v JOIN PracticumTemplate t ON t.id=v.templateId WHERE t.schoolId=${schoolId}),0) AS bytes`;
-  const templateBytes = Number(rows[0]?.bytes ?? 0);
+  const templates = await tx.practicumTemplate.aggregate({
+    where: { schoolId },
+    _sum: { wordSize: true, exampleSize: true },
+  });
+  const versions = await tx.practicumTemplateVersion.aggregate({
+    where: { template: { schoolId } },
+    _sum: { wordSize: true, exampleSize: true },
+  });
+  const templateBytes =
+    (templates._sum.wordSize ?? 0) +
+    (templates._sum.exampleSize ?? 0) +
+    (versions._sum.wordSize ?? 0) +
+    (versions._sum.exampleSize ?? 0);
   return {
     usedBytes: (assets._sum.size ?? 0) + templateBytes,
     reportBytes: assets._sum.size ?? 0,

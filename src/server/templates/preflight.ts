@@ -8,6 +8,7 @@ import type { PortalData } from "@/domain/portal/snapshot";
 import { accountUsers } from "@/lib/prototype";
 import { buildMappedWord, inspectTemplateWord } from "./word";
 import { draft, professor } from "./service";
+import { getObject } from "@/server/storage/object-store";
 import { HttpError } from "@/server/security";
 export async function buildFormatSample(
   source: Uint8Array,
@@ -172,17 +173,18 @@ export async function templatePreflight(
       409,
       "Template changed. Save and check the latest draft.",
     );
-  if (!r.wordBytes)
+  if (!r.wordKey)
     throw new HttpError(400, "Upload a blank Word format first.");
   const { data } = await professor(account),
     content = JSON.parse(r.draftJson) as TemplateContent;
-  const result = await buildFormatSample(r.wordBytes, content, data);
+  const wordBytes = await getObject(r.wordKey);
+  const result = await buildFormatSample(wordBytes, content, data);
   return {
     ...result,
     revision: r.revision,
     signature: createHash("sha256")
       .update(r.draftJson)
-      .update(r.wordBytes)
+      .update(wordBytes)
       .digest("hex"),
   };
 }

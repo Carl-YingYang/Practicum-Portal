@@ -417,8 +417,9 @@ const { startServer } = require("./server-harness.cjs");
     );
 
     // The screenshot's modal header must reserve a full close target.
+    // The sidebar entry was renamed to "Form Library"; the flow is unchanged.
     await page
-      .getByRole("button", { name: "Forms", exact: true })
+      .getByRole("button", { name: "Form Library", exact: true })
       .first()
       .click();
     await page

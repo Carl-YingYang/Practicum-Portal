@@ -2,6 +2,7 @@ import type { PortalAccount } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { createHash } from "node:crypto";
 import { reserveStorage, REPORT_STORAGE_BYTES } from "@/server/storage";
+import { newObjectKey, putObject, deleteObject } from "@/server/storage/object-store";
 import { normalizeImage } from "@/server/storage/normalize-image";
 import { studentUploadPolicy } from "@/server/storage/policy";
 import JSZip from "jszip";
@@ -79,105 +80,118 @@ export async function uploadReportAsset(
       .replace(/\.[^.]*$/, "") +
     "." +
     ext;
-  await db.$transaction(async (tx) => {
-    const r = await lockReport(tx, id, account, revision);
-    if (!r.canEdit)
-      throw new HttpError(403, "Only the author/coordinator uploads evidence.");
-    if (r.actor.role === "student" && kind === "evidence")
-      throw new HttpError(
-        403,
-        "Student evidence uploads are disabled. Add a written image placeholder instead. Grammarian-reviewed Word files can still be returned through the exported version.",
-      );
-    if (
-      kind === "evidence" &&
-      r.state.binding &&
-      !canWriteSection(r, sectionId)
-    )
-      throw new HttpError(
-        403,
-        "Upload evidence to your own assigned sections only.",
-      );
-    if (kind === "reviewed" && r.actor.role === "supervisor")
-      throw new HttpError(
-        403,
-        "Only the author/coordinator uploads grammarian revisions.",
-      );
-    if (
-      kind === "evidence" &&
-      !r.state.content.sections.some((s) => s.id === sectionId)
-    )
-      throw new HttpError(400, "Choose a report section.");
-    if (
-      kind === "reviewed" &&
-      !r.state.versions.some((v) => v.id === sectionId)
-    )
-      throw new HttpError(
-        400,
-        "Choose the exported version that was reviewed.",
-      );
-    if (
-      await tx.reportAsset.findFirst({
-        where: { reportId: id, sectionId, kind, contentHash },
-      })
-    )
-      return;
-    if (r.actor.role === "student") {
-      const policy = studentUploadPolicy();
-      const usage = await tx.reportAsset.aggregate({
-        where: {
-          report: { ownerId: account.id, schoolId: account.schoolId },
-          kind: { in: ["evidence", "reviewed"] },
-        },
-        _sum: { size: true },
-      });
-      if ((usage._sum.size ?? 0) + bytes.length > policy.limitBytes)
+  // Bytes live in the private bucket; the database row keeps metadata only.
+  // The upload happens first and is removed again when the transaction fails.
+  const storageKey = newObjectKey(account.schoolId, `report-${id}`, ext);
+  let duplicate = false;
+  try {
+    await putObject(storageKey, bytes, mime);
+    await db.$transaction(async (tx) => {
+      const r = await lockReport(tx, id, account, revision);
+      if (!r.canEdit)
+        throw new HttpError(403, "Only the author/coordinator uploads evidence.");
+      if (r.actor.role === "student" && kind === "evidence")
         throw new HttpError(
-          413,
-          "Student upload budget reached. Remove unused evidence or ask the coordinator; saved files are retained.",
+          403,
+          "Student evidence uploads are disabled. Add a written image placeholder instead. Grammarian-reviewed Word files can still be returned through the exported version.",
         );
-    }
-    await reserveStorage(tx, account.schoolId, bytes.length);
-    const totals = await tx.reportAsset.aggregate({
-      where: { reportId: id },
-      _sum: { size: true },
-      _count: true,
+      if (
+        kind === "evidence" &&
+        r.state.binding &&
+        !canWriteSection(r, sectionId)
+      )
+        throw new HttpError(
+          403,
+          "Upload evidence to your own assigned sections only.",
+        );
+      if (kind === "reviewed" && r.actor.role === "supervisor")
+        throw new HttpError(
+          403,
+          "Only the author/coordinator uploads grammarian revisions.",
+        );
+      if (
+        kind === "evidence" &&
+        !r.state.content.sections.some((s) => s.id === sectionId)
+      )
+        throw new HttpError(400, "Choose a report section.");
+      if (
+        kind === "reviewed" &&
+        !r.state.versions.some((v) => v.id === sectionId)
+      )
+        throw new HttpError(
+          400,
+          "Choose the exported version that was reviewed.",
+        );
+      if (
+        await tx.reportAsset.findFirst({
+          where: { reportId: id, sectionId, kind, contentHash },
+        })
+      ) {
+        duplicate = true;
+        return;
+      }
+      if (r.actor.role === "student") {
+        const policy = studentUploadPolicy();
+        const usage = await tx.reportAsset.aggregate({
+          where: {
+            report: { ownerId: account.id, schoolId: account.schoolId },
+            kind: { in: ["evidence", "reviewed"] },
+          },
+          _sum: { size: true },
+        });
+        if ((usage._sum.size ?? 0) + bytes.length > policy.limitBytes)
+          throw new HttpError(
+            413,
+            "Student upload budget reached. Remove unused evidence or ask the coordinator; saved files are retained.",
+          );
+      }
+      await reserveStorage(tx, account.schoolId, bytes.length);
+      const totals = await tx.reportAsset.aggregate({
+        where: { reportId: id },
+        _sum: { size: true },
+        _count: true,
+      });
+      if (
+        totals._count >= 200 ||
+        (totals._sum.size ?? 0) + bytes.length > REPORT_STORAGE_BYTES
+      )
+        throw new HttpError(
+          400,
+          "Report storage limit reached (200 files / 100 MB).",
+        );
+      await tx.reportAsset.create({
+        data: {
+          id: randomUUID(),
+          reportId: id,
+          name,
+          mime,
+          kind,
+          sectionId,
+          contentHash,
+          storageKey,
+          width,
+          height,
+          size: bytes.length,
+          order: await tx.reportAsset.count({
+            where: { reportId: id, kind: "evidence", sectionId },
+          }),
+        },
+      });
+      const section = r.state.content.sections.find((s) => s.id === sectionId);
+      if (section) {
+        section.status = "draft";
+        section.reviewedAt = null;
+      }
+      await tx.practicumReport.update({
+        where: { id },
+        data: { stateJson: JSON.stringify(r.state) },
+      });
     });
-    if (
-      totals._count >= 200 ||
-      (totals._sum.size ?? 0) + bytes.length > REPORT_STORAGE_BYTES
-    )
-      throw new HttpError(
-        400,
-        "Report storage limit reached (200 files / 100 MB).",
-      );
-    await tx.reportAsset.create({
-      data: {
-        id: randomUUID(),
-        reportId: id,
-        name,
-        mime,
-        kind,
-        sectionId,
-        contentHash,
-        bytes: new Uint8Array(bytes),
-        width,
-        height,
-        size: bytes.length,
-        order: await tx.reportAsset.count({
-          where: { reportId: id, kind: "evidence", sectionId },
-        }),
-      },
-    });
-    const section = r.state.content.sections.find((s) => s.id === sectionId);
-    if (section) {
-      section.status = "draft";
-      section.reviewedAt = null;
-    }
-    await tx.practicumReport.update({
-      where: { id },
-      data: { stateJson: JSON.stringify(r.state) },
-    });
-  });
+  } catch (error) {
+    await deleteObject(storageKey);
+    throw error;
+  }
+  if (duplicate) await deleteObject(storageKey);
   return reportResponse(id, account);
 }
 export async function updateAsset(
@@ -192,6 +206,7 @@ export async function updateAsset(
     order?: number;
   },
 ) {
+  const removedKeys: string[] = [];
   await db.$transaction(async (tx) => {
     const r = await lockReport(tx, id, account, input.revision);
     if (!r.canEdit)
@@ -224,8 +239,10 @@ export async function updateAsset(
       (!Number.isInteger(input.order) || input.order < 0 || input.order > 10000)
     )
       throw new HttpError(400, "Invalid evidence order.");
-    if (input.remove) await tx.reportAsset.delete({ where: { id: asset.id } });
-    else
+    if (input.remove) {
+      await tx.reportAsset.delete({ where: { id: asset.id } });
+      removedKeys.push(asset.storageKey);
+    } else
       await tx.reportAsset.update({
         where: { id: asset.id },
         data: { caption: input.caption, rotation: input.rotation },
@@ -256,5 +273,6 @@ export async function updateAsset(
       data: { stateJson: JSON.stringify(r.state) },
     });
   });
+  for (const key of removedKeys) await deleteObject(key);
   return reportResponse(id, account);
 }

@@ -35,7 +35,9 @@
     "test:connected-ui": "node tests/connected-browser.cjs",
     "test:form-quality": "node --test tests/form-quality.test.cjs && node tests/form-quality-integration.cjs && node tests/form-quality-browser.cjs",
     "test:linked-flow": "node --test tests/linked-flow.test.cjs",
-    "test:upload-policy": "node tests/upload-policy.cjs && node tests/upload-policy.cjs --disabled"
+    "test:upload-policy": "node tests/upload-policy.cjs && node tests/upload-policy.cjs --disabled",
+    "db:local": "node scripts/local-postgres.cjs",
+    "test:pg": "node tests/postgres-persistence.cjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -118,11 +120,15 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "bun-types": "^1.3.4",
+    "embedded-postgres": "^19.0.0-beta.20",
     "eslint": "^9",
     "eslint-config-next": "^16.1.1",
     "playwright": "1.51.1",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.5",
     "typescript": "^5"
+  },
+  "allowScripts": {
+    "@embedded-postgres/linux-x64@19.0.0-beta.20": true
   }
 }

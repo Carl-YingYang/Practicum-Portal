@@ -7,12 +7,11 @@ import {
   Paragraph,
   type IPatch,
 } from "docx";
-import type { ReportAsset } from "@prisma/client";
 import type { ReportContent } from "@/domain/reports/model";
 import type { TemplateBinding } from "@/domain/templates/model";
 import type { PortalData } from "@/domain/portal/snapshot";
 import { reportSources } from "@/domain/reports/sources";
-import { buildSectionBlocks } from "@/server/reports/word";
+import { buildSectionBlocks, type WordAsset } from "@/server/reports/word";
 import { attendanceMinutes } from "@/domain/reports/checks";
 import { HttpError } from "@/server/security";
 const decode = (s: string) =>
@@ -114,7 +113,7 @@ export async function buildMappedWord(
   binding: TemplateBinding,
   content: ReportContent,
   data: PortalData,
-  assets: ReportAsset[],
+  assets: WordAsset[],
   sectionIds?: string[],
 ) {
   data = reportSources(content, data, binding);

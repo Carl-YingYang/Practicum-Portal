@@ -3,7 +3,10 @@ const { load } = require("./load-ts.cjs");
 // Next loads .env automatically; standalone database scripts need the same env.
 require("@next/env").loadEnvConfig(process.cwd());
 const { seedPortal } = load("src/server/seed.ts");
-seedPortal(process.argv.includes("--reset"))
+seedPortal(process.argv.includes("--reset"), {
+  isolated: process.argv.includes("--isolated"),
+  fixtures: process.argv.includes("--fixtures"),
+})
   .then(async (rows) => {
     if (rows.length) {
       fs.writeFileSync(

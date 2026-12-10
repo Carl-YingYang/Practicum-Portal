@@ -129,7 +129,7 @@ const { startServer } = require("./server-harness.cjs");
     const form = (await snapshot()).formDocuments.find((f) => f.status === "published");
     await page.getByRole("button", { name: `Actions for ${form.title}`, exact: true }).click();
     await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
-    await page.getByText("Published form — unpublish to edit the template.", { exact: true }).waitFor();
+    await page.getByText("Published form — unpublish to edit.").waitFor();
     assert.equal(await page.getByRole("button", { name: "Duplicate block", exact: true }).count(), 0);
     await page.getByRole("button", { name: "Unpublish", exact: true }).click();
     await page.getByRole("button", { name: "Duplicate block", exact: true }).first().waitFor();
@@ -141,7 +141,7 @@ const { startServer } = require("./server-harness.cjs");
     await page.getByRole("button", { name: "Duplicate block", exact: true }).first().scrollIntoViewIfNeeded();
     await shot("polish-form-editor-mobile");
     await page.getByRole("button", { name: "Publish", exact: true }).click();
-    await page.getByText("Published form — unpublish to edit the template.", { exact: true }).waitFor();
+    await page.getByText("Published form — unpublish to edit.").waitFor();
     await page.getByRole("button", { name: "Exit", exact: true }).click();
     await page.getByRole("heading", { name: "Forms & Reviews", exact: true }).waitFor();
     await page.route("**/api/portal", (route) => route.request().method() === "POST"

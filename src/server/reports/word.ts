@@ -26,6 +26,9 @@ import {
   type FileChild,
 } from "docx";
 import type { ReportAsset } from "@prisma/client";
+/** Evidence bytes are fetched from the private storage bucket by the caller;
+ * a missing image renders as a placeholder instead of failing the export. */
+export type WordAsset = ReportAsset & { bytes?: Uint8Array | null };
 import type { FormDocument, FormBlock, FormFieldValue } from "@/lib/types";
 import type { ReportContent } from "@/domain/reports/model";
 import type { PortalData } from "@/domain/portal/snapshot";
@@ -252,7 +255,7 @@ function formRatingTable(block: FormBlock, value: FormFieldValue | undefined) {
 export async function buildReportWord(
   content: ReportContent,
   data: PortalData,
-  assets: ReportAsset[],
+  assets: WordAsset[],
   sectionIds?: string[],
 ) {
   const children: FileChild[] = [];
@@ -423,7 +426,7 @@ export async function buildReportWord(
 export async function buildSectionBlocks(
   content: ReportContent,
   data: PortalData,
-  assets: ReportAsset[],
+  assets: WordAsset[],
   sectionIds?: string[],
   definitions?: import("@/domain/templates/model").TemplateSection[],
 ): Promise<FileChild[]> {
@@ -616,6 +619,15 @@ export async function buildSectionBlocks(
       .filter((a) => a.kind === "evidence" && a.sectionId === section.id)
       .sort((a, b) => a.order - b.order)) {
       if (asset.mime.startsWith("image/")) {
+        if (!asset.bytes?.length) {
+          children.push(
+            p(
+              `[Image pending upload: ${asset.name}${asset.caption ? ` — ${asset.caption}` : ""}]`,
+              { alignment: AlignmentType.CENTER },
+            ),
+          );
+          continue;
+        }
         const rotated = await sharp(asset.bytes)
           .rotate(asset.rotation)
           .toBuffer({ resolveWithObject: true });

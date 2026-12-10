@@ -77,3 +77,7 @@ Caddyfile
 # Local SQLite databases and private generated test credentials
 prisma/*.db*
 .seed-credentials.json
+
+# Private object storage (local driver) and embedded local PostgreSQL
+.storage-data/
+.pgdata-local/

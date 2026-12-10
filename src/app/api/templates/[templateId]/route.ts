@@ -10,6 +10,7 @@ import {
   requireAccount,
 } from "@/server/security";
 import { inspectTemplateWord } from "@/server/templates/word";
+import { signedObjectUrl } from "@/server/storage/object-store";
 import { boundedUpload } from "@/server/reports/upload-body";
 import {
   templateResponse,
@@ -74,15 +75,12 @@ export async function GET(request: Request, ctx: Context) {
         { name: file.name, ...(await inspectTemplateWord(file.bytes, false)) },
         { headers: { "Cache-Control": "no-store" } },
       );
-    return new Response(new Uint8Array(file.bytes), {
-      headers: {
-        "Content-Type":
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+    // Authorized download through an expiring signed URL.
+    const signed = await signedObjectUrl(file.key, {
+      downloadName: file.name,
+      mime: file.mime,
     });
+    return Response.redirect(new URL(signed, request.url).toString(), 302);
   } catch (e) {
     return failure(e);
   }
