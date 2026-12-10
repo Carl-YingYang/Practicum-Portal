@@ -26,11 +26,14 @@ export async function uploadReportAsset(
     );
   if (!["evidence", "reviewed"].includes(kind))
     throw new HttpError(400, "Unsupported upload type.");
-  if (account.role === "student" && kind === "evidence")
-    throw new HttpError(
-      403,
-      "Student evidence uploads are disabled. Add a written image placeholder instead. Grammarian-reviewed Word files can still be returned through the exported version.",
-    );
+  if (account.role === "student" && kind === "evidence") {
+    const policy = studentUploadPolicy();
+    if (!policy.imagesEnabled || policy.maxImages <= 0)
+      throw new HttpError(
+        403,
+        "Student evidence uploads are disabled. Add a written image placeholder instead. Grammarian-reviewed Word files can still be returned through the exported version.",
+      );
+  }
   let bytes: Buffer = Buffer.from(await file.arrayBuffer()),
     mime = "",
     width: number | null = null,
@@ -90,7 +93,11 @@ export async function uploadReportAsset(
       const r = await lockReport(tx, id, account, revision);
       if (!r.canEdit)
         throw new HttpError(403, "Only the author/coordinator uploads evidence.");
-      if (r.actor.role === "student" && kind === "evidence")
+      if (
+        r.actor.role === "student" &&
+        kind === "evidence" &&
+        !studentUploadPolicy().imagesEnabled
+      )
         throw new HttpError(
           403,
           "Student evidence uploads are disabled. Add a written image placeholder instead. Grammarian-reviewed Word files can still be returned through the exported version.",
@@ -132,6 +139,25 @@ export async function uploadReportAsset(
       }
       if (r.actor.role === "student") {
         const policy = studentUploadPolicy();
+        if (kind === "evidence") {
+          if (!policy.imagesEnabled || policy.maxImages <= 0)
+            throw new HttpError(
+              403,
+              "Student evidence uploads are disabled. Add a written image placeholder instead. Grammarian-reviewed Word files can still be returned through the exported version.",
+            );
+          const images = await tx.reportAsset.count({
+            where: {
+              report: { ownerId: account.id, schoolId: account.schoolId },
+              kind: "evidence",
+              mime: { startsWith: "image/" },
+            },
+          });
+          if (images >= policy.maxImages)
+            throw new HttpError(
+              413,
+              "Student image limit reached. Remove unused images to upload new ones; saved files are retained.",
+            );
+        }
         const usage = await tx.reportAsset.aggregate({
           where: {
             report: { ownerId: account.id, schoolId: account.schoolId },

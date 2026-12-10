@@ -13,6 +13,10 @@ export function decodeSchoolState(stateJson: string): PortalData {
       !Array.isArray(data.formDocuments)
     )
       throw Error();
+    // Collections added after the first deployment default to empty so older
+    // saved states keep loading without a data migration.
+    for (const key of ["placementGroups", "sharedProjects"] as const)
+      if (!Array.isArray(data[key])) data[key] = [];
     return data;
   } catch {
     throw new HttpError(

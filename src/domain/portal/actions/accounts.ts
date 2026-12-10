@@ -330,15 +330,11 @@ export function createAccountsActions(
         (c) => c.name.trim().toLowerCase() === name.toLowerCase(),
       );
       if (existing) {
-        // Merge any newly-provided rich fields onto the existing record.
-        const hasNew = (Object.keys(input) as (keyof typeof input)[]).some(
-          (k) =>
-            k !== "name" &&
-            input[k] !== undefined &&
-            (existing as unknown as Record<string, unknown>)[k as string] ===
-              undefined,
+        // Explicitly provided fields win so profile editors can correct values.
+        const hasUpdates = (Object.keys(input) as (keyof typeof input)[]).some(
+          (k) => k !== "name" && input[k] !== undefined,
         );
-        if (hasNew) {
+        if (hasUpdates) {
           set((s) => ({
             companies: s.companies.map((c) =>
               c.id === existing.id

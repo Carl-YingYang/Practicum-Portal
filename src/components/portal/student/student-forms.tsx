@@ -101,15 +101,21 @@ export function StudentForms() {
   }, [assigned, submissions, currentUser.id, search]);
 
   const buckets = React.useMemo(() => {
+    // Reference-only forms are viewable documents, never action-required.
     const actionNeeded = rows.filter(
-      (r) => r.status === "not_started" || r.status === "needs_revision",
+      (r) =>
+        !r.form.referenceOnly &&
+        (r.status === "not_started" || r.status === "needs_revision"),
     );
     const inProgress = rows.filter((r) => r.status === "in_progress");
     const submitted = rows.filter(
       (r) => r.status === "submitted" || r.status === "under_review",
     );
     const completed = rows.filter((r) => r.status === "approved");
-    return { actionNeeded, inProgress, submitted, completed };
+    const reference = rows.filter(
+      (r) => r.form.referenceOnly && r.status === "not_started",
+    );
+    return { actionNeeded, inProgress, submitted, completed, reference };
   }, [rows]);
   const supervisorRows = [
     ...assignments
@@ -256,6 +262,16 @@ export function StudentForms() {
               title="Completed"
               tone="emerald"
               rows={buckets.completed}
+              onOpen={(formId, assignmentId) =>
+                navigate("student.form-view", { formId, assignmentId })
+              }
+            />
+          )}
+          {buckets.reference.length > 0 && (
+            <FormGroup
+              title="Reference documents — view only"
+              tone="slate"
+              rows={buckets.reference}
               onOpen={(formId, assignmentId) =>
                 navigate("student.form-view", { formId, assignmentId })
               }

@@ -23,7 +23,7 @@ Open http://localhost:3000. Use the visible **Testing accounts** buttons to try 
 
 **No Supabase project yet?** `npm run db:local` boots an embedded local PostgreSQL cluster (data in the git-ignored `.pgdata-local` folder) and points the git-ignored `.env.local` at it; `npm run db:setup` then works exactly the same way. File uploads fall back to the git-ignored `.storage-data` folder driver whenever `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` are not configured; fill them in to store files in the private Supabase bucket instead. See [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) for the full configuration guide.
 
-The setup seeds **three fictional mock accounts** — student1, supervisor1 and coordinator1 `@example.test` — with one company, a placement, attendance records, journals in different review states and one evaluation, enough to exercise every workspace.
+The setup seeds **eight fictional mock accounts** (`coordinator.demo`, `supervisor.tech`, `supervisor.educ`, `student.cs01-03`, `student.educ01-02` `@example.test`) with two host organizations (Northstar Digital Services, Sample Learning Academy), two placement groups, one shared project per group with per-student contributions, a published report format with four assigned reports, attendance in completed/in-progress/running states, journals in different review states, evaluations and fictional sample evidence files — enough to exercise every workspace, including multi-student placements and the education course flow.
 
 No separate Kimai, HR, forms server, API key, or browser extension is needed for attendance, journals, evaluations, and built-in forms. Optional external tool links remain ordinary links.
 
@@ -31,6 +31,8 @@ Existing SQLite installations: the application no longer reads SQLite. The histo
 
 ## What changed
 
+- **Document builder and guided writing**: report sections carry coordinator-defined mini-tasks; student answers are assembled into one formatted chapter. Course starter libraries (BSCS, BSIT, BSEd, BEEd, BSBA, Hospitality) create program-appropriate formats without code changes, and document format presets (sample / institutional / custom margins and spacing) drive the Word export.
+- **Multi-student placements**: reusable placement groups connect one host organization with supervisors and students; shared company profiles (history, mission, vision, core values, structure, policies) and shared projects render automatically in every member's report while contributions, journals, attendance, evaluations and evidence stay strictly per student. Batch export produces one ZIP with a separate DOCX per student.
 - **Supabase PostgreSQL persistence**: the Prisma datasource targets PostgreSQL (`DATABASE_URL` runtime, `DIRECT_URL` migrations) with a clean baseline migration; a clean PostgreSQL migration history replaces the archived SQLite one.
 - **Supabase Storage**: report evidence, reviewed documents, template Word/example files and generated exports live in the private `practo-private` bucket; PostgreSQL stores metadata and object keys only. Downloads use short-lived signed URLs issued only after school/role/ownership checks. Without Supabase Storage credentials a local folder driver keeps the same contract.
 - **Coordinator-controlled provisioning**: only coordinators can create accounts (server-enforced); temporary passwords are shown once, first-login replacement is required, disabling an account invalidates its sessions, and duplicate emails are rejected across roles.

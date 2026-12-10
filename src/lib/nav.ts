@@ -480,7 +480,7 @@ export const secondaryNavItems: Record<Role, NavItem[]> = {
   coordinator: [
     {
       key: "forms",
-      label: "Forms",
+      label: "Form Library",
       shortLabel: "Forms",
       view: "coordinator.forms",
       icon: "forms",

@@ -23,6 +23,7 @@ import { createAttendanceActions } from "./actions/attendance";
 import { createFormsActions } from "./actions/forms";
 import { createJournalsActions } from "./actions/journals";
 import { createNavigationActions } from "./actions/navigation";
+import { createPlacementGroupActions } from "./actions/placement-groups";
 import { createSettingsActions } from "./actions/settings";
 import type { AppState } from "./types";
 export type { AppState } from "./types";
@@ -45,6 +46,8 @@ export function createPortalStore(idFactory: () => string = randomId) {
     formDocuments: seedFormDocuments,
     formAssignments: seedFormAssignments,
     formSubmissions: seedFormSubmissions,
+    placementGroups: [],
+    sharedProjects: [],
     currentUser: null,
     view: "login",
     viewParams: {},
@@ -59,5 +62,6 @@ export function createPortalStore(idFactory: () => string = randomId) {
     ...createJournalsActions(set, get, idFactory),
     ...createAttendanceActions(set, get, idFactory),
     ...createFormsActions(set, get, idFactory),
+    ...createPlacementGroupActions(set, get, idFactory),
   }));
 }

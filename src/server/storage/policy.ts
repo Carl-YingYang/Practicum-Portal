@@ -6,9 +6,11 @@ export function boundedMb(name: string, fallback: number, max = 102400) {
 }
 export function studentUploadPolicy() {
   return {
-    // Pilot policy: students use placeholders; environment flags cannot bypass it.
-    imagesEnabled: false,
+    // Evidence uploads are enabled for permitted report sections. The byte
+    // budget and image count stay bounded; environment flags cannot raise
+    // the image cap beyond 24.
+    imagesEnabled: true,
     limitBytes: boundedMb("PORTAL_STUDENT_UPLOAD_MB", 3),
-    maxImages: 0,
+    maxImages: 24,
   };
 }

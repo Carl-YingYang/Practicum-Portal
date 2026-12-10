@@ -13,7 +13,9 @@ export async function POST(request: Request) {
     if (!testMode()) throw new HttpError(404, "Test reset is unavailable.");
     if ((await requireAccount()).role !== "coordinator")
       throw new HttpError(403, "Only a coordinator can reset test data.");
-    await seedPortal(true);
+    // The shared testing endpoint always restores the rich fixture school
+    // (accounts only, no templates/reports) exactly as suites expect.
+    await seedPortal(true, { fixtures: true });
     await removeSession();
     return Response.json({ ok: true });
   } catch (error) {

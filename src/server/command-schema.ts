@@ -83,7 +83,13 @@ const blockType = z.enum([
   "signature",
 ]);
 const formMeta = z
-  .object({ title: z.string().min(1).max(200), description: text, category })
+  .object({
+    title: z.string().min(1).max(200),
+    description: text,
+    category,
+    /** Reference-only published forms are viewable, never action-required. */
+    referenceOnly: z.boolean().optional(),
+  })
   .strict();
 const blockPatch = z
   .object({
@@ -235,9 +241,77 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
         contactPhone: optionalText,
         contactEmail: optionalText,
         schoolYear: optionalText,
+        description: optionalText,
+        history: optionalText,
+        mission: optionalText,
+        vision: optionalText,
+        coreValues: optionalText,
+        orgStructure: optionalText,
+        departments: optionalText,
+        policies: optionalText,
+        facilities: optionalText,
+        technology: optionalText,
+        logoDataUrl: z
+          .string()
+          .max(400000)
+          .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/)
+          .optional(),
       })
       .strict(),
   ]),
+  createPlacementGroup: z.tuple([
+    z
+      .object({
+        name: z.string().trim().min(1).max(200),
+        companyId: id,
+        supervisorIds: z.array(id).max(50),
+        studentIds: z.array(id).max(200),
+        cycle: optionalText,
+      })
+      .strict(),
+  ]),
+  updatePlacementGroup: z.tuple([
+    id,
+    z
+      .object({
+        name: z.string().trim().min(1).max(200).optional(),
+        companyId: id.optional(),
+        supervisorIds: z.array(id).max(50).optional(),
+        studentIds: z.array(id).max(200).optional(),
+        cycle: optionalText,
+      })
+      .strict(),
+  ]),
+  deletePlacementGroup: z.tuple([id]),
+  saveSharedProject: z.tuple([
+    z
+      .object({
+        id: id.optional(),
+        groupId: id,
+        title: z.string().trim().min(1).max(200),
+        background: z.string().max(20000),
+        requirement: z.string().max(20000),
+        objective: z.string().max(20000),
+        startDate: date.nullable().optional(),
+        endDate: date.nullable().optional(),
+        description: z.string().max(20000),
+        technologies: optionalText,
+        contributions: z
+          .array(
+            z
+              .object({
+                studentId: id,
+                role: z.string().max(200),
+                tasks: z.string().max(20000),
+                outputs: z.string().max(20000),
+              })
+              .strict(),
+          )
+          .max(200),
+      })
+      .strict(),
+  ]),
+  deleteSharedProject: z.tuple([id]),
   createFormDocument: z.tuple([
     formMeta.extend({
       templateKey: z

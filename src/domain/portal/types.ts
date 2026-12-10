@@ -14,10 +14,12 @@ import {
   type FormFieldValue,
   type FormSubmission,
   type Journal,
+  type PlacementGroup,
   type PlanTier,
   type Role,
   type School,
   type SchoolIdentity,
+  type SharedProject,
   type Student,
   type Subscription,
   type Supervisor,
@@ -53,6 +55,10 @@ export interface AppState {
   formAssignments: FormAssignment[];
   /** in-progress / submitted / reviewed form responses */
   formSubmissions: FormSubmission[];
+  /** practicum placement groups (coordinator-managed) */
+  placementGroups: PlacementGroup[];
+  /** shared group projects with per-student contributions */
+  sharedProjects: SharedProject[];
   // --- auth + navigation ---
   currentUser: User | null;
   view: ViewKey;
@@ -272,7 +278,53 @@ export interface AppState {
     contactPhone?: string;
     contactEmail?: string;
     schoolYear?: string;
+    description?: string;
+    history?: string;
+    mission?: string;
+    vision?: string;
+    coreValues?: string;
+    orgStructure?: string;
+    departments?: string;
+    policies?: string;
+    facilities?: string;
+    technology?: string;
+    logoDataUrl?: string;
   }) => string;
+  // --- placement groups (coordinator-managed) ---
+  createPlacementGroup: (input: {
+    name: string;
+    companyId: string;
+    supervisorIds: string[];
+    studentIds: string[];
+    cycle?: string;
+  }) => string;
+  updatePlacementGroup: (id: string, patch: {
+    name?: string;
+    companyId?: string;
+    supervisorIds?: string[];
+    studentIds?: string[];
+    cycle?: string;
+  }) => void;
+  deletePlacementGroup: (id: string) => void;
+  saveSharedProject: (input: {
+    id?: string;
+    groupId: string;
+    title: string;
+    background: string;
+    requirement: string;
+    objective: string;
+    startDate?: string;
+    endDate?: string;
+    description: string;
+    technologies?: string;
+    contributions: {
+      studentId: string;
+      role: string;
+      tasks: string;
+      outputs: string;
+    }[];
+  }) => string;
+  deleteSharedProject: (id: string) => void;
   // --- time clock actions (available to ALL roles) ---
   clockIn: (userId: string, role: Role, note?: string) => string;
   clockOut: (userId: string, note?: string) => void;

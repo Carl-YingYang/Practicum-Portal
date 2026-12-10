@@ -56,6 +56,7 @@ type ReportsTab = "reports" | "trends";
 
 export function CoordinatorReports() {
   const students = useAppStore((s) => s.students);
+  const [batchBusy, setBatchBusy] = React.useState(false);
   const supervisors = useAppStore((s) => s.supervisors);
   const companies = useAppStore((s) => s.companies);
   const evaluations = useAppStore((s) => s.evaluations);
@@ -428,6 +429,85 @@ export function CoordinatorReports() {
 
         <TabsContent value="reports" className="mt-4">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {/* Batch DOCX export — one editable Word file per selected student */}
+        <SectionCard>
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+              <FileText className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-semibold text-foreground">
+                Batch Student Reports (ZIP)
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                One editable DOCX per selected student — shared company and
+                project context included, personal sections kept separate.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Batch export students"
+                  multiple
+                  size={4}
+                  className="w-full rounded-md border bg-background px-2 py-1 text-sm"
+                  id="batch-export-students"
+                >
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} · {s.course}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  size="sm"
+                  disabled={batchBusy}
+                  onClick={async () => {
+                    const selected = Array.from(
+                      document.querySelectorAll<HTMLButtonElement>(
+                        "#batch-export-students option:checked",
+                      ),
+                    ).length;
+                    void selected;
+                    const ids = Array.from(
+                      document.querySelectorAll<HTMLElement>(
+                        "#batch-export-students option:checked",
+                      ),
+                    ).map((o) => o.getAttribute("value") ?? "");
+                    if (!ids.length) return;
+                    setBatchBusy(true);
+                    try {
+                      const response = await fetch("/api/reports/export-batch", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ studentIds: ids }),
+                      });
+                      if (!response.ok) {
+                        const payload = await response
+                          .json()
+                          .catch(() => ({ error: "Batch export failed." }));
+                        throw new Error(payload.error ?? "Batch export failed.");
+                      }
+                      const blob = await response.blob();
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = "practicum-reports-batch.zip";
+                      link.click();
+                      URL.revokeObjectURL(url);
+                    } catch (e) {
+                      alert((e as Error).message);
+                    } finally {
+                      setBatchBusy(false);
+                    }
+                  }}
+                >
+                  {batchBusy ? "Preparing…" : "Export selected"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </SectionCard>
+
         {/* All evaluations bundle */}
         <ReportCard
           icon={FileText}

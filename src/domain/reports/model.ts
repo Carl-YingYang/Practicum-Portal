@@ -7,6 +7,9 @@ export const sectionSchema = z
     kind: z.enum(["narrative", "journals", "forms", "attendance", "evidence"]),
     studentId: z.string().nullable(),
     body: z.string().max(100000),
+    /** Guided mini-task answers keyed by template prompt id. The body is
+     * composed from these answers so exports and checks keep one source. */
+    answers: z.record(z.string().max(80), z.string().max(20000)).optional(),
     included: z.boolean(),
     required: z.boolean(),
     status: z.enum(["draft", "ready", "revision", "reviewed"]),
@@ -22,12 +25,27 @@ export const reportSchema = z
     settings: z
       .object({
         paper: z.enum(["letter", "a4"]),
-        font: z.enum(["Times New Roman", "Arial"]),
+        font: z.enum(["Times New Roman", "Arial", "Aptos", "Calibri"]),
         fontSize: z.number().int().min(10).max(14),
         department: z.string().max(200),
         degree: z.string().max(200),
         start: z.string().max(10),
         end: z.string().max(10),
+        /** Named format preset: sample (format-sample.docx look),
+         * institutional (1.5-spaced 11pt Times), or fully custom. */
+        preset: z.enum(["sample", "institutional", "custom"]).optional(),
+        /** Custom page margins in inches (Letter/A4 are set by paper). */
+        margin: z
+          .object({
+            leftIn: z.number().min(0.5).max(3),
+            rightIn: z.number().min(0.5).max(3),
+            topIn: z.number().min(0.5).max(3),
+            bottomIn: z.number().min(0.5).max(3),
+          })
+          .strict()
+          .optional(),
+        /** Body line spacing multiplier (240 twips per unit). */
+        lineSpacing: z.number().min(1).max(3).optional(),
       })
       .strict(),
     sections: z.array(sectionSchema).min(1).max(150),
@@ -86,6 +104,21 @@ export interface SectionTemplate {
   scope: "shared" | "student";
   required: boolean;
   prompt: string;
+  /** Guided mini-tasks rendered as separate writing activities. */
+  prompts?: { id: string; title: string; prompt: string }[];
+}
+/** Compose the section body from mini-task answers: one bold heading per
+ * answered prompt. Returns "" when nothing has been answered yet. */
+export function composeSectionBody(
+  answers: Record<string, string> | undefined,
+  prompts: { id: string; title: string }[] | undefined,
+): string {
+  if (!prompts?.length) return "";
+  const parts = prompts
+    .map((p) => ({ ...p, text: (answers?.[p.id] ?? "").trim() }))
+    .filter((p) => p.text);
+  if (!parts.length) return "";
+  return parts.map((p) => `**${p.title}**\n${p.text}`).join("\n\n");
 }
 export const sectionTemplates: SectionTemplate[] = [
   {
@@ -134,6 +167,15 @@ export const sectionTemplates: SectionTemplate[] = [
       "Describe the technologies actually used and the office workflow. Explain how they supported the work.",
   },
   {
+    key: "project",
+    title: "Shared Project and Individual Contribution",
+    kind: "narrative",
+    scope: "student",
+    required: false,
+    prompt:
+      "Summarizes the placement group's shared project context and your own distinct contribution. The shared project background is filled automatically from the placement group when available.",
+  },
+  {
     key: "assignment",
     title: "Work Assignment and Contributions",
     kind: "narrative",
@@ -141,6 +183,57 @@ export const sectionTemplates: SectionTemplate[] = [
     required: true,
     prompt:
       "Describe your role, responsibilities, tools, methods and specific deliverables. Use headings and bullet lists where helpful.",
+    prompts: [
+      {
+        id: "assigned_position",
+        title: "Assigned Position",
+        prompt: "What was your assigned position or role?",
+      },
+      {
+        id: "assignment_overview",
+        title: "Assignment Overview",
+        prompt: "Describe the work or project you were assigned.",
+      },
+      {
+        id: "responsibilities",
+        title: "Responsibilities",
+        prompt: "What were your specific responsibilities?",
+      },
+      {
+        id: "tools",
+        title: "Tools and Technologies",
+        prompt:
+          "List the tools, software, technologies, equipment, or methodologies you used.",
+      },
+      {
+        id: "activities",
+        title: "Activities Performed",
+        prompt: "Describe the activities you personally completed.",
+      },
+      {
+        id: "contributions",
+        title: "Individual Contributions",
+        prompt:
+          "What did you personally contribute to the company or project?",
+      },
+      {
+        id: "deliverables",
+        title: "Deliverables and Outputs",
+        prompt:
+          "What actual results, systems, documents, materials, or outputs did you produce?",
+      },
+      {
+        id: "challenges",
+        title: "Challenges and Solutions",
+        prompt:
+          "What challenges did you encounter, and how did you address them?",
+      },
+      {
+        id: "learnings",
+        title: "Learning Outcomes",
+        prompt: "What knowledge and skills did you gain?",
+      },
+    ],
   },
   {
     key: "pictorial",
@@ -167,6 +260,47 @@ export const sectionTemplates: SectionTemplate[] = [
     required: true,
     prompt:
       "Discuss personal growth and career readiness, alignment with career goals, and areas for improvement and future learning.",
+    prompts: [
+      {
+        id: "personal_growth",
+        title: "Personal Growth",
+        prompt: "How did the practicum help you grow personally?",
+      },
+      {
+        id: "career_readiness",
+        title: "Career Readiness",
+        prompt:
+          "How ready do you feel for professional work after this practicum?",
+      },
+      {
+        id: "classroom_application",
+        title: "Application of Classroom Learning",
+        prompt:
+          "Where did you apply concepts and skills from your coursework?",
+      },
+      {
+        id: "career_goals",
+        title: "Alignment with Career Goals",
+        prompt:
+          "How do the practicum activities align with your long-term career goals?",
+      },
+      {
+        id: "skills_developed",
+        title: "Skills Developed",
+        prompt: "Which knowledge and skills did you develop further?",
+      },
+      {
+        id: "areas_improvement",
+        title: "Areas for Improvement",
+        prompt:
+          "Which areas need improvement, and what is your plan to improve them?",
+      },
+      {
+        id: "future_learning",
+        title: "Future Learning Plans",
+        prompt: "What do you plan to learn or practice next?",
+      },
+    ],
   },
   {
     key: "recommendations",
@@ -176,6 +310,26 @@ export const sectionTemplates: SectionTemplate[] = [
     required: true,
     prompt:
       "Give general recommendations, positive and constructive company feedback, and suggestions for the academic institution.",
+    prompts: [
+      {
+        id: "general",
+        title: "General Improvements",
+        prompt:
+          "What general improvements would make the practicum experience better?",
+      },
+      {
+        id: "company_feedback",
+        title: "Feedback for the Host Company",
+        prompt:
+          "What positive feedback and constructive suggestions do you have for the host company?",
+      },
+      {
+        id: "institution_feedback",
+        title: "Feedback for the Academic Institution",
+        prompt:
+          "What suggestions do you have for the academic institution's practicum program?",
+      },
+    ],
   },
   {
     key: "evaluations",

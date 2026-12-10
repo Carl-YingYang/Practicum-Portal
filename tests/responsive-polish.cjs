@@ -125,7 +125,7 @@ const { startServer } = require("./server-harness.cjs");
     await page.keyboard.press("Escape");
     console.log("PASS coordinator creation access, pending state, single request and persisted account");
 
-    await navigate("Forms", "Forms & Reviews");
+    await navigate("Form Library", "Forms & Reviews");
     const form = (await snapshot()).formDocuments.find((f) => f.status === "published");
     await page.getByRole("button", { name: `Actions for ${form.title}`, exact: true }).click();
     await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
@@ -141,6 +141,8 @@ const { startServer } = require("./server-harness.cjs");
     await page.getByRole("button", { name: "Duplicate block", exact: true }).first().scrollIntoViewIfNeeded();
     await shot("polish-form-editor-mobile");
     await page.getByRole("button", { name: "Publish", exact: true }).click();
+    // Republishing asks for confirmation; confirm before the banner returns.
+    await page.getByRole("button", { name: "Publish form", exact: true }).click();
     await page.getByText("Published form — unpublish to edit.").waitFor();
     await page.getByRole("button", { name: "Exit", exact: true }).click();
     await page.getByRole("heading", { name: "Forms & Reviews", exact: true }).waitFor();

@@ -49,7 +49,7 @@ async function startServer(
   } else {
     const { load } = require("./load-ts.cjs");
     lastCredentials = await load("src/server/seed.ts").seedPortal(false, {
-      fixtures: true,
+      fixtures: !options.demo,
       isolated: true,
     });
     await load("src/server/database.ts").db.$disconnect();

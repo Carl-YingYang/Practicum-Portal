@@ -14,9 +14,15 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     checkOrigin(request);
-    return Response.json(await createTemplate(await requireAccount()), {
-      status: 201,
-    });
+    const body = request.headers
+      .get("content-type")
+      ?.includes("application/json")
+      ? ((await request.json()) as { starter?: string })
+      : {};
+    return Response.json(
+      await createTemplate(await requireAccount(), undefined, body?.starter),
+      { status: 201 },
+    );
   } catch (e) {
     return failure(e);
   }

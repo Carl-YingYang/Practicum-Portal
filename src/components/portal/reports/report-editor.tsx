@@ -7,6 +7,7 @@ import { reportSources } from "@/domain/reports/sources";
 import { reportChecks } from "@/domain/reports/checks";
 import {
   makeSection,
+  composeSectionBody,
   sectionTemplates,
   type ReportRecord,
   type ReportSection,
@@ -482,6 +483,67 @@ export function ReportEditor({
             </select>
           </label>
           <label className="text-sm">
+            Format preset
+            <select
+              className="mt-1 min-h-10 w-full rounded-md border bg-background px-3"
+              value={content.settings.preset ?? "custom"}
+              onChange={(e) => {
+                const preset = e.target.value as
+                  | "sample"
+                  | "institutional"
+                  | "custom";
+                const defaults =
+                  preset === "sample"
+                    ? {
+                        font: "Aptos" as const,
+                        fontSize: 12,
+                        lineSpacing: 1.15,
+                        margin: {
+                          leftIn: 1.5,
+                          rightIn: 1,
+                          topIn: 1,
+                          bottomIn: 1,
+                        },
+                      }
+                    : preset === "institutional"
+                      ? {
+                          font: "Times New Roman" as const,
+                          fontSize: 11,
+                          lineSpacing: 1.5,
+                          margin: {
+                            leftIn: 1.5,
+                            rightIn: 1,
+                            topIn: 1,
+                            bottomIn: 1,
+                          },
+                        }
+                      : {
+                          font: content.settings.font,
+                          fontSize: content.settings.fontSize,
+                          lineSpacing: content.settings.lineSpacing ?? 1.5,
+                          margin: content.settings.margin ?? {
+                            leftIn: 1.5,
+                            rightIn: 1,
+                            topIn: 1,
+                            bottomIn: 1,
+                          },
+                        };
+                draft.change({
+                  ...content,
+                  settings: { ...content.settings, preset, ...defaults },
+                });
+              }}
+            >
+              <option value="sample">
+                Sample format (Aptos 12, 1.15 spacing)
+              </option>
+              <option value="institutional">
+                Institutional report (Times 11, 1.5 spacing)
+              </option>
+              <option value="custom">Custom format</option>
+            </select>
+          </label>
+          <label className="text-sm">
             Font
             <select
               className="mt-1 min-h-10 w-full rounded-md border bg-background px-3"
@@ -491,13 +553,19 @@ export function ReportEditor({
                   ...content,
                   settings: {
                     ...content.settings,
-                    font: e.target.value as "Arial" | "Times New Roman",
+                    font: e.target.value as
+                      | "Arial"
+                      | "Times New Roman"
+                      | "Aptos"
+                      | "Calibri",
                   },
                 })
               }
             >
               <option>Times New Roman</option>
               <option>Arial</option>
+              <option>Aptos</option>
+              <option>Calibri</option>
             </select>
           </label>
           <label className="text-sm">
@@ -518,6 +586,63 @@ export function ReportEditor({
               }
             />
           </label>
+          {(content.settings.preset ?? "custom") === "custom" && (
+            <>
+              {(
+                [
+                  ["leftIn", "Left margin (in)"],
+                  ["rightIn", "Right margin (in)"],
+                  ["topIn", "Top margin (in)"],
+                  ["bottomIn", "Bottom margin (in)"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="text-sm">
+                  {label}
+                  <Input
+                    type="number"
+                    min={0.5}
+                    max={3}
+                    step={0.1}
+                    value={content.settings.margin?.[key] ?? (key === "leftIn" ? 1.5 : 1)}
+                    onChange={(e) =>
+                      draft.change({
+                        ...content,
+                        settings: {
+                          ...content.settings,
+                          margin: {
+                            leftIn: content.settings.margin?.leftIn ?? 1.5,
+                            rightIn: content.settings.margin?.rightIn ?? 1,
+                            topIn: content.settings.margin?.topIn ?? 1,
+                            bottomIn: content.settings.margin?.bottomIn ?? 1,
+                            [key]: Number(e.target.value),
+                          },
+                        },
+                      })
+                    }
+                  />
+                </label>
+              ))}
+              <label className="text-sm">
+                Line spacing
+                <Input
+                  type="number"
+                  min={1}
+                  max={3}
+                  step={0.05}
+                  value={content.settings.lineSpacing ?? 1.5}
+                  onChange={(e) =>
+                    draft.change({
+                      ...content,
+                      settings: {
+                        ...content.settings,
+                        lineSpacing: Number(e.target.value),
+                      },
+                    })
+                  }
+                />
+              </label>
+            </>
+          )}
           <p className="text-xs text-muted-foreground">
             {report.binding
               ? "Page layout follows the assigned Word format. Update the table of contents after opening in Word."
@@ -796,6 +921,42 @@ export function ReportEditor({
                 assets={report.assets}
                 reportId={report.id}
               />
+            ) : (section.kind === "narrative" && definition?.prompts?.length) ? (
+              // Guided mini-tasks: one focused writing activity per prompt.
+              <div className="space-y-4">
+                {definition.prompts.map((p, index) => (
+                  <label key={p.id} className="block rounded-lg border p-4">
+                    <span className="text-sm font-semibold">
+                      {index + 1}. {p.title}
+                    </span>
+                    <span className="mt-1 block text-sm text-muted-foreground">
+                      {p.prompt}
+                    </span>
+                    <Textarea
+                      disabled={pending}
+                      aria-label={`${p.title} answer`}
+                      className="mt-3 min-h-32 resize-y leading-relaxed"
+                      value={section.answers?.[p.id] ?? ""}
+                      maxLength={20000}
+                      placeholder="Write your answer for this task."
+                      onChange={(e) => {
+                        const answers = {
+                          ...(section.answers ?? {}),
+                          [p.id]: e.target.value,
+                        };
+                        editSection({
+                          answers,
+                          body: composeSectionBody(answers, definition.prompts),
+                        });
+                      }}
+                    />
+                  </label>
+                ))}
+                <span className="block text-xs text-muted-foreground">
+                  Each task is saved with the section and assembled into one
+                  formatted chapter in the exported document.
+                </span>
+              </div>
             ) : (
               <label className="block text-sm">
                 {section.kind === "evidence"

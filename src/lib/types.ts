@@ -242,6 +242,10 @@ export interface Student extends AccountCredentials {
 export interface Company {
   id: string;
   name: string;
+  /** Legacy single-line address (e.g. "Sample City, Philippines"). */
+  address?: string;
+  /** Business industry (e.g. "Technology"). */
+  industry?: string;
   /** Full street address line (unit number + street). */
   addressLine?: string;
   /** Barangay component of the address. */
@@ -266,6 +270,69 @@ export interface Company {
    * Company List.xlsx "School Year" column. Free-text.
    */
   schoolYear?: string;
+  /** Shared practicum-site profile: brief general description. */
+  description?: string;
+  /** Shared practicum-site profile: brief history of the organization. */
+  history?: string;
+  /** Shared practicum-site profile: mission statement. */
+  mission?: string;
+  /** Shared practicum-site profile: vision statement. */
+  vision?: string;
+  /** Shared practicum-site profile: core values (one per line). */
+  coreValues?: string;
+  /** Shared practicum-site profile: organizational structure narrative. */
+  orgStructure?: string;
+  /** Shared practicum-site profile: departments or divisions served. */
+  departments?: string;
+  /** Shared practicum-site profile: common company policies. */
+  policies?: string;
+  /** Shared practicum-site profile: training facilities offered. */
+  facilities?: string;
+  /** Shared practicum-site profile: application of ICT / technology. */
+  technology?: string;
+  /** Company logo (data URL, PNG or JPEG, validated at update time). */
+  logoDataUrl?: string;
+}
+
+/** One reusable practicum placement group: a host organization, its
+ * supervisors and the students placed there for a cycle. Company profile
+ * and shared projects are group-level; every student's own work,
+ * attendance, journals, evaluations and evidence remain separate. */
+export interface PlacementGroup {
+  id: string;
+  name: string;
+  companyId: string;
+  supervisorIds: string[];
+  studentIds: string[];
+  /** Practicum cycle or academic batch label. */
+  cycle?: string;
+  createdAt: string;
+}
+
+/** A shared team activity or project maintained once for a placement group.
+ * Common context is reused in every member's report; each student's
+ * contribution is stored separately. */
+export interface SharedProject {
+  id: string;
+  groupId: string;
+  title: string;
+  background: string;
+  /** Company requirement that motivated the project. */
+  requirement: string;
+  /** General objective of the project. */
+  objective: string;
+  startDate?: string;
+  endDate?: string;
+  description: string;
+  technologies?: string;
+  /** Individual contributions, one entry per participating student. */
+  contributions: {
+    studentId: string;
+    role: string;
+    tasks: string;
+    outputs: string;
+  }[];
+  createdAt: string;
 }
 export type SupervisorStatus = "active" | "inactive";
 export interface Supervisor extends AccountCredentials {
@@ -590,6 +657,9 @@ export type FormCategory =
 export interface FormDocument {
   /** Recoverable unused library item; excluded from assignment and editing. */
   trashedAt?: string;
+  /** Reference-only published form: shown for viewing, never as an
+   * action-required assignment. */
+  referenceOnly?: boolean;
   /** Shared immutable definition pinned to a published practicum format. */
   origin?: {
     formId: string;

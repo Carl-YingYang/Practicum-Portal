@@ -62,7 +62,7 @@ export function TemplateWorkspace() {
       active = false;
     };
   }, []);
-  async function open(id?: string) {
+  async function open(id?: string, starter?: string) {
     setPending(true);
     setError("");
     try {
@@ -70,6 +70,7 @@ export function TemplateWorkspace() {
         await reportRequest<TemplateRecord>(
           id ? `/api/templates/${id}` : "/api/templates",
           id ? "GET" : "POST",
+          id || !starter ? undefined : { starter },
         ),
       );
     } catch (e) {
@@ -99,9 +100,29 @@ export function TemplateWorkspace() {
             versioned assignments.
           </p>
         </div>
-        <Button disabled={pending} onClick={() => void open()}>
-          New template from pilot
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Program starter"
+            className="min-h-10 rounded-md border bg-background px-3 text-sm"
+            defaultValue=""
+            onChange={(e) => {
+              const starter = e.target.value;
+              e.target.value = "";
+              if (starter) void open(undefined, starter);
+            }}
+          >
+            <option value="">New from program starter…</option>
+            <option value="bscs">BSCS — Computer Science</option>
+            <option value="bsit">BSIT — Information Technology</option>
+            <option value="bsed">BSEd — Secondary Education</option>
+            <option value="beed">BEEd — Elementary Education</option>
+            <option value="bsba">BSBA — Business Administration</option>
+            <option value="hospitality">Hospitality programs</option>
+          </select>
+          <Button disabled={pending} onClick={() => void open()}>
+            New template from pilot
+          </Button>
+        </div>
       </div>
       {error && (
         <p

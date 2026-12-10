@@ -272,6 +272,51 @@ export function authorizeCommand(
     }
     return;
   }
+  if (
+    [
+      "createPlacementGroup",
+      "updatePlacementGroup",
+      "deletePlacementGroup",
+      "saveSharedProject",
+      "deleteSharedProject",
+    ].includes(action)
+  ) {
+    if (!coordinator)
+      deny("Only the practicum coordinator manages placement groups.");
+    if (action === "createPlacementGroup") {
+      exists(data.companies, input.companyId);
+      for (const id of (input.studentIds as string[]) ?? [])
+        exists(data.students, id);
+      for (const id of (input.supervisorIds as string[]) ?? [])
+        exists(data.supervisors, id);
+    }
+    if (action === "updatePlacementGroup") {
+      const group = exists(data.placementGroups, a[0]);
+      const patch = a[1] as Record<string, unknown>;
+      if (patch.companyId) exists(data.companies, patch.companyId);
+      for (const id of (patch.studentIds as string[]) ?? group.studentIds)
+        exists(data.students, id);
+      for (const id of (patch.supervisorIds as string[]) ?? group.supervisorIds)
+        exists(data.supervisors, id);
+    }
+    if (action === "deletePlacementGroup") exists(data.placementGroups, a[0]);
+    if (action === "saveSharedProject") {
+      const group = exists(data.placementGroups, input.groupId);
+      const seen = new Set<string>();
+      for (const c of (input.contributions as { studentId: string }[]) ?? []) {
+        if (!group.studentIds.includes(c.studentId))
+          deny("Contributions belong to students inside the placement group.");
+        if (seen.has(c.studentId))
+          throw new HttpError(
+            400,
+            "Each student has one contribution entry per shared project.",
+          );
+        seen.add(c.studentId);
+      }
+    }
+    if (action === "deleteSharedProject") exists(data.sharedProjects, a[0]);
+    return;
+  }
   if (!coordinator) deny();
   if (action === "resetAccountCredentials" && a[1] === profileId)
     deny("Ask another coordinator to reset your credentials.");
@@ -596,6 +641,31 @@ export function scopedData(data: PortalData, actor: User): PortalData {
         s.userId === actor.id ||
         sharedResponses.some((shared) => shared.id === s.id),
     ),
+    placementGroups: data.placementGroups.filter((g) =>
+      actor.role === "student"
+        ? g.studentIds.includes(actor.studentId ?? "")
+        : g.studentIds.some((id) => ids.has(id)),
+    ),
+    sharedProjects: data.sharedProjects
+      .filter((p) =>
+        data.placementGroups.some(
+          (g) =>
+            g.id === p.groupId &&
+            (actor.role === "student"
+              ? g.studentIds.includes(actor.studentId ?? "")
+              : g.studentIds.some((id) => ids.has(id))),
+        ),
+      )
+      .map((p) => ({
+        ...p,
+        // Students see only their own contribution; supervisors only their
+        // interns'. The shared project context itself is group-wide.
+        contributions: p.contributions.filter((c) =>
+          actor.role === "student"
+            ? c.studentId === actor.studentId
+            : ids.has(c.studentId),
+        ),
+      })),
     subscription: { ...data.subscription, invoices: [] },
   };
 }

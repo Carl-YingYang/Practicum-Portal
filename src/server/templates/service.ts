@@ -8,6 +8,7 @@ import { HttpError } from "@/server/security";
 import { reportContext, loadReport } from "@/server/reports/service";
 import {
   pilotContent,
+  starterContent,
   templateSchema,
   templateErrors,
   type TemplateContent,
@@ -135,8 +136,10 @@ export async function templateResponse(id: string, account: PortalAccount) {
 export async function createTemplate(
   account: PortalAccount,
   id: string = randomUUID(),
+  starter?: string,
 ) {
   await professor(account);
+  const starterContentValue = starter ? starterContent(starter) : null;
   const bytes = await readFile(
     join(process.cwd(), "public/templates/practicum-pilot.docx"),
   );
@@ -150,7 +153,7 @@ export async function createTemplate(
           id,
           schoolId: account.schoolId,
           ownerId: account.id,
-          draftJson: JSON.stringify(pilotContent()),
+          draftJson: JSON.stringify(starterContentValue ?? pilotContent()),
           wordName: "practicum-pilot.docx",
           wordKey,
           wordSize: bytes.length,

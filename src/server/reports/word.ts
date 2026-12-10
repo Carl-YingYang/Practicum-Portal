@@ -390,7 +390,12 @@ export async function buildReportWord(
             font: content.settings.font,
             size: content.settings.fontSize * 2,
           },
-          paragraph: { spacing: { line: 360, after: 120 } },
+          paragraph: {
+            spacing: {
+              line: Math.round((content.settings.lineSpacing ?? 1.5) * 240),
+              after: 120,
+            },
+          },
         },
       },
     },
@@ -402,7 +407,18 @@ export async function buildReportWord(
               content.settings.paper === "letter"
                 ? { width: 12240, height: 15840 }
                 : { width: 11906, height: 16838 },
-            margin: { left: 2160, right: 1440, top: 1440, bottom: 1440 },
+            // Twips: 1440 per inch. Defaults match the institutional layout
+            // (1.5" left, 1" elsewhere); format presets can override each edge.
+            margin: {
+              left: Math.round((content.settings.margin?.leftIn ?? 1.5) * 1440),
+              right: Math.round(
+                (content.settings.margin?.rightIn ?? 1) * 1440,
+              ),
+              top: Math.round((content.settings.margin?.topIn ?? 1) * 1440),
+              bottom: Math.round(
+                (content.settings.margin?.bottomIn ?? 1) * 1440,
+              ),
+            },
           },
         },
         headers: { default: new Header({ children: headerChildren }) },
@@ -421,6 +437,104 @@ export async function buildReportWord(
     ],
   });
   return Packer.toBuffer(document);
+}
+
+/** Shared practicum-site profile paragraphs: rendered from the company
+ * profile so students never retype common company information. Only
+ * fields the coordinator actually maintained are included. */
+function companyProfileBlocks(
+  company: import("@/lib/types").Company | undefined,
+): FileChild[] {
+  if (!company) return [];
+  const rows = (
+    [
+      [
+        "Address",
+        [company.addressLine, company.barangay, company.city, company.province]
+          .filter(Boolean)
+          .join(", ") || (company.address ?? ""),
+      ],
+      ["Industry", company.industry ?? ""],
+      ["Brief Description", company.description ?? ""],
+      ["Company History", company.history ?? ""],
+      ["Mission", company.mission ?? ""],
+      ["Vision", company.vision ?? ""],
+      ["Core Values", company.coreValues ?? ""],
+      ["Organizational Structure", company.orgStructure ?? ""],
+      ["Departments", company.departments ?? ""],
+      ["Application of ICT / Technology", company.technology ?? ""],
+      ["Common Company Policies", company.policies ?? ""],
+      ["Training Facilities", company.facilities ?? ""],
+    ] as [string, string][]
+  ).filter(([, value]) => value.trim());
+  return rows.map(([label, value]) =>
+    p(`${label}: ${value}`, { spacing: { after: 120 } }),
+  );
+}
+
+/** Shared project context plus the individual student's own contribution.
+ * Other students' contributions, reflections and records are never copied. */
+function sharedProjectBlocks(
+  data: PortalData,
+  studentId: string | null,
+): FileChild[] {
+  if (!studentId) return [];
+  const group = data.placementGroups?.find((g) =>
+    g.studentIds.includes(studentId),
+  );
+  if (!group) return [];
+  const projects = (data.sharedProjects ?? []).filter(
+    (p) => p.groupId === group.id,
+  );
+  const blocks: FileChild[] = [];
+  for (const project of projects) {
+    blocks.push(
+      p(`Shared Project: ${project.title}`, {
+        heading: HeadingLevel.HEADING_3,
+        keepNext: true,
+        spacing: { before: 240 },
+      }),
+    );
+    const rows = (
+      [
+        ["Project background", project.background],
+        ["Company requirement", project.requirement],
+        ["General objective", project.objective],
+        [
+          "Project dates",
+          [project.startDate, project.endDate].filter(Boolean).join(" to "),
+        ],
+        ["Description", project.description],
+        ["Technologies / environment", project.technologies ?? ""],
+      ] as [string, string][]
+    ).filter(([, value]) => value.trim());
+    if (rows.length)
+      blocks.push(
+        table([
+          ["Shared Project Context", ""],
+          ...rows.map(([k, v]) => [k, v]),
+        ]),
+      );
+    const mine = project.contributions.find((c) => c.studentId === studentId);
+    if (
+      mine &&
+      (mine.role.trim() || mine.tasks.trim() || mine.outputs.trim())
+    ) {
+      blocks.push(
+        p("My Individual Contribution", {
+          heading: HeadingLevel.HEADING_3,
+          keepNext: true,
+          spacing: { before: 240 },
+        }),
+      );
+      if (mine.role.trim())
+        blocks.push(p(`Role: ${mine.role}`, { spacing: { after: 100 } }));
+      if (mine.tasks.trim()) blocks.push(...narrative(mine.tasks));
+      if (mine.outputs.trim())
+        blocks.push(p(`Outputs and deliverables: ${mine.outputs}`));
+    }
+  }
+  return blocks;
 }
 
 export async function buildSectionBlocks(
@@ -450,6 +564,19 @@ export async function buildSectionBlocks(
       );
     }
     previousStudent = section.studentId;
+    // Shared context first: the company profile and the placement group's
+    // shared project are rendered automatically from shared records.
+    if (section.template === "company") {
+      const student = students.find((s) => s.id === section.studentId);
+      children.push(
+        ...companyProfileBlocks(
+          data.companies.find((c) => c.id === student?.companyId) ??
+            data.companies[0],
+        ),
+      );
+    }
+    if (section.template === "project")
+      children.push(...sharedProjectBlocks(data, section.studentId));
     children.push(
       p(section.title, {
         heading: definitions
@@ -478,7 +605,7 @@ export async function buildSectionBlocks(
           ["IMAGE PLACEHOLDER"],
           [section.body.trim() || `Reserved for ${section.title}`],
           [
-            "Add the required photograph to your final offline Word document. No image is stored in the portal.",
+            "Upload this photograph in My Practicum Report (Pictorial section); it will be embedded here automatically. Required image not yet uploaded.",
           ],
         ]),
       );

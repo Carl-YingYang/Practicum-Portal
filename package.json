@@ -35,9 +35,10 @@
     "test:connected-ui": "node tests/connected-browser.cjs",
     "test:form-quality": "node --test tests/form-quality.test.cjs && node tests/form-quality-integration.cjs && node tests/form-quality-browser.cjs",
     "test:linked-flow": "node --test tests/linked-flow.test.cjs",
-    "test:upload-policy": "node tests/upload-policy.cjs && node tests/upload-policy.cjs --disabled",
+    "test:upload-policy": "node tests/upload-policy.cjs",
     "db:local": "node scripts/local-postgres.cjs",
-    "test:pg": "node tests/postgres-persistence.cjs"
+    "test:pg": "node tests/postgres-persistence.cjs",
+    "test:phase2": "node tests/phase2-integration.cjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
