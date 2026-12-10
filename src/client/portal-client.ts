@@ -42,6 +42,20 @@ interface PendingCommand {
   ids: string[];
   requestId: string;
 }
+class ApiError extends Error {
+  constructor(
+    message: string,
+    public status?: number,
+  ) {
+    super(message);
+  }
+}
+// A server answer (4xx/5xx) is a real verdict, not a network fluke: only
+// connectivity problems and gateway blips (502/503/504) are retried.
+const retryable = (e: unknown) =>
+  !(e instanceof ApiError) ||
+  e.status === undefined ||
+  [502, 503, 504].includes(e.status);
 const queue: PendingCommand[] = [];
 let processing: Promise<void> | null = null,
   initialization: Promise<void> | null = null;
@@ -62,18 +76,23 @@ async function request(path: string, body?: unknown): Promise<ServerState> {
     try {
       result = await response.json();
     } catch {
-      throw new Error(
+      throw new ApiError(
         "The server returned an incomplete response. Please retry.",
       );
     }
     if (!result || typeof result !== "object")
-      throw new Error("The server returned an invalid response. Please retry.");
+      throw new ApiError(
+        "The server returned an invalid response. Please retry.",
+      );
     if (!response.ok)
-      throw new Error(result.error ?? "The server is unavailable.");
+      throw new ApiError(
+        result.error ?? "The server is unavailable.",
+        response.status,
+      );
     return result;
   } catch (error) {
     if (controller.signal.aborted)
-      throw new Error("The connection timed out. Please retry.");
+      throw new ApiError("The connection timed out. Please retry.");
     throw error;
   } finally {
     clearTimeout(timeout);
@@ -137,6 +156,7 @@ async function drain() {
           break;
         } catch (error) {
           lastError = error;
+          if (!retryable(error)) break;
           if (attempt < 2)
             await new Promise((resolve) =>
               setTimeout(resolve, 250 * (attempt + 1)),
@@ -149,6 +169,9 @@ async function drain() {
     if (latest) apply(latest);
     portalStore.setState({ syncStatus: "idle", syncError: "" });
   } catch (error) {
+    // The failed command is abandoned; count the still-queued commands that
+    // are discarded with it so users know more than one edit was lost.
+    const dropped = Math.max(queue.length - 1, 0);
     queue.length = 0;
     // Restore authoritative data; an explicit Save failure never stays displayed
     // as a successful local edit. Draft text remains in the editor for retry.
@@ -159,8 +182,12 @@ async function drain() {
     }
     const message =
       error instanceof Error ? error.message : "Changes could not be saved.";
+    const description =
+      dropped > 0
+        ? `${message} ${dropped} other pending change(s) were also discarded.`
+        : message;
     portalStore.setState({ syncStatus: "error", syncError: message });
-    toast.error("Changes were not saved", { description: message });
+    toast.error("Changes were not saved", { description });
   } finally {
     processing = null;
   }
