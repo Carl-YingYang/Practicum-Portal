@@ -200,15 +200,15 @@ export function SupervisorForm({
         );
         return;
       }
-      if (companyCreated) {
-        toast.success("Company added", {
-          description: `New company record created for “${trimmedCompany}”.`,
-        });
-      }
       try {
         await flushChanges();
       } catch {
         return;
+      }
+      if (companyCreated) {
+        toast.success("Company added", {
+          description: `New company record created for “${trimmedCompany}”.`,
+        });
       }
       toast.success("Supervisor updated", {
         description: `${name} saved.`,
@@ -241,15 +241,15 @@ export function SupervisorForm({
         );
         return;
       }
-      if (companyCreated) {
-        toast.success("Company added", {
-          description: `New company record created for “${trimmedCompany}”.`,
-        });
-      }
       try {
         await flushChanges();
       } catch {
         return;
+      }
+      if (companyCreated) {
+        toast.success("Company added", {
+          description: `New company record created for “${trimmedCompany}”.`,
+        });
       }
       setCreatedCreds({
         name: name.trim(),

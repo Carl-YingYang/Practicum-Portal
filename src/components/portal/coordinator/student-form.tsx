@@ -273,15 +273,15 @@ export function StudentForm({
         );
         return;
       }
-      if (companyCreated) {
-        toast.success("Company added", {
-          description: `New company record created for “${trimmedCompany}”.`,
-        });
-      }
       try {
         await flushChanges();
       } catch {
         return;
+      }
+      if (companyCreated) {
+        toast.success("Company added", {
+          description: `New company record created for “${trimmedCompany}”.`,
+        });
       }
       toast.success("Student updated", {
         description: `${name} (${studentNumber}) saved.`,
@@ -314,15 +314,15 @@ export function StudentForm({
         );
         return;
       }
-      if (companyCreated) {
-        toast.success("Company added", {
-          description: `New company record created for “${trimmedCompany}”.`,
-        });
-      }
       try {
         await flushChanges();
       } catch {
         return;
+      }
+      if (companyCreated) {
+        toast.success("Company added", {
+          description: `New company record created for “${trimmedCompany}”.`,
+        });
       }
       setCreatedCreds({
         name: name.trim(),
