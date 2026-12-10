@@ -1,3 +1,4 @@
+import { DomainError } from "@/domain/errors";
 import { responseForm, formDraftSignature } from "@/domain/forms/response-form";
 import {
   formStarterTemplates,
@@ -186,7 +187,7 @@ export function createFormsActions(
     publishFormDocument: (id) => {
       const form = get().formDocuments.find((f) => f.id === id);
       if (!form || formStructureErrors(form).length)
-        throw new Error("Complete the form blocks before publishing.");
+        throw new DomainError("Complete the form blocks before publishing.");
       const published = {
         ...form,
         status: "published" as FormStatus,
@@ -244,7 +245,7 @@ export function createFormsActions(
         s.formAssignments.some((a) => a.formId === id) ||
         s.formDocuments.some((f) => f.origin?.formId === id)
       )
-        throw new Error("Archive a used form instead.");
+        throw new DomainError("Archive a used form instead.");
       set({
         formDocuments: s.formDocuments.map((f) =>
           f.id === id
@@ -278,7 +279,7 @@ export function createFormsActions(
         s.formAssignments.some((a) => a.formId === id) ||
         s.formDocuments.some((f) => f.origin?.formId === id)
       )
-        throw new Error(
+        throw new DomainError(
           "Only unused items in Trash can be permanently deleted.",
         );
       set({ formDocuments: s.formDocuments.filter((f) => f.id !== id) });
@@ -292,7 +293,7 @@ export function createFormsActions(
         form.origin ||
         formDraftSignature(form) !== expected
       )
-        throw new Error("Draft changed; reload before undoing.");
+        throw new DomainError("Draft changed; reload before undoing.");
       set((s) => ({
         formDocuments: s.formDocuments.map((f) =>
           f.id === id

@@ -1,3 +1,4 @@
+import { DomainError } from "@/domain/errors";
 import { recalculateHours, validateTimeEntry } from "@/lib/prototype";
 import { type TimeLog } from "@/lib/types";
 import type { StoreApi } from "zustand/vanilla";
@@ -22,18 +23,18 @@ export function createAttendanceActions(
       const state = get();
       const log = state.timeLogs.find((t) => t.id === logId);
       if (!log || log.role !== "student")
-        throw new Error("Student session not found.");
+        throw new DomainError("Student session not found.");
       if (log.corrections?.some((c) => c.status === "pending"))
-        throw new Error("A correction is already awaiting review.");
+        throw new DomainError("A correction is already awaiting review.");
       if (reason.trim().length < 5)
-        throw new Error("Explain the correction in at least 5 characters.");
+        throw new DomainError("Explain the correction in at least 5 characters.");
       const invalid = validateTimeEntry(
         state.timeLogs.filter((t) => t.id !== logId),
         log.userId,
         log.clockInAt,
         clockOutAt,
       );
-      if (invalid) throw new Error(invalid);
+      if (invalid) throw new DomainError(invalid);
       const id = uuid();
       const correction = {
         id,
@@ -64,9 +65,9 @@ export function createAttendanceActions(
       const log = state.timeLogs.find((t) => t.id === logId);
       const correction = log?.corrections?.find((c) => c.id === correctionId);
       if (!log || !correction || correction.status !== "pending")
-        throw new Error("This request is no longer pending.");
+        throw new DomainError("This request is no longer pending.");
       if (decision === "rejected" && !note?.trim())
-        throw new Error("Explain why this correction was rejected.");
+        throw new DomainError("Explain why this correction was rejected.");
       if (decision === "approved") {
         const invalid = validateTimeEntry(
           state.timeLogs.filter((t) => t.id !== logId),
@@ -74,7 +75,7 @@ export function createAttendanceActions(
           log.clockInAt,
           correction.requestedClockOutAt,
         );
-        if (invalid) throw new Error(invalid);
+        if (invalid) throw new DomainError(invalid);
       }
       const timeLogs = state.timeLogs.map((t) =>
         t.id !== logId
@@ -206,7 +207,7 @@ export function createAttendanceActions(
         clockInAt,
         clockOutAt,
       );
-      if (error) throw new Error(error);
+      if (error) throw new DomainError(error);
       const id = uuid();
       const inD = new Date(clockInAt);
       const outD = new Date(clockOutAt);

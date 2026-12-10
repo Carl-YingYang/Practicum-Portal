@@ -1,3 +1,4 @@
+import { DomainError } from "@/domain/errors";
 import { roleHomeView } from "@/lib/nav";
 import { accountUsers, DEFAULT_SCHOOL_ID } from "@/lib/prototype";
 import {
@@ -146,7 +147,7 @@ export function createAccountsActions(
           user.email.trim().toLowerCase() === input.email.trim().toLowerCase(),
       );
       if (duplicate)
-        throw new Error("An account already uses this email address.");
+        throw new DomainError("An account already uses this email address.");
       const candidate = get().supervisors.find(
         (sup) => sup.id === input.supervisorId,
       );
@@ -220,7 +221,7 @@ export function createAccountsActions(
           user.email.trim().toLowerCase() === input.email.trim().toLowerCase(),
       );
       if (duplicate)
-        throw new Error("An account already uses this email address.");
+        throw new DomainError("An account already uses this email address.");
       const id = uuid();
       const now = new Date().toISOString();
       const tempPassword = genTempPassword();
@@ -300,7 +301,7 @@ export function createAccountsActions(
           user.email.trim().toLowerCase() === input.email.trim().toLowerCase(),
       );
       if (duplicate)
-        throw new Error("An account already uses this email address.");
+        throw new DomainError("An account already uses this email address.");
       const id = uuid();
       const now = new Date().toISOString();
       const tempPassword = genTempPassword();
