@@ -71,6 +71,8 @@ export function SupervisorWorkspace() {
       return <JournalReview />;
     case "supervisor.time-monitor":
       return <InternsList />;
+    case "supervisor.forms-directory":
+      return <SupervisorFormsDirectory />;
     case "supervisor.forms":
       return <SupervisorFormsList />;
     case "supervisor.form-view":
@@ -89,6 +91,13 @@ export function SupervisorWorkspace() {
   }
 }
 // Re-export page components as named exports.
+const SupervisorFormsDirectory = dynamic(
+  () =>
+    import("./supervisor-forms-directory").then(
+      (module) => module.SupervisorFormsDirectory,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
 const SupervisorFormsList = dynamic(
   () =>
     import("./supervisor-forms-list").then(
@@ -113,6 +122,7 @@ export {
   JournalApprovalQueue,
   JournalReview,
   SupervisorProfile,
+  SupervisorFormsDirectory,
   SupervisorFormsList,
   SupervisorFormWorkspace,
 };

@@ -749,6 +749,7 @@ export type ViewKey =
   | "supervisor.time-monitor"
   | "supervisor.time-clock"
   | "supervisor.forms"
+  | "supervisor.forms-directory"
   | "supervisor.form-view"
   | "supervisor.profile"
   // coordinator
