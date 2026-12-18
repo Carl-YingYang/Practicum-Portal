@@ -105,6 +105,10 @@ const ReportWorkspace = dynamic(
   () => import("../reports/report-workspace").then((m) => m.ReportWorkspace),
   { loading: () => <WorkspaceLoader /> },
 );
+const ReportCenter = dynamic(
+  () => import("./report-center").then((module) => module.ReportCenter),
+  { loading: () => <WorkspaceLoader /> },
+);
 const ReportFormatScreen = dynamic(
   () =>
     import("./report-format-screen").then(
@@ -164,7 +168,7 @@ export function CoordinatorWorkspace() {
     case "coordinator.report-format":
       return <ReportFormatScreen />;
     case "coordinator.reports":
-      return <CoordinatorReports />;
+      return <ReportCenter />;
     case "coordinator.time-monitor":
       return <CoordinatorTimeMonitor />;
     case "coordinator.profile":

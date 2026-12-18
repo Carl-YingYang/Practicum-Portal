@@ -803,7 +803,13 @@ export interface ViewParams {
   formId?: string;
   /** preselect student when creating an evaluation */
   preselectStudentId?: string;
-  tab?: "forms" | "submissions" | "assignments";
+  tab?:
+    | "overview"
+    | "forms"
+    | "submissions"
+    | "assignments"
+    | "format"
+    | "exports";
 }
 // ============================================================
 // Helpers
