@@ -39,7 +39,6 @@ CREATE TABLE "PortalAccount" (
     "status" TEXT NOT NULL DEFAULT 'active',
     "mustChangePassword" BOOLEAN NOT NULL DEFAULT false,
     "isDemo" BOOLEAN NOT NULL DEFAULT false,
-    "writingPreferencesJson" TEXT NOT NULL DEFAULT '{}',
     "notificationPreferencesJson" TEXT NOT NULL DEFAULT '{}',
 
     CONSTRAINT "PortalAccount_pkey" PRIMARY KEY ("id")

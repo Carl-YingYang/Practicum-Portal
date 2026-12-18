@@ -15,38 +15,9 @@ const { accountUsers, validateTimeEntry, responseErrors } = load(
 const { elapsedMs } = load("src/lib/selectors.ts");
 const { escapeCell } = load("src/lib/csv-export.ts");
 const state = () => store.getState();
-const { sampleWritingSuggestion } = load("src/domain/writing-assistant.ts");
 const { journalProgress } = load("src/domain/journal-progress.ts");
 beforeEach(() => {
   state().resetPrototype();
-});
-
-test("writing demo uses only supplied notes, requires real reflection answers and bounds context", () => {
-  const request = {
-    action: "grammar",
-    text: "i  checked the login",
-    preferences: { language: "english", detail: "concise" },
-  };
-  const result = sampleWritingSuggestion(request);
-  assert.equal(result.mode, "demo");
-  assert.equal(result.text, "I checked the login");
-  assert.ok(!/hours|approved|completed/i.test(result.text));
-  const reflection = sampleWritingSuggestion({
-    ...request,
-    action: "reflection",
-    preferences: { language: "filipino", detail: "detailed" },
-  });
-  assert.ok(reflection.text.includes("[Ilagay"));
-  assert.ok(reflection.text.includes("Natutuhan ko:"));
-  assert.ok(reflection.text.includes("Ebidensya o resulta:"));
-  assert.throws(
-    () => sampleWritingSuggestion({ ...request, text: "   " }),
-    /activity notes/,
-  );
-  assert.throws(
-    () => sampleWritingSuggestion({ ...request, text: "x".repeat(6001) }),
-    /shorter passage/,
-  );
 });
 
 test("journal coverage deduplicates periods, excludes running/other clocks, and never earns extra hours", () => {
