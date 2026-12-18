@@ -436,7 +436,8 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
         role,
         clockInAt: text,
         clockOutAt: text,
-        note: optionalText,
+        /** A reason is mandatory so the supervisor sees why the row exists. */
+        note: z.string().trim().min(5).max(1000),
       })
       .strict(),
   ]),

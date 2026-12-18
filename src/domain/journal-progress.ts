@@ -90,3 +90,60 @@ export function journalProgress(
     ),
   };
 }
+
+export type JournalWeekStatus = "missing" | "draft" | "submitted" | "approved" | "returned";
+
+/** Week-by-week journal coverage between the student's placement bounds,
+ * oldest first. Weeks after today are omitted entirely. */
+export function journalWeeks(
+  student: { id: string; startDate?: string | null; endDate?: string | null },
+  journals: Journal[],
+  logs: TimeLog[],
+  today: string,
+  cadence: JournalCadence = "weekly",
+): {
+  weekStart: string;
+  weekEnd: string;
+  status: JournalWeekStatus;
+  journalId?: string;
+}[] {
+  if (!student.startDate) return [];
+  const weeks: {
+    weekStart: string;
+    weekEnd: string;
+    status: JournalWeekStatus;
+    journalId?: string;
+  }[] = [];
+  const mine = journals.filter((j) => j.studentId === student.id);
+  for (
+    let date = student.startDate;
+    date <= today && (!student.endDate || date <= student.endDate);
+  ) {
+    const period = journalPeriod(date, cadence);
+    const journal = mine.find((j) => {
+      const p = journalPeriod(j.date, j.cadence ?? cadence);
+      return p.start <= period.end && p.end >= period.start;
+    });
+    const status: JournalWeekStatus = !journal
+      ? "missing"
+      : journal.status === "approved"
+        ? "approved"
+        : journal.status === "pending"
+          ? "submitted"
+          : journal.status === "rejected"
+            ? "returned"
+            : "draft";
+    if (period.start <= today)
+      weeks.push({
+        weekStart: period.start,
+        weekEnd: period.end,
+        status,
+        journalId: journal?.id,
+      });
+    const next = new Date(period.end + "T12:00:00Z");
+    next.setUTCDate(next.getUTCDate() + 1);
+    date = next.toISOString().slice(0, 10);
+    if (student.endDate && date > student.endDate) break;
+  }
+  return weeks;
+}
