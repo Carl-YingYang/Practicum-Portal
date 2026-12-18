@@ -48,7 +48,7 @@ async function initStorage() {
   const response = await fetch(`${base}/storage/v1/bucket`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY.trim()}`,
+      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY.trim(),
       "content-type": "application/json",
     },
     body: JSON.stringify({ name: bucket, public: false }),

@@ -84,7 +84,7 @@ function objectUrl(key: string) {
     url: `${base}/storage/v1/object/${path}`,
     signUrl: `${base}/storage/v1/object/sign/${path}`,
     headers: {
-      Authorization: `Bearer ${serviceKey}`,
+      apikey: serviceKey,
       "content-type": "application/json",
     } as Record<string, string>,
   };
@@ -249,7 +249,10 @@ export async function ensureBucket() {
   const { base, key: serviceKey } = supabaseConfig();
   const response = await fetch(`${base}/storage/v1/bucket`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${serviceKey}`, "content-type": "application/json" },
+    headers: {
+      apikey: serviceKey,
+      "content-type": "application/json",
+    },
     body: JSON.stringify({ name: BUCKET, public: false }),
   });
   if (response.status === 200 || response.status === 201)
