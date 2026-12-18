@@ -12,7 +12,7 @@ const store = createPortalStore();
 const { accountUsers, validateTimeEntry, responseErrors } = load(
   "src/lib/prototype.ts",
 );
-const { elapsedMs, validateToolUrl } = load("src/lib/selectors.ts");
+const { elapsedMs } = load("src/lib/selectors.ts");
 const { escapeCell } = load("src/lib/csv-export.ts");
 const state = () => store.getState();
 const { sampleWritingSuggestion } = load("src/domain/writing-assistant.ts");
@@ -341,15 +341,7 @@ test("domain stores are isolated and snapshots restore data without browser stor
   assert.ok(other.getState().journals.some((j) => j.id === id));
 });
 
-test("tool links validate HTTPS and exact hosts; CSV values escape formulas", () => {
-  assert.ok(
-    validateToolUrl("drive", "https://drive.google.com.attacker.test/foo"),
-  );
-  assert.ok(validateToolUrl("drive", "http://drive.google.com/foo"));
-  assert.equal(
-    validateToolUrl("drive", "https://drive.google.com/drive/folders/a"),
-    "",
-  );
+test("CSV values escape formulas", () => {
   assert.equal(escapeCell("=SUM(1,2)"), '"\'=SUM(1,2)"');
   assert.equal(escapeCell('safe, "quoted"'), '"safe, ""quoted"""');
   assert.equal(escapeCell(-2), "-2");

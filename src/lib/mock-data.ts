@@ -14,7 +14,6 @@ import type {
   Student,
   Supervisor,
   TimeLog,
-  ToolsConfig,
   User,
 } from "./types";
 
@@ -2179,21 +2178,6 @@ export const formSubmissions: FormSubmission[] = [
 // v5 — Free-first tool integration (Phase 1)
 // ============================================================
 
-/**
- * Default (empty) tool configuration. The coordinator connects tools via the
- * "Connect Tools" sheet. Until then, the portal runs in "disconnected" mode
- * and dashboards show a prompt to connect.
- */
-export const defaultToolsConfig: ToolsConfig = {
-  driveFolderUrl: "",
-  journalTemplateUrl: "",
-  formUrl: "",
-  formResponsesCsvUrl: "",
-  jibbleInviteUrl: "",
-  ...defaultTermDates(),
-  journalDueDay: "friday",
-  requiredHours: 300,
-};
 
 // ============================================================
 // Cohort enrichment — stamp section / schoolYear onto students

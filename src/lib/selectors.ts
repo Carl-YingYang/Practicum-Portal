@@ -9,7 +9,6 @@ import type {
   Student,
   Supervisor,
   TimeLog,
-  ToolsConfig,
   User,
 } from "./types";
 import { currentAcademicTerm, PORTAL_TIME_ZONE } from "./prototype";
@@ -521,72 +520,6 @@ export function formatTimer(ms: number): string {
   return `${h.toString().padStart(2, "0")}:${m
     .toString()
     .padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-}
-
-// ============================================================
-// v5 — Free-first tool integration selectors (Phase 1)
-// ============================================================
-
-/** Which of the 4 external tools have a non-empty URL in the config. */
-export function connectedTools(config: ToolsConfig): {
-  drive: boolean;
-  journalTemplate: boolean;
-  form: boolean;
-  jibble: boolean;
-  count: number;
-} {
-  const drive = config.driveFolderUrl.trim() !== "";
-  const journalTemplate = config.journalTemplateUrl.trim() !== "";
-  const form = config.formUrl.trim() !== "";
-  const jibble = config.jibbleInviteUrl.trim() !== "";
-  return {
-    drive,
-    journalTemplate,
-    form,
-    jibble,
-    count: [drive, journalTemplate, form, jibble].filter(Boolean).length,
-  };
-}
-
-/** Validate a tool URL against its expected host. Returns "" if valid, error message if not. */
-export function validateToolUrl(
-  field: "drive" | "journalTemplate" | "form" | "formCsv" | "jibble",
-  url: string,
-): string {
-  const v = url.trim();
-  if (!v) return ""; // empty is valid (skip for now)
-  try {
-    const u = new URL(v);
-    const host = u.hostname.toLowerCase();
-    if (u.protocol !== "https:" || u.username || u.password)
-      return "Use an HTTPS URL without embedded credentials.";
-    switch (field) {
-      case "drive":
-        return host === "drive.google.com"
-          ? ""
-          : "Use a Google Drive folder URL (drive.google.com).";
-      case "journalTemplate":
-        return host === "docs.google.com"
-          ? ""
-          : "Use a Google Docs URL (docs.google.com).";
-      case "form":
-        return host === "forms.gle" || host === "docs.google.com"
-          ? ""
-          : "Use a Google Forms URL (forms.gle or docs.google.com/forms).";
-      case "formCsv":
-        return host === "docs.google.com"
-          ? ""
-          : "Use a published Google Sheets CSV URL.";
-      case "jibble":
-        return host === "jibble.io" || host.endsWith(".jibble.io")
-          ? ""
-          : "Use a Jibble URL (jibble.io).";
-      default:
-        return "";
-    }
-  } catch {
-    return "Enter a valid URL (include https://).";
-  }
 }
 
 // ============================================================
