@@ -17,6 +17,7 @@
     "test": "node --test tests/prototype.test.cjs tests/permissions.test.cjs",
     "test:browser": "node tests/browser-smoke.cjs",
     "db:setup": "node scripts/setup-database.cjs",
+    "db:bootstrap": "node scripts/bootstrap-coordinator.cjs",
     "db:seed": "node scripts/seed.cjs",
     "db:reset:test": "node scripts/seed.cjs --reset",
     "test:integration": "node tests/server-integration.cjs",
