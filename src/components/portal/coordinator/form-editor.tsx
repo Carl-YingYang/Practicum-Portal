@@ -1,4 +1,5 @@
 "use client";
+// DEFERRED: not reachable in the MVP, see docs/DEFERRED.md
 import { useFormEditorHistory } from "@/hooks/use-form-editor-history";
 import { ConfirmDialog } from "../shared/confirm-dialog";
 import { FormExportActions } from "../shared/form-export-actions";

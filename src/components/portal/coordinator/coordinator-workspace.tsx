@@ -149,14 +149,6 @@ export function CoordinatorWorkspace() {
       return <AllJournalsList />;
     case "coordinator.journal-view":
       return <JournalView journalId={viewParams.journalId} />;
-    case "coordinator.forms":
-      return (
-        <FormsHub
-          key={`${viewParams.tab ?? "forms"}:${viewParams.formId ?? "all"}`}
-        />
-      );
-    case "coordinator.form-editor":
-      return <FormEditor formId={viewParams.formId} />;
     case "coordinator.user-management":
       return <UserManagement />;
     case "coordinator.bulk-create":

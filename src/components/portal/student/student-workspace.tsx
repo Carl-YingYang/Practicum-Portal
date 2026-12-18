@@ -109,8 +109,6 @@ export function StudentWorkspace() {
       return <StudentReports />;
     case "student.time-clock":
       return <TimeClockView />;
-    case "student.forms":
-      return <StudentForms />;
     case "student.form-view":
       return (
         <StudentFormWorkspace

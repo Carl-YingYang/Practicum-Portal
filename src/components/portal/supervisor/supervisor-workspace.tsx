@@ -88,8 +88,6 @@ export function SupervisorWorkspace() {
       return <JournalApprovalQueue />;
     case "supervisor.journal-review":
       return <JournalReview />;
-    case "supervisor.forms":
-      return <SupervisorFormsList />;
     case "supervisor.form-view":
       return (
         <SupervisorFormWorkspace

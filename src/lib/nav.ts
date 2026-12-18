@@ -75,14 +75,6 @@ export const navConfig: Record<Role, NavItem[]> = {
       section: "My Work",
     },
     {
-      key: "forms",
-      label: "Forms",
-      shortLabel: "Forms",
-      view: "student.forms",
-      icon: "forms",
-      section: "My Work",
-    },
-    {
       key: "reportBuilder",
       label: "My Practicum Report",
       shortLabel: "Report",
@@ -135,14 +127,6 @@ export const navConfig: Record<Role, NavItem[]> = {
       section: "Workflow",
     },
     {
-      key: "forms",
-      label: "Shared Forms",
-      shortLabel: "Forms",
-      view: "supervisor.forms",
-      icon: "forms",
-      section: "Workflow",
-    },
-    {
       key: "reports",
       label: "Reports & PDFs",
       shortLabel: "Reports",
@@ -166,14 +150,6 @@ export const navConfig: Record<Role, NavItem[]> = {
       shortLabel: "Practicum",
       view: "coordinator.practicum",
       icon: "reports",
-      section: "Workflow",
-    },
-    {
-      key: "forms",
-      label: "Form Library",
-      shortLabel: "Forms",
-      view: "coordinator.forms",
-      icon: "forms",
       section: "Workflow",
     },
     {
@@ -288,11 +264,9 @@ const navChildren: Partial<Record<ViewKey, readonly ViewKey[]>> = {
     "coordinator.reports",
   ],
   "student.journals": ["student.journal-new", "student.journal-view"],
-  "student.forms": ["student.form-view"],
   "student.evaluations": ["student.evaluation-view"],
   "supervisor.interns": ["supervisor.intern-view", "supervisor.time-monitor"],
   "supervisor.journals": ["supervisor.journal-review"],
-  "supervisor.forms": ["supervisor.form-view"],
   "supervisor.evaluations": [
     "supervisor.evaluation-new",
     "supervisor.evaluation-view",
@@ -306,7 +280,6 @@ const navChildren: Partial<Record<ViewKey, readonly ViewKey[]>> = {
     "coordinator.supervisor-view",
   ],
   "coordinator.journals": ["coordinator.journal-view"],
-  "coordinator.forms": ["coordinator.form-editor"],
   "coordinator.evaluations": ["coordinator.evaluation-view"],
   "coordinator.user-management": [
     "coordinator.coordinator-new",
@@ -345,13 +318,6 @@ export const bottomTabs: Record<Role, NavItem[]> = {
       shortLabel: "Journals",
       view: "student.journals",
       icon: "journals",
-    },
-    {
-      key: "forms",
-      label: "Forms",
-      shortLabel: "Forms",
-      view: "student.forms",
-      icon: "forms",
     },
     {
       key: "timeClock",
@@ -460,13 +426,6 @@ export const secondaryNavItems: Record<Role, NavItem[]> = {
       badgeKey: "pendingEvaluations",
     },
     {
-      key: "forms",
-      label: "Shared Forms",
-      shortLabel: "Forms",
-      view: "supervisor.forms",
-      icon: "forms",
-    },
-    {
       key: "reports",
       label: "Reports & PDFs",
       shortLabel: "Reports",
@@ -475,13 +434,6 @@ export const secondaryNavItems: Record<Role, NavItem[]> = {
     },
   ],
   coordinator: [
-    {
-      key: "forms",
-      label: "Form Library",
-      shortLabel: "Forms",
-      view: "coordinator.forms",
-      icon: "forms",
-    },
     {
       key: "evaluations",
       label: "Evaluations",

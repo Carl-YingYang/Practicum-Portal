@@ -1,4 +1,5 @@
 "use client";
+// DEFERRED: not reachable in the MVP, see docs/DEFERRED.md
 import { ConfirmDialog } from "../shared/confirm-dialog";
 
 import * as React from "react";

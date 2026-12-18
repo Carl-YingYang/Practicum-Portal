@@ -1,4 +1,5 @@
 "use client";
+// DEFERRED: not reachable in the MVP, see docs/DEFERRED.md
 import { FormExportActions } from "../shared/form-export-actions";
 import { responseForm } from "@/domain/forms/response-form";
 import { ConfirmDialog } from "@/components/portal/shared/confirm-dialog";
