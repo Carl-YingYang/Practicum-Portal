@@ -14,7 +14,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed:demo": "node scripts/seed.cjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/prototype.test.cjs",
+    "test": "node --test tests/prototype.test.cjs tests/permissions.test.cjs",
     "test:browser": "node tests/browser-smoke.cjs",
     "db:setup": "node scripts/setup-database.cjs",
     "db:seed": "node scripts/seed.cjs",

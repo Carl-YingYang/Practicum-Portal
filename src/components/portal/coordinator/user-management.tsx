@@ -509,7 +509,7 @@ export function UserManagement() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56 p-1.5">
                 <DropdownMenuLabel className="px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Create account
+                  Add account
                 </DropdownMenuLabel>
                 <DropdownMenuItem
                   onClick={() => navigate("coordinator.student-new")}
