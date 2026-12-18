@@ -157,8 +157,6 @@ export function CoordinatorWorkspace() {
       return <CoordinatorForm coordinatorId={viewParams.coordinatorId} />;
     case "coordinator.settings-school":
       return <SchoolIdentitySettings />;
-    case "coordinator.templates":
-      return <TemplateWorkspace />;
     case "coordinator.report-builder":
       return <ReportWorkspace />;
     case "coordinator.reports":
