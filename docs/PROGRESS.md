@@ -12,13 +12,13 @@ Working branch for the MVP brief. Base: `practo/testing-platform`.
 - [x] 0.5 create docs/PROGRESS.md
 
 ### Phase A - Postgres on Supabase
-- [ ] A1 schema postgresql + directUrl + ReportAsset.storageKey + SchoolAsset
-- [ ] A2 baseline migration 0_init (already present from base branch; regenerate after C3)
-- [ ] A3 remove SQLite remnants; PostgresClient singleton; transaction options
-- [ ] A4 src/server/env.ts, runtime-mode demo gating, .env.example, package.json scripts
-- [ ] A5 object store (verify existing; add SchoolAsset usage)
-- [ ] A6 TEST_DATABASE_URL for tests
-- [ ] A7 docs/SETUP.md
+- [x] A1 schema postgresql + directUrl + ReportAsset.storageKey + SchoolAsset
+- [x] A2 baseline migration present; regenerated with SchoolAsset (will regen after C3)
+- [x] A3 stale SQLite comments removed; singleton + transaction options verified
+- [x] A4 env.ts, .env.example, package.json scripts (db:migrate=deploy, db:seed:demo)
+- [x] A5 object store verified on base branch (Supabase + local drivers, signed URLs)
+- [x] A6 TEST_DATABASE_URL honored by tests/lib/pg-server.cjs
+- [x] A7 docs/SETUP.md
 
 ### Phase B - Accounts
 - [ ] B1 remove public "Create account" dialog
