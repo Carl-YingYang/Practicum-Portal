@@ -171,7 +171,7 @@ export const navConfig: Record<Role, NavItem[]> = {
     },
     {
       key: "users",
-      label: "User Management",
+      label: "Accounts",
       shortLabel: "Users",
       view: "coordinator.user-management",
       icon: "users",

@@ -54,7 +54,15 @@ import {
   Layers,
   ChevronDown,
   RotateCcw,
+  Mail,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { exportToCsv } from "@/lib/csv-export";
 /**
@@ -174,6 +182,48 @@ export function UserManagement() {
   const companies = useAppStore((s) => s.companies);
   const setAccountStatus = useAppStore((s) => s.setAccountStatus);
   const resetAccountCredentials = useAppStore((s) => s.resetAccountCredentials);
+  const [inviteTarget, setInviteTarget] = React.useState<UnifiedUser | null>(
+    null,
+  );
+  const [inviteLink, setInviteLink] = React.useState<{
+    url: string;
+    expiresAt: string;
+  } | null>(null);
+  const [inviteBusy, setInviteBusy] = React.useState(false);
+  const [inviteError, setInviteError] = React.useState("");
+  async function sendInvitation(row: UnifiedUser) {
+    setInviteTarget(row);
+    setInviteBusy(true);
+    setInviteError("");
+    setInviteLink(null);
+    try {
+      const response = await fetch("/api/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: row.email, role: row.role }),
+      });
+      const payload = await response.json();
+      if (!response.ok)
+        throw new Error(payload?.error ?? "The invitation could not be sent.");
+      setInviteLink({
+        url: payload.url,
+        expiresAt: payload.expiresAt,
+      });
+    } catch (e) {
+      setInviteError(
+        e instanceof Error ? e.message : "The invitation could not be sent.",
+      );
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+  function copyInvite() {
+    if (!inviteLink) return;
+    void navigator.clipboard.writeText(inviteLink.url);
+    toast.success("Invitation link copied", {
+      description: "Share it with the person so they can set their password.",
+    });
+  }
   const currentUserId = useAppStore((s) => s.currentUser?.id);
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState<string>("all");
@@ -423,8 +473,17 @@ export function UserManagement() {
           >
             <DropdownMenuItem onClick={() => handleView(r)}>
               <Eye className="h-4 w-4" />
-              View
+              View profile
             </DropdownMenuItem>
+            {r.role !== "coordinator" && (
+              <DropdownMenuItem
+                onClick={() => void sendInvitation(r)}
+                disabled={inviteBusy}
+              >
+                <Mail className="h-4 w-4" />
+                {r.accountStatus === "invited" ? "Resend invitation" : "Send invitation"}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onClick={() => setResetTarget(r)}
               disabled={
@@ -465,21 +524,19 @@ export function UserManagement() {
       ),
     },
   ];
+  const inviteExpires = inviteLink
+    ? new Date(inviteLink.expiresAt).toLocaleString("en-PH", {
+        timeZone: "Asia/Manila",
+      })
+    : "";
   return (
     <div>
       <PageHeader
-        title="User Management"
+        title="Account Directory"
         description={`${totalUsers} users — ${activeCount} active.`}
         breadcrumb="User Management"
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <Button
-              onClick={() => navigate("coordinator.supervisor-new")}
-              className="w-full sm:w-auto"
-            >
-              <UserPlus className="h-4 w-4" />
-              Create supervisor account
-            </Button>
             <Button
               variant="outline"
               onClick={handleExportAll}
@@ -493,13 +550,13 @@ export function UserManagement() {
               <DropdownMenuTrigger asChild>
                 <Button className="w-full sm:w-auto">
                   <UserPlus className="h-4 w-4" />
-                  Add User
+                  Create Account
                   <ChevronDown className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56 p-1.5">
                 <DropdownMenuLabel className="px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Add account
+                  Choose account type
                 </DropdownMenuLabel>
                 <DropdownMenuItem
                   onClick={() => navigate("coordinator.student-new")}
@@ -734,6 +791,49 @@ export function UserManagement() {
         />
       )}
 
+      {/* Invitation link dialog — shown once, with copy action. */}
+      <Dialog
+        open={!!inviteTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setInviteTarget(null);
+            setInviteLink(null);
+            setInviteError("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {inviteTarget ? `Invite ${inviteTarget.name}` : "Invitation"}
+            </DialogTitle>
+            <DialogDescription>
+              {inviteLink
+                ? "Share this activation link with the person. It works once and expires automatically."
+                : "Generating a secure single-use invitation…"}
+            </DialogDescription>
+          </DialogHeader>
+          {inviteError && (
+            <p role="alert" className="text-sm text-destructive">
+              {inviteError}
+            </p>
+          )}
+          {inviteLink && (
+            <div className="space-y-3">
+              <div className="break-all rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs">
+                {inviteLink.url}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Expires {inviteExpires}. The link stops working after the person
+                sets their password.
+              </p>
+              <Button className="w-full" onClick={copyInvite}>
+                Copy invitation link
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
