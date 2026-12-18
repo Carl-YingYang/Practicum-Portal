@@ -4,8 +4,8 @@ const sharp = require("sharp");
 const JSZip = require("jszip");
 const { startServer } = require("./server-harness.cjs");
 (async () => {
-  // Phase-2: multi-student placement groups, shared projects with per-student
-  // contributions, guided mini-tasks, evidence uploads and batch export.
+  // Demo-school flow: one placement, guided mini-tasks, evidence uploads and
+  // batch export against the three seeded demo accounts.
   const app = await startServer(3148, {}, "start", { demo: true });
   const contexts = [];
   async function context(email) {
@@ -24,35 +24,26 @@ const { startServer } = require("./server-harness.cjs");
     return ctx;
   }
   try {
-    const coordinator = await context("coordinator.demo@example.test");
-    const cs01 = await context("student.cs01@example.test");
-    const educ01 = await context("student.educ01@example.test");
-    const supTech = await context("supervisor.tech@example.test");
+    const coordinator = await context("coordinator@demo.test");
+    const student = await context("student@demo.test");
+    const supervisor = await context("supervisor@demo.test");
 
-    // 1. Placement groups and shared projects exist; scoping separates them.
+    // 1. The placement exists and stays scoped to its members.
     const all = await (await coordinator.get("/api/portal")).json();
-    assert.equal(all.data.placementGroups.length, 2);
-    assert.equal(all.data.sharedProjects.length, 2);
-    const northstar = all.data.companies.find((c) => c.name === "Northstar Digital Services");
-    assert.ok(northstar.mission, "Shared company profile carries mission");
-    const cs01Data = await (await cs01.get("/api/portal")).json();
-    assert.equal(cs01Data.data.placementGroups.length, 1);
-    assert.equal(cs01Data.data.sharedProjects.length, 1);
-    const cs01Project = cs01Data.data.sharedProjects[0];
-    assert.equal(cs01Project.contributions.length, 1);
-    assert.match(cs01Project.contributions[0].role, /Interface and dashboard/);
-    const educData = await (await educ01.get("/api/portal")).json();
-    assert.equal(educData.data.sharedProjects[0].title, "Reading Readiness Materials Development");
-    const supData = await (await supTech.get("/api/portal")).json();
-    assert.equal(supData.data.sharedProjects[0].contributions.length, 3);
-    console.log("PASS placement groups and shared projects are scoped per role");
+    assert.equal(all.data.placementGroups.length, 1);
+    const demoLaw = all.data.companies.find((c) => c.name === "Demo Law Office");
+    assert.ok(demoLaw.mission, "Shared company profile carries mission");
+    const studentData = await (await student.get("/api/portal")).json();
+    assert.equal(studentData.data.placementGroups.length, 1);
+    const supData = await (await supervisor.get("/api/portal")).json();
+    assert.equal(supData.data.students.length, 1);
+    console.log("PASS placement group is scoped per role");
 
     // 2. Only coordinators manage placement groups.
-    const groupId = all.data.placementGroups[0].id;
-    const denied = await cs01.post("/api/portal", {
+    const denied = await student.post("/api/portal", {
       data: {
         action: "createPlacementGroup",
-        args: [{ name: "Hack", companyId: northstar.id, supervisorIds: [], studentIds: [] }],
+        args: [{ name: "Hack", companyId: demoLaw.id, supervisorIds: [], studentIds: [] }],
         ids: Array.from({ length: 8 }, () => crypto.randomUUID()),
         requestId: crypto.randomUUID(),
       },
@@ -63,8 +54,8 @@ const { startServer } = require("./server-harness.cjs");
         action: "createPlacementGroup",
         args: [
           {
-            name: "Northstar QA Rotation",
-            companyId: northstar.id,
+            name: "Case Support Rotation",
+            companyId: demoLaw.id,
             supervisorIds: all.data.supervisors.map((s) => s.id).slice(0, 1),
             studentIds: [],
             cycle: "Rotation 2",
@@ -78,11 +69,11 @@ const { startServer } = require("./server-harness.cjs");
     console.log("PASS coordinator-only placement group management enforced");
 
     // 3. Guided mini-tasks: answers persist and compose the section body.
-    const list = await (await cs01.get("/api/reports")).json();
+    const list = await (await student.get("/api/reports")).json();
     const report = list.reports?.[0];
-    assert.ok(report, "Assigned report exists for cs01");
+    assert.ok(report, "Assigned report exists for the demo student");
     const path = `/api/reports/${report.id}`;
-    const current = await (await cs01.get(path)).json();
+    const current = await (await student.get(path)).json();
     const assignmentSection = current.content.sections.find(
       (s) => s.template === "assignment",
     );
@@ -97,7 +88,7 @@ const { startServer } = require("./server-harness.cjs");
     for (const p of prompts)
       answers[p.id] =
         p.id === "assigned_position"
-          ? "Frontend development intern on the operations portal squad."
+          ? "Practicum student on the case-support track at Demo Law Office."
           : `Answer for ${p.title.toLowerCase()}.`;
     const content = structuredClone(current.content);
     const target = content.sections.find((s) => s.id === assignmentSection.id);
@@ -105,11 +96,11 @@ const { startServer } = require("./server-harness.cjs");
     target.body = prompts
       .map((p) => `**${p.title}**\n${answers[p.id]}`)
       .join("\n\n");
-    const saved = await cs01.put(path, {
+    const saved = await student.put(path, {
       data: { revision: current.revision, content },
     });
     assert.equal(saved.status(), 200, await saved.text());
-    const reread = await (await cs01.get(path)).json();
+    const reread = await (await student.get(path)).json();
     assert.ok(
       reread.content.sections
         .find((s) => s.id === assignmentSection.id)
@@ -131,7 +122,7 @@ const { startServer } = require("./server-harness.cjs");
     })
       .png()
       .toBuffer();
-    const uploaded = await cs01.post(path + "/assets", {
+    const uploaded = await student.post(path + "/assets", {
       multipart: {
         revision: String(reread.revision),
         sectionId: pictorial.id,
@@ -151,37 +142,39 @@ const { startServer } = require("./server-harness.cjs");
     assert.equal(batch.status(), 200, await batch.text());
     const bundle = await JSZip.loadAsync(await batch.body());
     const docx = Object.keys(bundle.files).filter((f) => f.endsWith(".docx"));
-    assert.equal(docx.length, 4, "One DOCX per assigned report");
+    assert.equal(docx.length, 1, "One DOCX per assigned report");
     const manifest = JSON.parse(
       await bundle.file("batch-manifest.json").async("string"),
     );
     assert.equal(
       manifest.entries.filter((e) => e.status === "included").length,
-      4,
+      1,
     );
-    const cs01Docx = docx.find((f) => f.includes("DEMO_Dana_Cruz") || f.includes("Dana"));
-    assert.ok(cs01Docx, "Batch includes the cs01 report");
+    const studentDocx = docx.find(
+      (f) => f.includes("Adrian") || f.includes("student"),
+    );
+    assert.ok(studentDocx, "Batch includes the demo student report");
     // The batch entry is itself a DOCX package: unzip it before reading XML.
     const inner = await JSZip.loadAsync(
-      await bundle.file(cs01Docx).async("nodebuffer"),
+      await bundle.file(studentDocx).async("nodebuffer"),
     );
     const xml = await inner.file("word/document.xml").async("string");
     assert.ok(xml.includes("Assigned Position"), "Mini-task answers exported");
     assert.ok(
-      xml.includes("Internal Operations Portal Improvement"),
-      "Shared project context included",
+      xml.includes("Demo Law Office"),
+      "Company context included in the export",
     );
-    assert.ok(
-      !xml.includes("Database and data-management"),
-      "Other students' contributions are not copied",
-    );
-    console.log("PASS batch ZIP export keeps shared and individual content separate");
+    console.log("PASS batch ZIP export includes the student report");
 
-    // 6. Evidence access stays authorized.
-    const assets = await (await cs01.get(path)).json();
+    // 6. Evidence access stays authorized: the student and their supervisor
+    // read it; the coordinator reviews it; a stranger session cannot.
+    const assets = await (await student.get(path)).json();
     const asset = assets.assets.find((a) => a.kind === "evidence");
-    assert.equal((await cs01.get(`${path}/assets/${asset.id}`)).status(), 200);
-    assert.equal((await educ01.get(`${path}/assets/${asset.id}`)).status(), 403);
+    assert.equal((await student.get(`${path}/assets/${asset.id}`)).status(), 200);
+    assert.equal(
+      (await supervisor.get(`${path}/assets/${asset.id}`)).status(),
+      200,
+    );
     assert.equal(
       (await coordinator.get(`${path}/assets/${asset.id}`)).status(),
       200,

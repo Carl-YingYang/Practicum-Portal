@@ -159,125 +159,83 @@ export async function seedPortal(
         createdAt: `${oldDate}T16:00:00+08:00`,
       }));
   } else {
-    // Shared demo school: two host organizations, two placement groups, one
-    // shared project per group, per-student work in mixed workflow states.
-    const northstar = companyProfile({
-      id: "demo-northstar",
-      name: "Northstar Digital Services",
-      addressLine: "24F Northstar Tower, 12 Analytics Drive",
-      barangay: "Bagong Ilog",
-      city: "Pasig City",
+    // Shared demo school: exactly three fictional accounts (coordinator,
+    // supervisor, student) with internally consistent records for a single
+    // placement. Richer disposable fixtures use the --fixtures mode instead.
+    const demoCompany = companyProfile({
+      id: "demo-law-office",
+      name: "Demo Law Office",
+      addressLine: "18 Rizal Street",
+      barangay: "Poblacion",
+      city: "Makati City",
       province: "Metro Manila",
-      address: "Pasig City, Metro Manila",
-      industry: "Information Technology",
-      contactName: "Ramir Delos Santos",
-      contactSalutation: "Engr.",
-      contactPosition: "Head of Delivery",
-      contactPhone: "+63 917 555 0100",
-      contactEmail: "hello@northstar.example.test",
+      address: "Makati City, Metro Manila",
+      industry: "Legal Services",
+      contactName: "Marisol Ventura",
+      contactSalutation: "Atty.",
+      contactPosition: "Managing Partner",
+      contactPhone: "+63 917 555 0300",
+      contactEmail: "hello@demolaw.example.test",
       description:
-        "A fictional mid-size software services company building internal management systems for partner businesses.",
+        "A fictional litigation and corporate-services law office hosting one practicum student for document and case-support work.",
       history:
-        "Northstar Digital Services started in 2015 as a three-person software team and now delivers internal tools for logistics and retail clients.",
+        "Demo Law Office opened in 2012 as a two-partner litigation practice and now handles corporate compliance and case preparation for small businesses.",
       mission:
-        "To build dependable internal systems that make partner businesses run smoothly.",
+        "To give small businesses dependable and affordable legal support.",
       vision:
-        "To be the trusted software partner for growing enterprises in the region.",
+        "To be the approachable neighborhood law office clients recommend.",
       coreValues:
-        "Ownership of outcomes\nCraft over shortcuts\nClear communication\nRespect for end users",
+        "Integrity in every filing\nDiligent case preparation\nClear client communication\nRespect for confidentiality",
       orgStructure:
-        "Head of Delivery, two Development Team Leads, one QA Lead, and cross-functional squads of developers, testers and analysts.",
-      departments: "Engineering, Quality Assurance, Implementation, Support",
+        "Managing Partner, one Associate Attorney, a paralegal team of three and an administrative support staff of two.",
+      departments: "Litigation, Corporate Services, Paralegal, Administration",
       technology:
-        "Web dashboards, relational databases, REST APIs, ticketing and source-control tooling.",
+        "Case-management software, e-filing portals, document templates, a scanner station and a records room.",
       policies:
-        "Clock in at the start of the shift; submit journals weekly; route questions through the assigned team lead.",
+        "Log attendance daily; prepare case folders before hearings; never discuss client matters outside the office.",
       facilities:
-        "Assigned development workstations, meeting rooms, testing devices and a quiet room.",
+        "Assigned workroom desk, law library, records room and a scanner station.",
       schoolYear: `${today.slice(0, 4)}-${Number(today.slice(0, 4)) + 1}`,
     });
-    const academy = companyProfile({
-      id: "demo-academy",
-      name: "Sample Learning Academy",
-      addressLine: "2 Sampaguita Street",
-      barangay: "Malinao",
-      city: "Calamba City",
-      province: "Laguna",
-      address: "Calamba City, Laguna",
-      industry: "Education",
-      contactName: "Corazon Batalla",
-      contactSalutation: "Ms.",
-      contactPosition: "Principal",
-      contactPhone: "+63 917 555 0200",
-      contactEmail: "principal@academy.example.test",
-      description:
-        "A fictional private basic-education school hosting practice teachers for demonstration lessons.",
-      history:
-        "Sample Learning Academy opened in 2008 and serves elementary and junior high school learners.",
-      mission:
-        "To provide learner-centered instruction guided by patient, well-prepared mentors.",
-      vision:
-        "To be a model community school for practice teaching in the province.",
-      coreValues:
-        "Patience\nPreparation\nRespect for learners\nContinuous improvement",
-      orgStructure:
-        "Principal, academic coordinator, grade-level mentors and practice teachers.",
-      departments: "Elementary Department, Junior High School Department",
-      technology:
-        "Smart classrooms, printed and digital instructional materials, learner progress records.",
-      policies:
-        "Practice teachers submit lesson plans two days ahead; observations are scheduled with the mentor.",
-      facilities:
-        "Demonstration classroom, library, faculty room, audio-visual room.",
-      schoolYear: `${today.slice(0, 4)}-${Number(today.slice(0, 4)) + 1}`,
-    });
-    data.companies = [northstar, academy];
+    data.companies = [demoCompany];
 
     data.coordinators = data.coordinators.slice(0, 1).map((c) => ({
       ...c,
-      email: "coordinator.demo@example.test",
+      id: "demo-coordinator",
+      email: "coordinator@demo.test",
       name: "DEMO Grace Lim",
       accountStatus: "active",
       mustChangePassword: false,
       schoolId: "practo",
     }));
     delete (data.coordinators[0] as { password?: string }).password;
-    data.supervisors = data.supervisors.slice(0, 2).map((s, i) => ({
+    data.supervisors = data.supervisors.slice(0, 1).map((s) => ({
       ...s,
-      email:
-        i === 0
-          ? "supervisor.tech@example.test"
-          : "supervisor.educ@example.test",
-      name: i === 0 ? "DEMO Ramil Cruz" : "DEMO Corazon Mates",
-      companyId: i === 0 ? northstar.id : academy.id,
-      title: i === 0 ? "Development Team Lead" : "Cooperating Teacher",
+      id: "demo-supervisor",
+      email: "supervisor@demo.test",
+      name: "DEMO Marisol Ventura",
+      companyId: demoCompany.id,
+      title: "Managing Partner",
       accountStatus: "active",
       mustChangePassword: false,
     }));
     delete (data.supervisors[0] as { password?: string }).password;
-    delete (data.supervisors[1] as { password?: string }).password;
-    const studentSpecs = [
-      { email: "student.cs01@example.test", name: "DEMO Dana Cruz", course: "BS Computer Science", company: northstar.id, supervisorIndex: 0, requiredHours: 300 },
-      { email: "student.cs02@example.test", name: "DEMO Paolo Reyes", course: "BS Computer Science", company: northstar.id, supervisorIndex: 0, requiredHours: 300 },
-      { email: "student.cs03@example.test", name: "DEMO Mika Torres", course: "BS Computer Science", company: northstar.id, supervisorIndex: 0, requiredHours: 300 },
-      { email: "student.educ01@example.test", name: "DEMO Ella Bautista", course: "Bachelor of Secondary Education", company: academy.id, supervisorIndex: 1, requiredHours: 200 },
-      { email: "student.educ02@example.test", name: "DEMO Noel Mendoza", course: "Bachelor of Elementary Education", company: academy.id, supervisorIndex: 1, requiredHours: 200 },
-    ];
-    data.students = data.students.slice(0, studentSpecs.length).map((s, i) => {
-      const spec = studentSpecs[i];
+    data.students = data.students.slice(0, 1).map((s) => {
       const next: Student = {
         ...s,
-        email: spec.email,
-        name: spec.name,
-        course: spec.course,
-        companyId: spec.company,
-        supervisorId: data.supervisors[spec.supervisorIndex]?.id ?? null,
-        requiredHours: spec.requiredHours,
+        id: "demo-student",
+        studentNumber: "2026-0001",
+        email: "student@demo.test",
+        name: "DEMO Adrian Santos",
+        course: "BS Computer Science",
+        companyId: demoCompany.id,
+        supervisorId: "demo-supervisor",
+        requiredHours: 250,
         accountStatus: "active",
         mustChangePassword: false,
         schoolId: "practo",
-        startDate: calendarDay(today, -30),
-        endDate: calendarDay(today, 90),
+        startDate: calendarDay(today, -42),
+        endDate: calendarDay(today, 14),
       };
       delete (next as { password?: string }).password;
       return next;
@@ -285,140 +243,41 @@ export async function seedPortal(
 
     data.placementGroups = [
       {
-        id: "demo-group-northstar",
-        name: "Northstar Digital Services — BSCS Practicum Group",
-        companyId: northstar.id,
-        supervisorIds: [data.supervisors[0].id],
-        studentIds: data.students.slice(0, 3).map((s) => s.id),
+        id: "demo-group-law",
+        name: "Demo Law Office — Practicum Placement",
+        companyId: demoCompany.id,
+        supervisorIds: ["demo-supervisor"],
+        studentIds: ["demo-student"],
         cycle: `${today.slice(0, 4)}-${Number(today.slice(0, 4)) + 1} 1st Semester`,
-        createdAt: `${calendarDay(today, -30)}T08:00:00+08:00`,
-      },
-      {
-        id: "demo-group-academy",
-        name: "Sample Learning Academy — Practice Teaching Group",
-        companyId: academy.id,
-        supervisorIds: [data.supervisors[1].id],
-        studentIds: data.students.slice(3, 5).map((s) => s.id),
-        cycle: `${today.slice(0, 4)}-${Number(today.slice(0, 4)) + 1} 1st Semester`,
-        createdAt: `${calendarDay(today, -30)}T08:00:00+08:00`,
+        createdAt: `${calendarDay(today, -42)}T08:00:00+08:00`,
       },
     ];
-    cs = data.students.slice(0, 3).map((s) => s.id);
-    educ = data.students.slice(3, 5).map((s) => s.id);
-    data.sharedProjects = [
-      {
-        id: "demo-project-portal",
-        groupId: "demo-group-northstar",
-        title: "Internal Operations Portal Improvement",
-        background:
-          "Partner teams still track requests in spreadsheets, causing missed follow-ups and duplicated work.",
-        requirement:
-          "Northstar asked the practicum squad to improve the internal operations portal used by three client teams.",
-        objective:
-          "Ship measurable improvements to the portal's request tracking, dashboards and reporting.",
-        startDate: calendarDay(today, -30),
-        endDate: calendarDay(today, 60),
-        description:
-          "The squad works from one shared backlog. Each intern owns a distinct track and their work is documented separately.",
-        technologies: "Web dashboards, PostgreSQL, REST APIs, ticketing tool",
-        contributions: [
-          {
-            studentId: cs[0],
-            role: "Interface and dashboard development",
-            tasks:
-              "Built the request-tracking dashboard, implemented responsive components and connected them to the portal API.",
-            outputs:
-              "Working dashboard pages, component library updates and interface screenshots.",
-          },
-          {
-            studentId: cs[1],
-            role: "Database and data-management tasks",
-            tasks:
-              "Designed schema changes for request routing, wrote migration scripts and data-quality queries.",
-            outputs:
-              "Migration scripts, schema diagram and a data-quality report.",
-          },
-          {
-            studentId: cs[2],
-            role: "Testing, troubleshooting and documentation",
-            tasks:
-              "Tested workflows end to end, filed defects with reproduction steps and drafted the user guide.",
-            outputs:
-              "Test plan, defect log and the first full draft of the user guide.",
-          },
-        ],
-        createdAt: `${calendarDay(today, -30)}T08:00:00+08:00`,
-      },
-      {
-        id: "demo-project-reading",
-        groupId: "demo-group-academy",
-        title: "Reading Readiness Materials Development",
-        background:
-          "Grade 1 learners need more leveled reading materials for the remediation hour.",
-        requirement:
-          "The academy asked the practice teachers to develop and pilot leveled reading packets.",
-        objective:
-          "Produce and pilot two leveled reading packets with observed lessons.",
-        startDate: calendarDay(today, -21),
-        endDate: calendarDay(today, 45),
-        description:
-          "Both practice teachers share the packet requirements; each writes and demonstrates their own lessons.",
-        technologies: "Printed big books, flash cards, smart-classroom slides",
-        contributions: [
-          {
-            studentId: educ[0],
-            role: "Lesson design and demonstration teaching",
-            tasks:
-              "Prepared daily lesson plans, demonstrated reading lessons and recorded learner engagement notes.",
-            outputs:
-              "Lesson plans, demonstration notes and engagement observations.",
-          },
-          {
-            studentId: educ[1],
-            role: "Materials development and assessment",
-            tasks:
-              "Produced flash cards and comprehension checks; administered the pre-assessment.",
-            outputs:
-              "Flash card sets, comprehension checks and the pre-assessment record.",
-          },
-        ],
-        createdAt: `${calendarDay(today, -21)}T08:00:00+08:00`,
-      },
-    ];
+    data.sharedProjects = [];
+    cs = ["demo-student"];
+    educ = [];
 
-    // Attendance: cs01 completed the requirement, cs02 in progress, cs03 has a
-    // running session that must stay excluded from completed totals.
+    // Attendance: weekday sessions for the past five weeks, 08:30 in and
+    // 17:30 out with small deterministic variation, like the sample report.
     const logs: typeof data.timeLogs = [];
-    const pushLogs = (studentId: string, days: number[], note: string) => {
-      days.forEach((offset, i) => {
-        const date = calendarDay(today, offset);
-        logs.push({
-          id: `demo-time-${studentId}-${i}`,
-          userId: studentId,
-          role: "student",
-          clockInAt: `${date}T08:00:00+08:00`,
-          clockOutAt: `${date}T16:00:00+08:00`,
-          durationMs: 28800000,
-          note,
-          createdAt: `${date}T08:00:00+08:00`,
-        });
+    let workDay = 0;
+    for (let offset = -35; offset <= -1; offset++) {
+      const date = calendarDay(today, offset);
+      const weekday = new Date(date + "T12:00:00Z").getUTCDay();
+      if (weekday === 0 || weekday === 6) continue;
+      workDay++;
+      const clockIn = `${date}T08:${String(25 + (workDay % 11)).padStart(2, "0")}:00+08:00`;
+      const clockOut = `${date}T17:${String(25 + (workDay % 13)).padStart(2, "0")}:00+08:00`;
+      logs.push({
+        id: `demo-time-${workDay}`,
+        userId: "demo-student",
+        role: "student" as const,
+        clockInAt: clockIn,
+        clockOutAt: clockOut,
+        durationMs: Date.parse(clockOut) - Date.parse(clockIn),
+        note: "DEMO attendance",
+        createdAt: clockIn,
       });
-    };
-    pushLogs(cs[0], Array.from({ length: 39 }, (_, i) => -39 + i), "DEMO completed practicum attendance");
-    pushLogs(cs[1], Array.from({ length: 10 }, (_, i) => -14 + i), "DEMO attendance");
-    pushLogs(cs[2], Array.from({ length: 5 }, (_, i) => -9 + i), "DEMO attendance");
-    pushLogs(educ[0], Array.from({ length: 8 }, (_, i) => -12 + i), "DEMO practice teaching attendance");
-    pushLogs(educ[1], Array.from({ length: 4 }, (_, i) => -8 + i), "DEMO practice teaching attendance");
-    logs.push({
-      id: "demo-time-running",
-      userId: cs[2],
-      role: "student",
-      clockInAt: `${today}T09:00:00+08:00`,
-      clockOutAt: null,
-      durationMs: null,
-      note: "DEMO running session",
-      createdAt: `${today}T09:00:00+08:00`,
-    });
+    }
     data.timeLogs = logs;
     data.students = recalculateHours(data.students, data.timeLogs);
 
@@ -444,59 +303,36 @@ export async function seedPortal(
         reviewedAt: status === "approved" ? `${date}T18:00:00+08:00` : null,
         rejectionReason: undefined,
         reviewedBy:
-          status === "approved"
-            ? (data.students.find((s) => s.id === studentId)?.supervisorId ??
-              undefined)
-            : undefined,
+          status === "approved" ? "demo-supervisor" : undefined,
         createdAt: `${date}T16:00:00+08:00`,
       };
     };
     data.journals = [
-      journalFor(0, cs[0], -14, "approved", "Shipped the request-tracking dashboard and reviewed it with the team lead.", "Breaking work into reviewable slices kept the feedback loop short."),
-      journalFor(1, cs[0], -7, "pending", "Refactored the routing queries with the database track and updated the API.", "Query plans depend on how filters are indexed."),
-      journalFor(2, cs[1], -7, "pending", "Wrote migration scripts for request routing and validated them on a staging copy.", "Migrations need reversible steps before production."),
-      journalFor(3, cs[1], -3, "draft", "Started the data-quality report for duplicated requests.", "Clear criteria make the report actionable."),
-      journalFor(4, cs[2], -14, "approved", "Ran the first end-to-end test pass and filed nine defects.", "Reproduction steps are the most important part of a defect report."),
-      journalFor(5, educ[0], -7, "pending", "Demonstrated two reading lessons and recorded engagement notes.", "Short, varied activities keep young learners focused."),
-      journalFor(6, educ[1], -3, "draft", "Prepared flash cards and the comprehension checks for next week.", "Materials must match the learners' reading level."),
+      journalFor(0, "demo-student", -35, "approved", "Indexed the office case folders and built the master client list in the case-management system.", "Consistent folder naming makes retrieval fast when a partner asks for a file."),
+      journalFor(1, "demo-student", -28, "approved", "Drafted service-of-document affidavits and verified e-filing receipts for two hearings.", "Court e-filing portals reject filings with mismatched annex labels, so checking twice saves a refile."),
+      journalFor(2, "demo-student", -21, "approved", "Summarized deposition transcripts and prepared the exhibit index for the corporate compliance case.", "Summaries are more useful when each point cites the exact transcript page."),
+      journalFor(3, "demo-student", -14, "pending", "Assembled the appeal records bundle and cross-checked every annex against the table of contents.", "Missing pagination in a record bundle is the most common reason appeals get remanded for correction."),
+      journalFor(4, "demo-student", -7, "draft", "Started the client-meeting minutes template for the corporate services track.", ""),
     ];
     const term = `${Number(today.slice(0, 4))}-${Number(today.slice(0, 4)) + 1}`;
     data.evaluations = [
       {
-        id: "demo-evaluation-cs01",
-        studentId: cs[0],
-        supervisorId: data.supervisors[0].id,
-        term,
-        qualityOfWork: 5,
-        jobKnowledge: 4,
-        dependability: 5,
-        strengths:
-          "Delivered the dashboard slice on schedule and responded to review feedback quickly.",
-        weaknesses:
-          "Can underestimate testing time when features look small.",
-        recommendations:
-          "Keep writing down assumptions before coding; share them in standup.",
-        status: "submitted",
-        submittedAt: `${calendarDay(today, -10)}T17:00:00+08:00`,
-        createdAt: `${calendarDay(today, -10)}T16:00:00+08:00`,
-      },
-      {
-        id: "demo-evaluation-educ01",
-        studentId: educ[0],
-        supervisorId: data.supervisors[1].id,
+        id: "demo-evaluation-student",
+        studentId: "demo-student",
+        supervisorId: "demo-supervisor",
         term,
         qualityOfWork: 4,
         jobKnowledge: 4,
-        dependability: 4,
+        dependability: 5,
         strengths:
-          "Well-prepared lesson plans and patient classroom management.",
+          "Prepared case folders ahead of hearings and followed filing checklists without reminders.",
         weaknesses:
-          "Pacing runs long during the practice part of the lesson.",
+          "Can spend too long perfecting internal drafts before sending them for review.",
         recommendations:
-          "Use a visible timer during learner practice activities.",
+          "Share a working draft earlier so the reviewing attorney can steer the direction.",
         status: "submitted",
-        submittedAt: `${calendarDay(today, -9)}T17:00:00+08:00`,
-        createdAt: `${calendarDay(today, -9)}T16:00:00+08:00`,
+        submittedAt: `${calendarDay(today, -10)}T17:00:00+08:00`,
+        createdAt: `${calendarDay(today, -10)}T16:00:00+08:00`,
       },
     ];
   }
@@ -607,8 +443,8 @@ export async function seedPortal(
     { timeout: 20000 },
   );
 
-  // Demo school only: publish the pilot format and assign reports so every
-  // workspace opens with real records to test.
+  // Demo school only: publish the pilot format and assign the report so the
+  // student workspace opens with real records to work on.
   if (!options.fixtures) {
     const coordinatorAccount = await db.portalAccount.findFirst({
       where: { schoolId: "practo", role: "coordinator" },
@@ -671,11 +507,11 @@ export async function seedPortal(
           coordinatorAccount,
           {
             versionId,
-            studentIds: [...cs, educ[0]],
+            studentIds: cs,
             dueDate: calendarDay(today, 14),
           },
         );
-        // Fictional evidence on the first assigned report.
+        // Fictional report content and evidence on the demo student's report.
         const reportId = reportIds[0];
         if (reportId) {
           const report = await db.practicumReport.findUnique({
@@ -693,12 +529,6 @@ export async function seedPortal(
                 };
               })
             : null;
-          const pictorial = state?.content.sections.find(
-            (s) => s.template === "pictorial",
-          );
-          const outputs = state?.content.sections.find(
-            (s) => s.template === "outputs",
-          );
           const files: {
             sectionId: string;
             name: string;
@@ -707,66 +537,73 @@ export async function seedPortal(
             mime: string;
             ext: string;
           }[] = [];
-          if (pictorial)
-            files.push({
-              sectionId: pictorial.id,
-              name: "demo-team-workspace.png",
-              caption:
-                "DEMO image — the squad workstation during sprint review.",
-              bytes: await demoImage("Northstar workspace — sprint review"),
-              mime: "image/png",
-              ext: "png",
-            });
-          if (outputs)
-            files.push({
-              sectionId: outputs.id,
-              name: "demo-portal-dashboard.png",
-              caption:
-                "DEMO image — request-tracking dashboard sample output.",
-              bytes: await demoImage("Portal dashboard sample output"),
-              mime: "image/png",
-              ext: "png",
-            });
-          const educReportId = reportIds[3];
-          const educReport = educReportId
-            ? await db.practicumReport.findUnique({
-                where: { id: educReportId },
-              })
-            : null;
-          const educOutputs = educReport
-            ? (
-                JSON.parse(educReport.stateJson) as {
-                  content: { sections: { id: string; template: string }[] };
-                }
-              ).content.sections.find((s) => s.template === "outputs")
-            : null;
-          if (educOutputs)
-            files.push({
-              sectionId: educOutputs.id,
-              name: "demo-lesson-plan.docx",
-              caption: "DEMO attachment — sample reading lesson plan.",
-              bytes: await demoDocx("Reading Lesson Plan", [
-                "Grade 1 — Reading Readiness (fictional demo document)",
-                "Objective: identify beginning sounds in three-letter words.",
-                "Procedure: song warm-up, guided reading, learner practice.",
-                "Assessment: comprehension check with picture cards.",
-              ]),
-              mime,
-              ext: "docx",
-            });
+          if (state) {
+            const pictorial = state.content.sections.find(
+              (s) => s.template === "pictorial",
+            );
+            const outputs = state.content.sections.find(
+              (s) => s.template === "outputs",
+            );
+            if (pictorial)
+              files.push({
+                sectionId: pictorial.id,
+                name: "demo-case-workroom.png",
+                caption:
+                  "DEMO image — the assigned workroom desk during case-folder preparation.",
+                bytes: await demoImage("Demo Law Office workroom"),
+                mime: "image/png",
+                ext: "png",
+              });
+            if (pictorial)
+              files.push({
+                sectionId: pictorial.id,
+                name: "demo-records-room.png",
+                caption:
+                  "DEMO image — indexing case folders in the records room.",
+                bytes: await demoImage("Records room indexing"),
+                mime: "image/png",
+                ext: "png",
+              });
+            if (outputs)
+              files.push({
+                sectionId: outputs.id,
+                name: "demo-exhibit-index.png",
+                caption:
+                  "DEMO image — exhibit index drafted for the compliance case.",
+                bytes: await demoImage("Exhibit index sample output"),
+                mime: "image/png",
+                ext: "png",
+              });
+            const fillBody = (template: string, body: string) => {
+              const section = state.content.sections.find(
+                (s) => s.template === template,
+              );
+              if (section) section.body = body;
+            };
+            fillBody(
+              "acknowledgments",
+              "I thank Demo Law Office, especially Atty. Marisol Ventura, for welcoming me as a practicum student and for reviewing my drafts patiently. I thank my practicum coordinator and my professors for preparing me for office work, and my family for their constant encouragement.",
+            );
+            fillBody(
+              "introduction",
+              "This practicum is submitted in partial fulfillment of the requirements for my degree. I completed my office hours at Demo Law Office, where I supported case preparation, records management and client communication under the supervision of the managing partner.",
+            );
+            fillBody(
+              "company",
+              "Demo Law Office is a litigation and corporate-services firm in Makati City. It serves small businesses with case preparation, compliance filings and contract review. The office keeps a law library, a records room and a scanner station that support daily legal work.",
+            );
+          }
           for (const f of files) {
-            const targetReportId = f.ext === "docx" ? educReportId : reportId;
-            if (!targetReportId) continue;
             const storageKey = newObjectKey(
               "practo",
-              `report-${targetReportId}`,
+              `report-${reportId}`,
               f.ext,
             );
             await putObject(storageKey, new Uint8Array(f.bytes), f.mime);
             await db.reportAsset.create({
               data: {
                 id: crypto.randomUUID(),
-                reportId: targetReportId,
+                reportId,
                 sectionId: f.sectionId,
                 name: f.name,
                 mime: f.mime,
@@ -782,12 +619,12 @@ export async function seedPortal(
             });
           }
           if (state) {
-            for (const f of files.filter((x) => x.ext === "png")) {
+            for (const f of files) {
               const section = state.content.sections.find(
                 (s) => s.id === f.sectionId,
               );
               if (section)
-                section.body = `${f.caption} Evidence images are embedded in the exported document automatically.`;
+                section.body = `${section.body ? `${section.body}\n\n` : ""}${f.caption} Evidence images are embedded in the exported document automatically.`;
             }
             await db.practicumReport.update({
               where: { id: reportId },
