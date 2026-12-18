@@ -1,5 +1,4 @@
 "use client";
-// DEFERRED: not reachable in the MVP, see docs/DEFERRED.md
 import { useState } from "react";
 import { useAppStore } from "@/store/use-app-store";
 import { assignedFormsForUser, submissionFor } from "@/lib/selectors";

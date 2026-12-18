@@ -75,6 +75,14 @@ export const navConfig: Record<Role, NavItem[]> = {
       section: "My Work",
     },
     {
+      key: "forms",
+      label: "Assigned Forms",
+      shortLabel: "Forms",
+      view: "student.forms",
+      icon: "forms",
+      section: "My Work",
+    },
+    {
       key: "reportBuilder",
       label: "My Practicum Report",
       shortLabel: "Report",
@@ -407,6 +415,14 @@ export const secondaryNavItems: Record<Role, NavItem[]> = {
       view: "supervisor.evaluations",
       icon: "evaluations",
       badgeKey: "pendingEvaluations",
+    },
+    {
+      key: "forms",
+      label: "Assigned Forms",
+      shortLabel: "Forms",
+      view: "supervisor.forms",
+      icon: "forms",
+      section: "Workflow",
     },
     {
       key: "reports",

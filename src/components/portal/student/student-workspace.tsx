@@ -52,6 +52,13 @@ const StudentForms = dynamic(
   () => import("./student-forms").then((module) => module.StudentForms),
   { loading: () => <WorkspaceLoader /> },
 );
+const StudentFormWorkspace = dynamic(
+  () =>
+    import("./student-form-workspace").then(
+      (module) => module.StudentFormWorkspace,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
 /**
  * Top-level router for the Student workspace. Reads `view` from the store
  * and renders the matching page component. Default falls back to dashboard.
@@ -94,6 +101,16 @@ export function StudentWorkspace() {
       return <ReportWorkspace />;
     case "student.time-clock":
       return <TimeClockView />;
+    case "student.forms":
+      return <StudentForms />;
+    case "student.form-view":
+      return (
+        <StudentFormWorkspace
+          key={`${viewParams.formId}:${viewParams.assignmentId ?? ""}`}
+          formId={viewParams.formId}
+          assignmentId={viewParams.assignmentId}
+        />
+      );
     case "student.profile":
       return <StudentProfile />;
     default:

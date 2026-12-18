@@ -45,20 +45,6 @@ const SupervisorProfile = dynamic(
     import("./supervisor-profile").then((module) => module.SupervisorProfile),
   { loading: () => <WorkspaceLoader /> },
 );
-const SupervisorFormsList = dynamic(
-  () =>
-    import("./supervisor-forms-list").then(
-      (module) => module.SupervisorFormsList,
-    ),
-  { loading: () => <WorkspaceLoader /> },
-);
-const SupervisorFormWorkspace = dynamic(
-  () =>
-    import("./supervisor-form-workspace").then(
-      (module) => module.SupervisorFormWorkspace,
-    ),
-  { loading: () => <WorkspaceLoader /> },
-);
 const ReportWorkspace = dynamic(
   () => import("../reports/report-workspace").then((m) => m.ReportWorkspace),
   { loading: () => <WorkspaceLoader /> },
@@ -85,6 +71,17 @@ export function SupervisorWorkspace() {
       return <JournalReview />;
     case "supervisor.time-monitor":
       return <InternsList />;
+    case "supervisor.forms":
+      return <SupervisorFormsList />;
+    case "supervisor.form-view":
+      return (
+        <SupervisorFormWorkspace
+          key={`${viewParams.formId}:${viewParams.studentId ?? ""}:${viewParams.assignmentId ?? ""}`}
+          formId={viewParams.formId}
+          studentId={viewParams.studentId}
+          assignmentId={viewParams.assignmentId}
+        />
+      );
     case "supervisor.profile":
       return <SupervisorProfile />;
     default:
@@ -92,6 +89,20 @@ export function SupervisorWorkspace() {
   }
 }
 // Re-export page components as named exports.
+const SupervisorFormsList = dynamic(
+  () =>
+    import("./supervisor-forms-list").then(
+      (module) => module.SupervisorFormsList,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
+const SupervisorFormWorkspace = dynamic(
+  () =>
+    import("./supervisor-form-workspace").then(
+      (module) => module.SupervisorFormWorkspace,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
 export {
   SupervisorDashboard,
   InternsList,
