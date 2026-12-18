@@ -29,14 +29,14 @@ Working branch for the MVP brief. Base: `practo/testing-platform`.
 - [x] B6 password reset + forced change verification
 
 ### Phase C - Remove outside MVP
-- [ ] C1 billing/subscription removal
-- [ ] C2 external tools removal
-- [ ] C3 writing assistant removal
-- [ ] C4 unlink form library
-- [ ] C5 prune navigation to MVP
-- [ ] C6 templates/assignments unlink (deferred)
-- [ ] C7 repo hygiene
-- [ ] C8 tests cleanup
+- [x] C1 billing/subscription removal
+- [x] C2 external tools removal
+- [x] C3 writing assistant removal
+- [x] C4 unlink form library
+- [x] C5 prune navigation to MVP
+- [x] C6 templates/assignments unlink (deferred)
+- [x] C7 repo hygiene
+- [x] C8 tests cleanup
 
 ### Phase D - Core loop
 - [ ] D1 src/domain/attendance/hours.ts + wiring + tests
@@ -86,7 +86,10 @@ Working branch for the MVP brief. Base: `practo/testing-platform`.
 
 ## Decisions
 
-- (open)
+- Phase order: E1/E2 (report format data + screen) and C6 templates unlink landed before the C5 nav prune, because the pruned coordinator navigation references `coordinator.report-format`.
+- C4/C5: ViewKey and viewTitles entries for unlinked views are kept as metadata so deferred screen files still typecheck; navigation and router entries are removed.
+- C7: `xlsx` stays — the kept Time Clock screen's timesheet grid exports CSV/xlsx; candidates with zero imports were removed (next-auth, next-intl, @tanstack/react-query, z-ai-web-dev-sdk, react-syntax-highlighter, @mdxeditor/editor, framer-motion, @reactuses/core, bun-types).
+- C8: `tests/writing-workflow.cjs` deleted with the writing assistant; template server tests stay because template server code is retained for data compatibility.
 
 ## UNPUSHED
 
