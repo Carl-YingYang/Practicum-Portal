@@ -14,6 +14,27 @@ const defaults: Preferences = {
   readIds: [],
   seenIds: [],
 };
+// Remounting the dropdown must not refetch preferences for the same account;
+// one shared fetch per account with a small module cache prevents the
+// request storms seen in development.
+const cache = new Map<string, Preferences>();
+const loading = new Map<string, Promise<Preferences>>();
+
+function loadPreferences(accountId: string): Promise<Preferences> {
+  const cached = cache.get(accountId);
+  if (cached) return Promise.resolve(cached);
+  let work = loading.get(accountId);
+  if (!work) {
+    work = reportRequest<Preferences>("/api/preferences/notifications")
+      .then((p) => {
+        cache.set(accountId, p);
+        return p;
+      })
+      .finally(() => loading.delete(accountId));
+    loading.set(accountId, work);
+  }
+  return work;
+}
 export function useNotificationPreferences(
   accountId: string | undefined,
   notifications: NotificationItem[],
@@ -52,6 +73,7 @@ export function useNotificationPreferences(
     osc.stop(context.currentTime + 0.2);
   }, []);
   useEffect(() => {
+    if (!accountId) return;
     let cancelled = false;
     generation.current++;
     inFlight.current = null;
@@ -59,7 +81,7 @@ export function useNotificationPreferences(
     seen.current = new Set();
     revision.current = 0;
     saved.current = 0;
-    void reportRequest<Preferences>("/api/preferences/notifications")
+    void loadPreferences(accountId)
       .then((p) => {
         if (!cancelled) {
           latest.current = p;
@@ -102,7 +124,7 @@ export function useNotificationPreferences(
       );
   }, [notifications, ready, change, play]);
   const persist = useCallback(async () => {
-    if (inFlight.current) return inFlight.current;
+    if (!accountId || inFlight.current) return inFlight.current ?? undefined;
     const epoch = generation.current;
     const work = async () => {
       try {
@@ -116,6 +138,7 @@ export function useNotificationPreferences(
             accountId,
           });
           if (epoch !== generation.current) return;
+          cache.set(accountId, { ...latest.current });
           saved.current = captured;
         }
         if (epoch === generation.current) setError("");
