@@ -57,7 +57,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { exportToCsv } from "@/lib/csv-export";
-import { ImportUsersSheet } from "@/components/portal/coordinator/import-users-sheet";
 /**
  * Unified User Management page for the coordinator. Shows every student +
  * supervisor + coordinator in one table with search, role filter, and status
@@ -192,7 +191,6 @@ export function UserManagement() {
     role: Role;
     tempPassword: string;
   } | null>(null);
-  const [importOpen, setImportOpen] = React.useState(false);
   const filtersActive =
     !!search || roleFilter !== "all" || statusFilter !== "all";
   const clearFilters = () => {
@@ -490,14 +488,6 @@ export function UserManagement() {
               <Download className="h-4 w-4" />
               Export users CSV
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => setImportOpen(true)}
-              className="w-full sm:w-auto"
-            >
-              <Upload className="h-4 w-4" />
-              Import from Excel
-            </Button>
             {/* All accounts are provisioned by authorized coordinators. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -744,7 +734,6 @@ export function UserManagement() {
         />
       )}
 
-      <ImportUsersSheet open={importOpen} onOpenChange={setImportOpen} />
     </div>
   );
 }

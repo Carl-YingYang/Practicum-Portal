@@ -51,15 +51,18 @@ import { exportToCsv } from "@/lib/csv-export";
 type ParsedRole = "student" | "supervisor";
 
 interface ParsedRow {
-  /** 1-based line number for display. */
+  /** 1-based line number for display (headers and blanks included). */
   line: number;
   raw: string;
   role: ParsedRole | null;
   name: string;
   email: string;
-  studentNumber: string;
-  course: string;
+  idNumber: string;
+  company: string;
+  supervisorEmail: string;
   requiredHours: string;
+  startDate: string;
+  endDate: string;
   valid: boolean;
   issues: string[];
 }
@@ -78,6 +81,19 @@ interface CreatedAccount {
 // ============================================================
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const CSV_COLUMNS = [
+  "role",
+  "full_name",
+  "email",
+  "id_number",
+  "company",
+  "supervisor_email",
+  "required_hours",
+  "start_date",
+  "end_date",
+] as const;
 
 function splitLine(line: string): string[] {
   // Tab-separated takes precedence (Excel default "copy as text" uses tabs).
@@ -95,15 +111,35 @@ function parseRole(raw: string): ParsedRole | null {
   return null;
 }
 
+/** A header row lists the column names instead of a role, e.g. pasted
+ * straight from the downloadable template with its header intact. */
+function isHeaderRow(parts: string[]): boolean {
+  return (
+    (parts[0] ?? "").trim().toLowerCase() === "role" &&
+    parts.slice(1).some((cell) =>
+      CSV_COLUMNS.includes(cell.trim().toLowerCase() as (typeof CSV_COLUMNS)[number]),
+    )
+  );
+}
+
+function validDateString(value: string): boolean {
+  if (!DATE_RE.test(value)) return false;
+  const parsed = new Date(value + "T12:00:00Z");
+  return (
+    Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
 interface BuildContext {
   students: Student[];
   supervisors: Supervisor[];
+  companies: { id: string; name: string }[];
 }
 
 /**
  * Parse the entire textarea into rows + run per-row validation including
- * intra-batch duplicate detection (same email / same studentNumber twice in
- * the same paste).
+ * intra-batch duplicate detection (same email / same id twice in one paste).
  */
 function parseAndValidate(text: string, ctx: BuildContext): ParsedRow[] {
   const lines = text
@@ -112,40 +148,39 @@ function parseAndValidate(text: string, ctx: BuildContext): ParsedRow[] {
     .filter((l) => l.length > 0);
 
   // First pass — parse all rows so we can detect intra-batch duplicates.
-  const parsed: ParsedRow[] = lines.map((line, idx) => {
-    const parts = splitLine(line);
-    const roleRaw = parts[0] ?? "";
-    const role = parseRole(roleRaw);
-    const name = parts[1] ?? "";
-    const email = parts[2] ?? "";
-    const studentNumber = parts[3] ?? "";
-    const course = parts[4] ?? "";
-    const requiredHours = parts[5] ?? "";
-    return {
-      line: idx + 1,
-      raw: line,
-      role,
-      name,
-      email,
-      studentNumber,
-      course,
-      requiredHours,
-      valid: false, // computed below
-      issues: [],
-    };
-  });
+  const parsed: ParsedRow[] = lines
+    .filter((line, index) => index > 0 || !isHeaderRow(splitLine(line)))
+    .map((line, idx) => {
+      const parts = splitLine(line);
+      const role = parseRole(parts[0] ?? "");
+      return {
+        line: idx + 1,
+        raw: line,
+        role,
+        name: parts[1] ?? "",
+        email: parts[2] ?? "",
+        idNumber: parts[3] ?? "",
+        company: parts[4] ?? "",
+        supervisorEmail: parts[5] ?? "",
+        requiredHours: parts[6] ?? "",
+        startDate: parts[7] ?? "",
+        endDate: parts[8] ?? "",
+        valid: false, // computed below
+        issues: [],
+      };
+    });
 
-  // Pre-compute email + studentNumber occurrences within the batch.
+  // Pre-compute email + id occurrences within the batch.
   const emailCounts = new Map<string, number>();
-  const studentNumberCounts = new Map<string, number>();
+  const idCounts = new Map<string, number>();
   for (const r of parsed) {
     if (r.email) {
       const key = r.email.toLowerCase();
       emailCounts.set(key, (emailCounts.get(key) ?? 0) + 1);
     }
-    if (r.role === "student" && r.studentNumber) {
-      const key = r.studentNumber.trim().toLowerCase();
-      studentNumberCounts.set(key, (studentNumberCounts.get(key) ?? 0) + 1);
+    if (r.idNumber) {
+      const key = `${r.role}:${r.idNumber.trim().toLowerCase()}`;
+      idCounts.set(key, (idCounts.get(key) ?? 0) + 1);
     }
   }
 
@@ -177,29 +212,61 @@ function parseAndValidate(text: string, ctx: BuildContext): ParsedRow[] {
         }
       }
 
-      if (r.role === "student") {
-        if (!r.studentNumber) issues.push("Student number is missing.");
-        if (!r.course) issues.push("Course is missing.");
-        if (!r.requiredHours) issues.push("Required hours is missing.");
-        else if (
-          Number.isNaN(Number(r.requiredHours)) ||
-          Number(r.requiredHours) <= 0
-        ) {
-          issues.push("Required hours must be a positive number.");
-        }
+      // Placement company: match by name, fall back to the default company.
+      if (r.company.trim()) {
+        const known = ctx.companies.some(
+          (c) => c.name.trim().toLowerCase() === r.company.trim().toLowerCase(),
+        );
+        if (!known) issues.push("Unknown company name.");
+      }
 
-        // Duplicate student number checks.
-        if (r.studentNumber) {
-          const key = r.studentNumber.trim().toLowerCase();
+      if (r.role === "student") {
+        if (!r.idNumber) issues.push("ID number is missing.");
+        else {
+          const key = r.idNumber.trim().toLowerCase();
           const exists = ctx.students.some(
             (s) => s.studentNumber.trim().toLowerCase() === key,
           );
-          if (exists) {
-            issues.push("Student number already exists.");
-          } else if ((studentNumberCounts.get(key) ?? 0) > 1) {
-            issues.push("Student number appears more than once in this batch.");
-          }
+          if (exists) issues.push("ID number already exists.");
+          else if ((idCounts.get(`student:${key}`) ?? 0) > 1)
+            issues.push("ID number appears more than once in this batch.");
         }
+        if (r.supervisorEmail.trim()) {
+          const known = ctx.supervisors.some(
+            (s) =>
+              s.email.trim().toLowerCase() ===
+              r.supervisorEmail.trim().toLowerCase(),
+          );
+          if (!known) issues.push("Unknown supervisor email.");
+        }
+        if (!r.requiredHours)
+          issues.push("Required hours is missing.");
+        else if (
+          Number.isNaN(Number(r.requiredHours)) ||
+          !Number.isInteger(Number(r.requiredHours)) ||
+          Number(r.requiredHours) < 1 ||
+          Number(r.requiredHours) > 2000
+        ) {
+          issues.push("Required hours must be between 1 and 2000.");
+        }
+        if (r.startDate && !validDateString(r.startDate))
+          issues.push("Start date must be YYYY-MM-DD.");
+        if (r.endDate && !validDateString(r.endDate))
+          issues.push("End date must be YYYY-MM-DD.");
+        if (
+          validDateString(r.startDate) &&
+          validDateString(r.endDate) &&
+          r.startDate > r.endDate
+        )
+          issues.push("End date must follow the start date.");
+      } else if (r.idNumber.trim()) {
+        const key = r.idNumber.trim().toLowerCase();
+        const exists = ctx.supervisors.some(
+          (s) => (s.idNumber ?? "").trim().toLowerCase() === key,
+        );
+        if (exists) issues.push("ID number already exists.");
+        else if ((idCounts.get(`supervisor:${key}`) ?? 0) > 1)
+          issues.push("ID number appears more than once in this batch.");
       }
     }
 
@@ -227,6 +294,7 @@ export function BulkCreateUsers() {
   const [phase, setPhase] = React.useState<"input" | "results">("input");
   const [created, setCreated] = React.useState<CreatedAccount[]>([]);
   const [creating, setCreating] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   // ---- manual entry state ----
   const [rawText, setRawText] = React.useState<string>(SAMPLE_TEXT);
@@ -235,9 +303,8 @@ export function BulkCreateUsers() {
   const [qaRole, setQaRole] = React.useState<ParsedRole>("student");
   const [qaName, setQaName] = React.useState("");
   const [qaEmail, setQaEmail] = React.useState("");
-  const [qaStudentNumber, setQaStudentNumber] = React.useState("");
-  const [qaCourse, setQaCourse] = React.useState("BSIT");
-  const [qaRequiredHours, setQaRequiredHours] = React.useState("300");
+  const [qaIdNumber, setQaIdNumber] = React.useState("");
+  const [qaRequiredHours, setQaRequiredHours] = React.useState("250");
   const [qaErrors, setQaErrors] = React.useState<Record<string, string>>({});
 
   // Hydrate default company once companies are available.
@@ -249,17 +316,81 @@ export function BulkCreateUsers() {
 
   // ---- parse preview for manual entry ----
   const parsedRows = React.useMemo(
-    () => parseAndValidate(rawText, { students, supervisors }),
-    [rawText, students, supervisors],
+    () => parseAndValidate(rawText, { students, supervisors, companies }),
+    [rawText, students, supervisors, companies],
   );
   const validCount = parsedRows.filter((r) => r.valid).length;
   const invalidCount = parsedRows.length - validCount;
+
+  /** Resolve the placement company: by name when given, else the default. */
+  const resolveCompany = (row: ParsedRow): string | null => {
+    if (row.company.trim()) {
+      return (
+        companies.find(
+          (c) =>
+            c.name.trim().toLowerCase() === row.company.trim().toLowerCase(),
+        )?.id ?? null
+      );
+    }
+    return defaultCompanyId || null;
+  };
+
+  /** Read a chosen CSV file into the textarea (paste and file share one path). */
+  const handleFileChosen = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/\.(csv|txt|tsv)$/i.test(file.name)) {
+      toast.error("Choose a .csv or .txt file exported from Excel.");
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      toast.error("That file is larger than 1 MB. Split it first.");
+      return;
+    }
+    setRawText(await file.text());
+    toast.info(`${file.name} loaded — review the preview before creating.`);
+  };
+
+  const handleDownloadTemplate = () => {
+    exportToCsv(
+      "users-import-template.csv",
+      [...CSV_COLUMNS],
+      [
+        [
+          "student",
+          "Juan Dela Cruz",
+          "juan@university.edu",
+          "2026-0101",
+          "Demo Company",
+          "supervisor@company.com",
+          "250",
+          "2026-01-15",
+          "2026-05-30",
+        ],
+        [
+          "supervisor",
+          "Carlos Reyes",
+          "carlos@company.com",
+          "EMP-0014",
+          "Demo Company",
+          "",
+          "",
+          "",
+          "",
+        ],
+      ],
+    );
+  };
 
   // ---- manual entry create ----
   const handleCreateBulk = async () => {
     if (!defaultCompanyId) {
       toast.error("Pick a default company first.", {
-        description: "All bulk-created users are placed under one company.",
+        description:
+          "Rows without a company column are placed under the default company.",
       });
       return;
     }
@@ -283,17 +414,41 @@ export function BulkCreateUsers() {
     try {
       const results: CreatedAccount[] = [];
       const failures: { name: string; email: string; reason: string }[] = [];
-      for (const row of validRows) {
+      // Supervisor rows first so student rows can attach to fresh supervisors
+      // within the same batch.
+      const ordered = [
+        ...validRows.filter((r) => r.role === "supervisor"),
+        ...validRows.filter((r) => r.role === "student"),
+      ];
+      const supervisorIdsByEmail = new Map<string, string>();
+      for (const supervisor of supervisors)
+        supervisorIdsByEmail.set(supervisor.email.trim().toLowerCase(), supervisor.id);
+      for (const row of ordered) {
         try {
-          if (row.role === "student") {
-            const res = createStudent({
-              studentNumber: row.studentNumber.trim(),
+          const companyId = resolveCompany(row);
+          if (!companyId) {
+            failures.push({
               name: row.name.trim(),
               email: row.email.trim(),
-              course: row.course.trim(),
+              reason: "No company matches this row.",
+            });
+            continue;
+          }
+          if (row.role === "student") {
+            const supervisorId =
+              supervisorIdsByEmail.get(
+                row.supervisorEmail.trim().toLowerCase(),
+              ) ?? null;
+            const res = createStudent({
+              studentNumber: row.idNumber.trim(),
+              name: row.name.trim(),
+              email: row.email.trim(),
+              course: "",
               requiredHours: Number(row.requiredHours),
-              companyId: defaultCompanyId,
-              supervisorId: null,
+              companyId,
+              supervisorId,
+              startDate: row.startDate || null,
+              endDate: row.endDate || null,
               position: "Intern",
               department: defaultDepartment,
             });
@@ -301,23 +456,28 @@ export function BulkCreateUsers() {
               name: row.name.trim(),
               email: row.email.trim(),
               role: "student",
-              idNumber: row.studentNumber.trim(),
+              idNumber: row.idNumber.trim(),
               tempPassword: res.tempPassword,
               recordId: res.studentId,
             });
-          } else if (row.role === "supervisor") {
+          } else {
             const res = createSupervisor({
               name: row.name.trim(),
               email: row.email.trim(),
-              companyId: defaultCompanyId,
+              companyId,
+              idNumber: row.idNumber.trim() || undefined,
               title: "Supervisor",
               department: defaultDepartment,
             });
+            supervisorIdsByEmail.set(
+              row.email.trim().toLowerCase(),
+              res.supervisorId,
+            );
             results.push({
               name: row.name.trim(),
               email: row.email.trim(),
               role: "supervisor",
-              idNumber: "—",
+              idNumber: row.idNumber.trim() || "—",
               tempPassword: res.tempPassword,
               recordId: res.supervisorId,
             });
@@ -389,25 +549,25 @@ export function BulkCreateUsers() {
     }
 
     if (qaRole === "student") {
-      if (!qaStudentNumber.trim())
-        next.studentNumber = "Student number is required.";
+      if (!qaIdNumber.trim())
+        next.idNumber = "ID number is required.";
       else {
-        const numLower = qaStudentNumber.trim().toLowerCase();
+        const numLower = qaIdNumber.trim().toLowerCase();
         const exists =
           students.some(
             (s) => s.studentNumber.trim().toLowerCase() === numLower,
           ) || created.some((c) => c.idNumber.toLowerCase() === numLower);
         if (exists)
-          next.studentNumber =
-            next.studentNumber || "This student number already exists.";
+          next.idNumber =
+            next.idNumber || "This ID number already exists.";
       }
-      if (!qaCourse.trim()) next.course = "Course is required.";
       if (
         !qaRequiredHours.trim() ||
         Number.isNaN(Number(qaRequiredHours)) ||
-        Number(qaRequiredHours) <= 0
+        Number(qaRequiredHours) < 1 ||
+        Number(qaRequiredHours) > 2000
       ) {
-        next.requiredHours = "Required hours must be a positive number.";
+        next.requiredHours = "Required hours must be between 1 and 2000.";
       }
     }
 
@@ -424,10 +584,10 @@ export function BulkCreateUsers() {
     try {
       if (qaRole === "student") {
         const res = createStudent({
-          studentNumber: qaStudentNumber.trim(),
+          studentNumber: qaIdNumber.trim(),
           name: qaName.trim(),
           email: qaEmail.trim(),
-          course: qaCourse.trim(),
+          course: "",
           requiredHours: Number(qaRequiredHours),
           companyId: defaultCompanyId,
           supervisorId: null,
@@ -438,7 +598,7 @@ export function BulkCreateUsers() {
           name: qaName.trim(),
           email: qaEmail.trim(),
           role: "student",
-          idNumber: qaStudentNumber.trim(),
+          idNumber: qaIdNumber.trim(),
           tempPassword: res.tempPassword,
           recordId: res.studentId,
         };
@@ -447,6 +607,7 @@ export function BulkCreateUsers() {
           name: qaName.trim(),
           email: qaEmail.trim(),
           companyId: defaultCompanyId,
+          idNumber: qaIdNumber.trim() || undefined,
           title: "Supervisor",
           department: defaultDepartment,
         });
@@ -454,7 +615,7 @@ export function BulkCreateUsers() {
           name: qaName.trim(),
           email: qaEmail.trim(),
           role: "supervisor",
-          idNumber: "—",
+          idNumber: qaIdNumber.trim() || "—",
           tempPassword: res.tempPassword,
           recordId: res.supervisorId,
         };
@@ -482,7 +643,7 @@ export function BulkCreateUsers() {
     // Reset relevant fields, keep role + company for fast repeat entry.
     setQaName("");
     setQaEmail("");
-    setQaStudentNumber("");
+    setQaIdNumber("");
   };
 
   // ---- results phase export ----
@@ -694,17 +855,44 @@ export function BulkCreateUsers() {
         <TabsContent value="manual">
           <div className="space-y-4">
             <SectionCard
-              title="Paste users"
-              description="One user per line, comma- or tab-separated. First column is the role."
+              title="Paste or upload rows"
+              description="One user per line, comma- or tab-separated, copied straight from Excel or a CSV export. A header row is detected and skipped."
               actions={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-xs text-muted-foreground"
-                  onClick={() => setRawText(SAMPLE_TEXT)}
-                >
-                  Load sample
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,.txt,.tsv,text/csv,text/plain"
+                    className="hidden"
+                    onChange={(e) => void handleFileChosen(e)}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-muted-foreground"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="h-4 w-4" />
+                    Upload CSV
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-muted-foreground"
+                    onClick={handleDownloadTemplate}
+                  >
+                    <Download className="h-4 w-4" />
+                    Template
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-muted-foreground"
+                    onClick={() => setRawText(SAMPLE_TEXT)}
+                  >
+                    Load sample
+                  </Button>
+                </div>
               }
             >
               <Textarea
@@ -715,17 +903,16 @@ export function BulkCreateUsers() {
                 className="font-mono text-xs"
               />
               <div className="mt-3 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
-                <p className="font-medium text-foreground">Format per line:</p>
-                <ul className="mt-1 space-y-0.5">
-                  <li>
-                    <span className="font-mono">
-                      Student, Name, Email, StudentNumber, Course, RequiredHours
-                    </span>
-                  </li>
-                  <li>
-                    <span className="font-mono">Supervisor, Name, Email</span>
-                  </li>
-                </ul>
+                <p className="font-medium text-foreground">Columns per row:</p>
+                <p className="mt-1 font-mono">
+                  role, full_name, email, id_number, company, supervisor_email,
+                  required_hours, start_date, end_date
+                </p>
+                <p className="mt-1">
+                  Company and supervisor emails must already exist. Dates use
+                  YYYY-MM-DD; required hours are 1 to 2000. Supervisor rows
+                  leave company-only fields empty.
+                </p>
               </div>
             </SectionCard>
 
@@ -758,10 +945,13 @@ export function BulkCreateUsers() {
                           ID
                         </TableHead>
                         <TableHead className="hidden md:table-cell">
-                          Course
+                          Company / Supervisor
                         </TableHead>
                         <TableHead className="hidden lg:table-cell">
                           Hours
+                        </TableHead>
+                        <TableHead className="hidden lg:table-cell">
+                          Dates
                         </TableHead>
                       </TableRow>
                     </TableHeader>
@@ -822,13 +1012,21 @@ export function BulkCreateUsers() {
                             {r.email || "—"}
                           </TableCell>
                           <TableCell className="hidden font-mono text-xs text-muted-foreground md:table-cell">
-                            {r.studentNumber || "—"}
+                            {r.idNumber || "—"}
                           </TableCell>
                           <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                            {r.course || "—"}
+                            {r.company || r.supervisorEmail
+                              ? [r.company, r.supervisorEmail]
+                                  .filter(Boolean)
+                                  .join(" · ")
+                              : "—"}
                           </TableCell>
                           <TableCell className="hidden text-sm tabular-nums text-muted-foreground lg:table-cell">
                             {r.requiredHours || "—"}
+                          </TableCell>
+                          <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
+                            {[r.startDate, r.endDate].filter(Boolean).join(" → ") ||
+                              "—"}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -913,39 +1111,18 @@ export function BulkCreateUsers() {
                 {qaRole === "student" && (
                   <>
                     <div>
-                      <Label className="mb-1.5 block">Student Number</Label>
+                      <Label className="mb-1.5 block">ID Number</Label>
                       <Input
-                        value={qaStudentNumber}
-                        onChange={(e) => setQaStudentNumber(e.target.value)}
-                        placeholder="2024-001"
+                        value={qaIdNumber}
+                        onChange={(e) => setQaIdNumber(e.target.value)}
+                        placeholder="2026-0001"
                         className="font-mono"
-                        aria-invalid={!!qaErrors.studentNumber}
+                        aria-invalid={!!qaErrors.idNumber}
                       />
-                      {qaErrors.studentNumber && (
+                      {qaErrors.idNumber && (
                         <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
                           <AlertCircle className="h-3 w-3" />
-                          {qaErrors.studentNumber}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <Label className="mb-1.5 block">Course</Label>
-                      <Select value={qaCourse} onValueChange={setQaCourse}>
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {["BSIT", "BSCS", "BSIS"].map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {c}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {qaErrors.course && (
-                        <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                          <AlertCircle className="h-3 w-3" />
-                          {qaErrors.course}
+                          {qaErrors.idNumber}
                         </p>
                       )}
                     </div>
@@ -954,6 +1131,7 @@ export function BulkCreateUsers() {
                       <Input
                         type="number"
                         min={1}
+                        max={2000}
                         value={qaRequiredHours}
                         onChange={(e) => setQaRequiredHours(e.target.value)}
                         aria-invalid={!!qaErrors.requiredHours}
@@ -966,6 +1144,21 @@ export function BulkCreateUsers() {
                       )}
                     </div>
                   </>
+                )}
+
+                {qaRole === "supervisor" && (
+                  <div>
+                    <Label className="mb-1.5 block">
+                      ID Number (optional)
+                    </Label>
+                    <Input
+                      value={qaIdNumber}
+                      onChange={(e) => setQaIdNumber(e.target.value)}
+                      placeholder="EMP-0014"
+                      className="font-mono"
+                      aria-invalid={!!qaErrors.idNumber}
+                    />
+                  </div>
                 )}
 
                 {qaErrors.companyId && (
@@ -1053,6 +1246,7 @@ export function BulkCreateUsers() {
 }
 
 // Sample text shown by default + via "Load sample" button.
-const SAMPLE_TEXT = `Student, Juan Dela Cruz, juan@example.com, 2024-001, BSIT, 300
-Student, Maria Santos, maria@example.com, 2024-002, BSCS, 300
-Supervisor, Carlos Reyes, carlos@company.com, , ,`;
+const SAMPLE_TEXT = `role,full_name,email,id_number,company,supervisor_email,required_hours,start_date,end_date
+student,Juan Dela Cruz,juan@university.edu,2026-0101,Demo Company,carlos@company.com,250,2026-01-15,2026-05-30
+student,Maria Santos,maria@university.edu,2026-0102,Demo Company,carlos@company.com,250,2026-01-15,2026-05-30
+supervisor,Carlos Reyes,carlos@company.com,EMP-0014,Demo Company,,,`;
