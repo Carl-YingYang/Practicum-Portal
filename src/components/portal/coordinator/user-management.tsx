@@ -3,6 +3,7 @@ import * as React from "react";
 import { flushChanges } from "@/client/portal-client";
 import { useAppStore } from "@/store/use-app-store";
 import { formatDate, getCompany } from "@/lib/selectors";
+import { ACCOUNT_STATUS_LABELS } from "@/lib/types";
 import type {
   AccountStatus,
   Company,
@@ -55,6 +56,7 @@ import {
   ChevronDown,
   RotateCcw,
   Mail,
+  Link2,
 } from "lucide-react";
 import {
   Dialog,
@@ -87,6 +89,7 @@ function accountStatusOf(rec: {
 }): AccountStatus {
   if (rec.accountStatus === "disabled" || rec.status === "inactive")
     return "disabled";
+  if (rec.accountStatus === "pending") return "pending";
   if (rec.accountStatus === "invited" || rec.mustChangePassword)
     return "invited";
   return "active";
@@ -191,6 +194,81 @@ export function UserManagement() {
   } | null>(null);
   const [inviteBusy, setInviteBusy] = React.useState(false);
   const [inviteError, setInviteError] = React.useState("");
+  const [regLink, setRegLink] = React.useState<{
+    active: boolean;
+    createdAt: string;
+    rotatedAt: string | null;
+  } | null | undefined>(undefined);
+  const [regOpen, setRegOpen] = React.useState(false);
+  const [regUrl, setRegUrl] = React.useState("");
+  const [regBusy, setRegBusy] = React.useState(false);
+  const [regError, setRegError] = React.useState("");
+  React.useEffect(() => {
+    if (regLink !== undefined) return;
+    void (async () => {
+      try {
+        const response = await fetch("/api/registration-link");
+        const payload = await response.json();
+        if (response.ok) setRegLink(payload.link ?? null);
+        else setRegLink(null);
+      } catch {
+        setRegLink(null);
+      }
+    })();
+  }, [regLink]);
+  async function registrationAction(action: "rotate" | "enable" | "disable") {
+    setRegBusy(true);
+    setRegError("");
+    try {
+      const response = await fetch("/api/registration-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const payload = await response.json();
+      if (!response.ok)
+        throw new Error(payload?.error ?? "The link could not be updated.");
+      if (action === "rotate") {
+        setRegUrl(payload.url);
+        setRegLink({
+          active: true,
+          createdAt: regLink?.createdAt ?? new Date().toISOString(),
+          rotatedAt: payload.rotatedAt ?? new Date().toISOString(),
+        });
+        toast.success("New registration link generated", {
+          description:
+            "Copy it now — for security the full link is shown only once.",
+        });
+      } else {
+        setRegLink({
+          active: payload.active,
+          createdAt: regLink?.createdAt ?? new Date().toISOString(),
+          rotatedAt: regLink?.rotatedAt ?? null,
+        });
+        setRegUrl("");
+        toast.success(
+          payload.active ? "Registration opened" : "Registration closed",
+          {
+            description: payload.active
+              ? "People with the link can register again."
+              : "The shared link no longer accepts registrations.",
+          },
+        );
+      }
+    } catch (e) {
+      setRegError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setRegBusy(false);
+    }
+  }
+  function copyRegLink() {
+    if (!regUrl) return;
+    void navigator.clipboard.writeText(regUrl);
+    toast.success("Registration link copied", {
+      description:
+        "Share it with students and company supervisors — each chooses their own account type.",
+    });
+  }
   async function sendInvitation(row: UnifiedUser) {
     setInviteTarget(row);
     setInviteBusy(true);
@@ -347,11 +425,7 @@ export function UserManagement() {
           : "Coordinator",
       r.idNumber || "—",
       r.companyName,
-      r.accountStatus === "active"
-        ? "Active"
-        : r.accountStatus === "invited"
-          ? "Invited"
-          : "Disabled",
+      ACCOUNT_STATUS_LABELS[r.accountStatus] ?? "Active",
       formatDate(r.createdAt),
     ]);
     const stamp = new Date().toISOString().slice(0, 10);
@@ -494,7 +568,27 @@ export function UserManagement() {
               Reset access…
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            {r.accountStatus === "disabled" ? (
+            {r.accountStatus === "pending" ? (
+              <DropdownMenuItem
+                onClick={() => {
+                  setAccountStatus(r.role, r.recordId, "active");
+                  void (async () => {
+                    try {
+                      await flushChanges();
+                      toast.success("Account approved", {
+                        description:
+                          `${r.name} can now sign in with the password they chose.`,
+                      });
+                    } catch {
+                      toast.error("Approval could not be saved.");
+                    }
+                  })();
+                }}
+              >
+                <UserCheck className="h-4 w-4" />
+                Approve access
+              </DropdownMenuItem>
+            ) : r.accountStatus === "disabled" ? (
               <DropdownMenuItem
                 onClick={() => {
                   setStatusTarget(r);
@@ -537,6 +631,20 @@ export function UserManagement() {
         breadcrumb="User Management"
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <Button
+              variant="outline"
+              onClick={() => setRegOpen(true)}
+              className="w-full sm:w-auto"
+            >
+              <Link2 className="h-4 w-4" />
+              Registration link
+              {regLink && (
+                <span
+                  aria-hidden="true"
+                  className={`size-2 rounded-full ${regLink.active ? "bg-emerald-500" : "bg-muted-foreground/40"}`}
+                />
+              )}
+            </Button>
             <Button
               variant="outline"
               onClick={handleExportAll}
@@ -791,6 +899,98 @@ export function UserManagement() {
         />
       )}
 
+      {/* Registration Link Generator — one shared link for both roles. */}
+      <Dialog open={regOpen} onOpenChange={setRegOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Registration link</DialogTitle>
+            <DialogDescription>
+              One shared link for both account types. Students register and
+              start right away; company supervisors register as pending until
+              you approve them. People with the link can only choose Student or
+              Company Supervisor — never coordinator.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+              <span
+                aria-hidden="true"
+                className={`size-2.5 rounded-full ${
+                  regLink === undefined
+                    ? "bg-muted-foreground/40"
+                    : regLink?.active
+                      ? "bg-emerald-500"
+                      : "bg-muted-foreground/40"
+                }`}
+              />
+              <span className="font-medium">
+                {regLink === undefined
+                  ? "Checking status…"
+                  : regLink === null
+                    ? "Registration access: Not set up"
+                    : regLink.active
+                      ? "Registration access: Active"
+                      : "Registration access: Disabled"}
+              </span>
+            </div>
+            {regUrl && (
+              <div className="space-y-2">
+                <div className="break-all rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs">
+                  {regUrl}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Save this link now. For security the full link is shown only
+                  once — if it is lost, generate a new one (this immediately
+                  stops the old link from working).
+                </p>
+                <Button className="w-full" onClick={copyRegLink}>
+                  Copy registration link
+                </Button>
+              </div>
+            )}
+            {regError && (
+              <p role="alert" className="text-sm text-destructive">
+                {regError}
+              </p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                className="flex-1"
+                disabled={regBusy}
+                onClick={() => void registrationAction("rotate")}
+              >
+                <RotateCcw className="h-4 w-4" />
+                {regLink ? "Regenerate link" : "Generate link"}
+              </Button>
+              {regLink?.active ? (
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  disabled={regBusy}
+                  onClick={() => void registrationAction("disable")}
+                >
+                  Close registration
+                </Button>
+              ) : regLink ? (
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  disabled={regBusy}
+                  onClick={() => void registrationAction("enable")}
+                >
+                  Reopen registration
+                </Button>
+              ) : null}
+            </div>
+            {regLink?.active && (
+              <p className="text-xs text-muted-foreground">
+                Generating a new link immediately invalidates the previous one.
+                Closing registration keeps the link but stops it from working.
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
       {/* Invitation link dialog — shown once, with copy action. */}
       <Dialog
         open={!!inviteTarget}

@@ -11,14 +11,28 @@ datasource db {
 // Versioned school aggregate: flexible form schemas stay JSON during testing.
 // Accounts, sessions, rate limits and retry receipts have separate constraints.
 model PortalSchool {
-  id          String             @id
-  name        String
-  stateJson   String
-  revision    Int                @default(0)
-  updatedAt   DateTime           @updatedAt
-  accounts    PortalAccount[]
-  assets      SchoolAsset[]
-  invitations PortalInvitation[]
+  id              String                   @id
+  name            String
+  stateJson       String
+  revision        Int                      @default(0)
+  updatedAt       DateTime                 @updatedAt
+  accounts        PortalAccount[]
+  assets          SchoolAsset[]
+  invitations     PortalInvitation[]
+  registrationLink PortalRegistrationLink?
+}
+
+// Shared self-registration link: exactly one per school. Only the SHA-256
+// hash of the token is stored; regenerating replaces the hash so any previous
+// link stops working immediately.
+model PortalRegistrationLink {
+  id        String    @id
+  schoolId  String    @unique
+  tokenHash String    @unique
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  rotatedAt DateTime?
+  school    PortalSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 }
 
 // Coordinator-issued, single-use account activation invitations. Only the

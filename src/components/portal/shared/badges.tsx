@@ -11,6 +11,7 @@ import {
   RotateCcw,
   KeyRound,
   type LucideIcon,
+  Clock3,
 } from "lucide-react";
 import type {
   JournalStatus,
@@ -222,6 +223,7 @@ const accountStatusConfig: Record<
 > = {
   invited: { tone: "amber", label: "Invited", icon: KeyRound },
   active: { tone: "emerald", label: "Active", icon: CheckCircle2 },
+  pending: { tone: "amber", label: "Pending approval", icon: Clock3 },
   disabled: { tone: "red", label: "Disabled", icon: XCircle },
 };
 

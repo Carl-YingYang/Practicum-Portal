@@ -112,6 +112,111 @@ export async function syncAccounts(
       });
   }
 }
+export interface RegistrationPatch {
+  email: string;
+  passwordHash: string;
+  status: string;
+}
+
+/**
+ * Run a whitelisted portal command on behalf of the school itself — used by
+ * public self-registration. Shares the same transaction shell, school lock
+ * and permission gate as session commands, but is not bound to a signed-in
+ * account: the actor is constructed server-side and the client can never
+ * choose which command runs.
+ */
+export async function executeSystemCommand(
+  schoolId: string,
+  actor: User,
+  body: unknown,
+  patch?: RegistrationPatch,
+) {
+  const parsed = commandSchema.safeParse(body);
+  if (!parsed.success) throw new HttpError(400, "Invalid portal command.");
+  const command = parsed.data;
+  await withSchoolWrite(schoolId, () =>
+    db.$transaction(
+      async (tx) => {
+        const school = await tx.portalSchool.update({
+          where: { id: schoolId },
+          data: { revision: { increment: 1 } },
+        });
+        const data = decodeSchoolState(school.stateJson);
+        authorizeCommand(command, data, actor);
+        const existingIds = new Set(
+          Object.values(data).flatMap((value) =>
+            Array.isArray(value) ? value.map((row) => row.id) : [],
+          ),
+        );
+        if (
+          command.ids.some((id) => existingIds.has(id)) ||
+          new Set(command.ids).size !== command.ids.length
+        )
+          throw new HttpError(400, "Generated IDs must be unique.");
+        let idIndex = 0;
+        const store = createPortalStore(
+          () => command.ids[idIndex++] ?? randomUUID(),
+        );
+        store.setState({ ...data, currentUser: actor });
+        const action = store.getState()[command.action] as (
+          ...args: unknown[]
+        ) => unknown;
+        try {
+          action(...command.args);
+        } catch (error) {
+          if (error instanceof HttpError) throw error;
+          if (error instanceof DomainError)
+            throw new HttpError(409, error.message);
+          console.error(
+            "[Portal] registration command failed:",
+            command.action,
+            error instanceof Error ? error.stack : error,
+          );
+          throw new HttpError(
+            500,
+            "This change could not be applied. Please try again.",
+          );
+        }
+        const next = snapshot(store.getState());
+        next.students = recalculateHours(next.students, next.timeLogs);
+        // Accounts are created from the profiles first (syncAccounts needs
+        // the provisioning temp password), then the registered person's own
+        // password replaces it and the profile is aligned so no invitation
+        // or forced change remains anywhere.
+        await syncAccounts(tx, next, schoolId);
+        if (patch) {
+          for (const record of [
+            ...next.students,
+            ...next.supervisors,
+            ...next.coordinators,
+          ] as { email?: string }[]) {
+            if (record.email?.trim().toLowerCase() === patch.email) {
+              (record as unknown as {
+                accountStatus?: string;
+                mustChangePassword?: boolean;
+                password?: string;
+              }).accountStatus = patch.status;
+              (record as unknown as { mustChangePassword?: boolean })
+                .mustChangePassword = false;
+              delete (record as unknown as { password?: string }).password;
+            }
+          }
+          await tx.portalAccount.updateMany({
+            where: { email: patch.email, schoolId },
+            data: {
+              passwordHash: patch.passwordHash,
+              status: patch.status,
+              mustChangePassword: false,
+            },
+          });
+        }
+        await writeSchoolState(tx, schoolId, school.revision, next);
+      },
+      { maxWait: 10000, timeout: 20000 },
+    ),
+  );
+}
+
 export async function executeCommand(account: PortalAccount, body: unknown) {
   const parsed = commandSchema.safeParse(body);
   if (!parsed.success) throw new HttpError(400, "Invalid portal command.");

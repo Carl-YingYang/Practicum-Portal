@@ -49,7 +49,7 @@ export async function sessionAccount(): Promise<PortalAccount | null> {
   if (
     !session ||
     session.expiresAt < new Date() ||
-    session.account.status === "disabled"
+    session.account.status !== "active"
   )
     return null;
   return session.account;

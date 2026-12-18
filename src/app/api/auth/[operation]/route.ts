@@ -124,7 +124,12 @@ export async function POST(
         account?.passwordHash ??
           "scrypt:00000000000000000000000000000000:" + "00".repeat(64),
       );
-      if (!account || !valid || account.status === "disabled") {
+      if (!account || !valid || account.status !== "active") {
+        if (account && valid && account.status === "pending")
+          throw new HttpError(
+            403,
+            "Your account is awaiting coordinator approval. You will be able to sign in once it is approved.",
+          );
         const resetAt = new Date(Date.now() + 15 * 60 * 1000);
         await db.portalLoginAttempt.upsert({
           where: { key },

@@ -140,10 +140,11 @@ export type StudentStatus = "active" | "inactive";
  *  - active: signed in and set a personal password.
  *  - disabled: cannot sign in; records are preserved.
  */
-export type AccountStatus = "invited" | "active" | "disabled";
+export type AccountStatus = "invited" | "active" | "pending" | "disabled";
 export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
   invited: "Invited",
   active: "Active",
+  pending: "Pending approval",
   disabled: "Disabled",
 };
 /**

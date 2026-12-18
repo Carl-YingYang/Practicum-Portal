@@ -348,6 +348,19 @@ export async function seedPortal(
     ];
   }
 
+  // The school row must exist before any SchoolAsset insert (FK); creating
+  // it up front makes fresh databases seed demo logos reliably. The final
+  // stateJson is written by the transaction below.
+  await db.portalSchool.upsert({
+    where: { id: "practo" },
+    create: {
+      id: "practo",
+      name: data.schoolIdentity.name,
+      stateJson: "{}",
+    },
+    update: {},
+  });
+
   // Demo school only: report header logos from the reference sample, when
   // the files exist. The report works without them.
   if (!options.fixtures) {
@@ -417,8 +430,13 @@ export async function seedPortal(
         await tx.portalSchool.deleteMany();
         await tx.portalLoginAttempt.deleteMany();
       }
-      await tx.portalSchool.create({
-        data: {
+      await tx.portalSchool.upsert({
+        where: { id: "practo" },
+        update: {
+          name: data.schoolIdentity.name,
+          stateJson: JSON.stringify(withoutCredentials(data)),
+        },
+        create: {
           id: "practo",
           name: data.schoolIdentity.name,
           stateJson: JSON.stringify(withoutCredentials(data)),
