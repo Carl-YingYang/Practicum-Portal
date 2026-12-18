@@ -63,6 +63,10 @@ interface ParsedRow {
   requiredHours: string;
   startDate: string;
   endDate: string;
+  section: string;
+  schoolYear: string;
+  /** Row refers to an account that already exists; it is skipped on import. */
+  existing: boolean;
   valid: boolean;
   issues: string[];
 }
@@ -93,6 +97,8 @@ const CSV_COLUMNS = [
   "required_hours",
   "start_date",
   "end_date",
+  "section",
+  "school_year",
 ] as const;
 
 function splitLine(line: string): string[] {
@@ -165,6 +171,9 @@ function parseAndValidate(text: string, ctx: BuildContext): ParsedRow[] {
         requiredHours: parts[6] ?? "",
         startDate: parts[7] ?? "",
         endDate: parts[8] ?? "",
+        section: parts[9] ?? "",
+        schoolYear: parts[10] ?? "",
+        existing: false,
         valid: false, // computed below
         issues: [],
       };
@@ -206,8 +215,30 @@ function parseAndValidate(text: string, ctx: BuildContext): ParsedRow[] {
             (s) => s.email.trim().toLowerCase() === emailLower,
           );
         if (exists) {
-          issues.push("Email already exists in the system.");
-        } else if ((emailCounts.get(emailLower) ?? 0) > 1) {
+          // Re-running the same import must not duplicate accounts: rows
+          // whose email already exists are marked and skipped on import.
+          if (r.role === "student") {
+            const match = ctx.students.find(
+              (s) => s.email.trim().toLowerCase() === emailLower,
+            );
+            if (
+              match &&
+              r.idNumber.trim().toLowerCase() ===
+                match.studentNumber.trim().toLowerCase()
+            ) {
+              r.existing = true;
+            } else {
+              issues.push("Email already exists in the system.");
+            }
+          } else {
+            const match = ctx.supervisors.find(
+              (s) => s.email.trim().toLowerCase() === emailLower,
+            );
+            if (match) r.existing = true;
+            else issues.push("Email already exists in the system.");
+          }
+        } else if ((emailCounts.get(emailLower) ?? 0) > 1 && !r.existing) {
+          // only flag duplicates for NEW rows
           issues.push("Email appears more than once in this batch.");
         }
       }
@@ -270,7 +301,7 @@ function parseAndValidate(text: string, ctx: BuildContext): ParsedRow[] {
       }
     }
 
-    return { ...r, issues, valid: issues.length === 0 };
+    return { ...r, issues, valid: issues.length === 0 || r.existing };
   });
 }
 
@@ -423,7 +454,12 @@ export function BulkCreateUsers() {
       const supervisorIdsByEmail = new Map<string, string>();
       for (const supervisor of supervisors)
         supervisorIdsByEmail.set(supervisor.email.trim().toLowerCase(), supervisor.id);
+      const skipped: string[] = [];
       for (const row of ordered) {
+        if (row.existing) {
+          skipped.push(`${row.name.trim()} (${row.email.trim()}) — already exists, skipped`);
+          continue;
+        }
         try {
           const companyId = resolveCompany(row);
           if (!companyId) {
@@ -449,6 +485,12 @@ export function BulkCreateUsers() {
               supervisorId,
               startDate: row.startDate || null,
               endDate: row.endDate || null,
+              ...(row.section.trim() || row.schoolYear.trim()
+                ? {
+                    section: row.section.trim() || undefined,
+                    schoolYear: row.schoolYear.trim() || undefined,
+                  }
+                : {}),
               position: "Intern",
               department: defaultDepartment,
             });
@@ -501,6 +543,11 @@ export function BulkCreateUsers() {
           description: "Credentials are shown once — export them now.",
         });
       }
+      if (skipped.length)
+        toast.info(
+          `${skipped.length} ${skipped.length === 1 ? "row" : "rows"} already existed and ${skipped.length === 1 ? "was" : "were"} skipped`,
+          { description: skipped.join(" · ").slice(0, 400) },
+        );
       if (failures.length)
         toast.error(
           results.length
@@ -906,7 +953,7 @@ export function BulkCreateUsers() {
                 <p className="font-medium text-foreground">Columns per row:</p>
                 <p className="mt-1 font-mono">
                   role, full_name, email, id_number, company, supervisor_email,
-                  required_hours, start_date, end_date
+                  required_hours, start_date, end_date, section, school_year
                 </p>
                 <p className="mt-1">
                   Company and supervisor emails must already exist. Dates use
@@ -953,6 +1000,9 @@ export function BulkCreateUsers() {
                         <TableHead className="hidden lg:table-cell">
                           Dates
                         </TableHead>
+                        <TableHead className="hidden xl:table-cell">
+                          Section / Year
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -967,7 +1017,12 @@ export function BulkCreateUsers() {
                             {r.line}
                           </TableCell>
                           <TableCell>
-                            {r.valid ? (
+                            {r.valid && r.existing ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                                <CheckCircle2 className="h-4 w-4" />
+                                Exists — will skip
+                              </span>
+                            ) : r.valid ? (
                               <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                                 <CheckCircle2 className="h-4 w-4" />
                                 Valid
@@ -1027,6 +1082,9 @@ export function BulkCreateUsers() {
                           <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
                             {[r.startDate, r.endDate].filter(Boolean).join(" → ") ||
                               "—"}
+                          </TableCell>
+                          <TableCell className="hidden text-sm text-muted-foreground xl:table-cell">
+                            {[r.section, r.schoolYear].filter(Boolean).join(" · ") || "—"}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -1246,7 +1304,7 @@ export function BulkCreateUsers() {
 }
 
 // Sample text shown by default + via "Load sample" button.
-const SAMPLE_TEXT = `role,full_name,email,id_number,company,supervisor_email,required_hours,start_date,end_date
-student,Juan Dela Cruz,juan@university.edu,2026-0101,Demo Company,carlos@company.com,250,2026-01-15,2026-05-30
-student,Maria Santos,maria@university.edu,2026-0102,Demo Company,carlos@company.com,250,2026-01-15,2026-05-30
-supervisor,Carlos Reyes,carlos@company.com,EMP-0014,Demo Company,,,`;
+const SAMPLE_TEXT = `role,full_name,email,id_number,company,supervisor_email,required_hours,start_date,end_date,section,school_year
+student,Juan Dela Cruz,juan@university.edu,2026-0101,Demo Company,carlos@company.com,250,2026-01-15,2026-05-30,3-A,2026-2027
+student,Maria Santos,maria@university.edu,2026-0102,Demo Company,carlos@company.com,250,2026-01-15,2026-05-30,3-A,2026-2027
+supervisor,Carlos Reyes,carlos@company.com,EMP-0014,Demo Company,,,,,,,`;
