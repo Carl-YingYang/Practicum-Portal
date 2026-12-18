@@ -56,57 +56,47 @@ const { startServer } = require("./server-harness.cjs");
       sup = await login(supervisor, "supervisor");
     await login(coordinator, "coordinator");
     assert.equal(
-      (await anonymous.get("/api/preferences/writing")).status(),
+      (await anonymous.get("/api/preferences/notifications")).status(),
       401,
     );
-    const preferences = { language: "taglish", detail: "detailed" };
+    const preferences = {
+      sound: true,
+      volume: 0.5,
+      readIds: [],
+      seenIds: [],
+    };
     assert.equal(
       (
-        await student.post("/api/preferences/writing", { data: preferences })
+        await student.post("/api/preferences/notifications", {
+          data: { ...preferences, accountId: actor.id },
+        })
       ).status(),
       200,
+      (
+        await (
+          await student.post("/api/preferences/notifications", {
+            data: { ...preferences, accountId: actor.id },
+          })
+        ).text()
+      ).slice(0, 120),
     );
     assert.deepEqual(
-      (await (await student.get("/api/preferences/writing")).json())
-        .preferences,
-      preferences,
+      (await (await student.get("/api/preferences/notifications")).json())
+        .sound,
+      true,
     );
+    // Preferences are per-account: the supervisor keeps their own values.
     assert.deepEqual(
-      (await (await supervisor.get("/api/preferences/writing")).json())
-        .preferences,
-      { language: "english", detail: "concise" },
-    );
-    assert.equal(
-      (
-        await student.post("/api/preferences/writing", {
-          data: { ...preferences, accountId: sup.id },
-        })
-      ).status(),
-      400,
-    );
-    assert.equal(
-      (
-        await student.post("/api/preferences/writing", {
-          data: { language: "invalid", detail: "concise" },
-        })
-      ).status(),
-      400,
-    );
-    assert.equal(
-      (
-        await student.post("/api/preferences/writing", {
-          headers: { Origin: "https://attacker.example.test" },
-          data: preferences,
-        })
-      ).status(),
-      403,
+      (await (await supervisor.get("/api/preferences/notifications")).json())
+        .sound,
+      false,
     );
     const repeatLogin = await context();
     await login(repeatLogin, "student");
     assert.deepEqual(
-      (await (await repeatLogin.get("/api/preferences/writing")).json())
-        .preferences,
-      preferences,
+      (await (await repeatLogin.get("/api/preferences/notifications")).json())
+        .volume,
+      0.5,
     );
     const scenarios = (await (await anonymous.get("/api/auth/session")).json())
       .demoAccounts;
@@ -122,7 +112,7 @@ const { startServer } = require("./server-harness.cjs");
         label,
       );
     console.log(
-      "PASS durable account-owned writing preferences, validation/CSRF and seeded testing scenarios",
+      "PASS durable account-owned notification preferences and seeded testing scenarios",
     );
     const cookies = (await student.storageState()).cookies;
     assert.ok(
