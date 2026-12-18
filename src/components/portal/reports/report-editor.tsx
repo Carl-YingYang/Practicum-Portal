@@ -31,6 +31,7 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 export function ReportEditor({
   initial,
   accountId,
@@ -176,13 +177,32 @@ export function ReportEditor({
             : content.sections
                 .filter((s) => s.studentId === section.studentId && s.included)
                 .map((s) => s.id);
-      draft.accept(
-        await reportRequest(`/api/reports/${report.id}/export`, "POST", {
-          revision: draft.revision(),
-          sectionIds,
-          allowIncomplete: allowDraft,
-        }),
+      const result = await reportRequest(`/api/reports/${report.id}/export`, "POST", {
+        revision: draft.revision(),
+        sectionIds,
+        allowIncomplete: allowDraft,
+      });
+      draft.accept(result);
+      // The browser download starts automatically once the document is
+      // generated — the user never has to hunt for it in the history list.
+      const version = [...(result.versions ?? [])].sort(
+        (a, b) => b.number - a.number,
+      )[0];
+      const asset = (result.assets ?? []).find(
+        (a) => a.sectionId === version?.id && a.kind !== "reviewed",
       );
+      if (asset) {
+        const link = document.createElement("a");
+        link.href = reportAssetUrl(report.id, asset.id);
+        link.download = asset.name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        toast.success("Your report is ready", {
+          description:
+            "The download has started. A copy stays in Previous downloads.",
+        });
+      }
     });
   }
   function move(delta: number) {
@@ -1131,16 +1151,27 @@ export function ReportEditor({
       )}
       <details className="rounded-xl border bg-card p-4" open>
         <summary className="cursor-pointer text-sm font-medium">
-          Before export · {checks.length} checks
+          Before you download ·{" "}
+          {checks.length
+            ? `${checks.length} ${checks.length === 1 ? "item" : "items"} to review`
+            : "everything is ready"}
         </summary>
         {checks.length ? (
-          <ul className="mt-3 max-h-52 list-disc space-y-1 overflow-y-auto pl-5 text-xs text-muted-foreground">
-            {checks.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
+          <>
+            <p className="mt-3 text-sm">
+              Your report still needs some information. Review the items below
+              before downloading.
+            </p>
+            <ul className="mt-2 max-h-52 list-disc space-y-1 overflow-y-auto pl-5 text-xs text-muted-foreground">
+              {checks.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </>
         ) : (
-          <p className="mt-3 text-sm">All included sections are ready.</p>
+          <p className="mt-3 text-sm">
+            Everything included in the report is complete and ready to download.
+          </p>
         )}
         {canExport && (
           <>
@@ -1150,7 +1181,7 @@ export function ReportEditor({
                 checked={allowDraft}
                 onChange={(e) => setAllowDraft(e.target.checked)}
               />
-              Export a draft with outstanding checks
+              Include unfinished sections in a clearly marked draft copy
             </label>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
@@ -1158,7 +1189,9 @@ export function ReportEditor({
                 onClick={() => void exportWord("full")}
               >
                 <FileText className="mr-2 size-4" />
-                {pending ? "Working…" : "Build full Word report"}
+                {pending
+                  ? "Preparing your document…"
+                  : "Download My Practicum Report"}
               </Button>
               <Button
                 variant="outline"
@@ -1194,9 +1227,7 @@ export function ReportEditor({
       </details>
       <section className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">
-            Export history and grammarian review
-          </h2>
+          <h2 className="font-semibold">Previous downloads</h2>
           <Button
             variant="ghost"
             disabled={pending}
@@ -1241,7 +1272,8 @@ export function ReportEditor({
         )}
         {!report.versions.length && (
           <p className="text-sm text-muted-foreground">
-            Build a report to create its first version.
+            No downloads yet. Choose "Download My Practicum Report" above — each
+            copy you generate is kept here.
           </p>
         )}
         {[...report.versions].reverse().map((v) => (
