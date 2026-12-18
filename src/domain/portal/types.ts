@@ -22,7 +22,6 @@ import {
   type Student,
   type Supervisor,
   type TimeLog,
-  type ToolsConfig,
   type User,
   type ViewKey,
   type ViewParams,
@@ -63,10 +62,6 @@ export interface AppState {
   viewParams: ViewParams;
   history: HistoryEntry[];
   notificationsOpen: boolean;
-  // --- v5: free-first tool integration (Phase 1) ---
-  toolsConfig: ToolsConfig;
-  setToolsConfig: (input: Partial<ToolsConfig>) => void;
-  hydrateToolsConfig: () => void;
   // --- school identity & branding (coordinator-configured) ---
   schoolIdentity: SchoolIdentity;
   /** Patch the school identity (merges). Saved by the server command layer. */

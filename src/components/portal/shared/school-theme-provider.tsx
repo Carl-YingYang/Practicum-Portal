@@ -9,7 +9,7 @@ export function SchoolThemeProvider({ children }: { children: React.ReactNode })
   const schoolIdentity = useAppStore((s) => s.schoolIdentity);
   const hydrateSchoolIdentity = useAppStore((s) => s.hydrateSchoolIdentity);
 
-  // 1. Hydrate from localStorage once on mount (matches the toolsConfig
+  // 1. Hydrate from localStorage once on mount (matches the settings
   //    pattern — manual localStorage, no persist middleware).
   React.useEffect(() => {
     hydrateSchoolIdentity();

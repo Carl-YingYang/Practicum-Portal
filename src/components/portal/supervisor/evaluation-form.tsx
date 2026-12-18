@@ -11,6 +11,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { useAppStore } from "@/store/use-app-store";
+import { currentAcademicTerm } from "@/lib/academic-term";
 import { configuredTerm } from "@/lib/prototype";
 import { getStudent, getCompany } from "@/lib/selectors";
 import { PageHeader } from "@/components/portal/layout/page-header";
@@ -73,7 +74,6 @@ export function EvaluationForm() {
   const back = useAppStore((s) => s.back);
   const canGoBack = useAppStore((s) => s.history.length > 0);
   const saveEvaluation = useAppStore((s) => s.saveEvaluation);
-  const toolsConfig = useAppStore((s) => s.toolsConfig);
   const supervisorId = currentUser?.supervisorId ?? "";
   // Resolve the editing draft (if any) and the target student.
   const editingDraft = useMemo(() => {
@@ -89,7 +89,7 @@ export function EvaluationForm() {
   const company = student
     ? getCompany(companies, student.companyId)
     : undefined;
-  const TERM = editingDraft?.term ?? configuredTerm(toolsConfig);
+  const TERM = editingDraft?.term ?? currentAcademicTerm();
   const isEditing = !!editingDraft;
   // ----- Local form state -----
   const [ratings, setRatings] = useState<Ratings>({

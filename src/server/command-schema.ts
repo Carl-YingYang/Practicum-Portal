@@ -178,22 +178,6 @@ const schoolIdentity = z
   .partial()
   .strict();
 const schemas: Partial<Record<MutationName, z.ZodType>> = {
-  setToolsConfig: z.tuple([
-    z
-      .object({
-        driveFolderUrl: text,
-        journalTemplateUrl: text,
-        formUrl: text,
-        formResponsesCsvUrl: text,
-        jibbleInviteUrl: text,
-        termStart: text,
-        termEnd: text,
-        journalDueDay: z.string().max(12),
-        requiredHours: z.number().positive().max(10000),
-      })
-      .partial()
-      .strict(),
-  ]),
   updateSchoolIdentity: z.tuple([schoolIdentity]),
   resetSchoolIdentity: z.tuple([]),
   setSchoolBranding: z.tuple([

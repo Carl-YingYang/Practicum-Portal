@@ -108,13 +108,6 @@ const SchoolIdentitySettings = dynamic(
     ),
   { loading: () => <WorkspaceLoader /> },
 );
-const ExternalToolsSetup = dynamic(
-  () =>
-    import("./external-tools-setup").then(
-      (module) => module.ExternalToolsSetup,
-    ),
-  { loading: () => <WorkspaceLoader /> },
-);
 const ReportWorkspace = dynamic(
   () => import("../reports/report-workspace").then((m) => m.ReportWorkspace),
   { loading: () => <WorkspaceLoader /> },
@@ -172,8 +165,6 @@ export function CoordinatorWorkspace() {
       return <CoordinatorForm coordinatorId={viewParams.coordinatorId} />;
     case "coordinator.settings-school":
       return <SchoolIdentitySettings />;
-    case "coordinator.settings-tools":
-      return <ExternalToolsSetup />;
     case "coordinator.templates":
       return <TemplateWorkspace />;
     case "coordinator.report-builder":
@@ -211,5 +202,4 @@ export {
   UserManagement,
   BulkCreateUsers,
   CoordinatorForm,
-  ExternalToolsSetup,
 };

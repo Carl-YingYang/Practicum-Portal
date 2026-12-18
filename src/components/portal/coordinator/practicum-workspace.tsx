@@ -286,10 +286,6 @@ export function PracticumWorkspace() {
               view: "coordinator.report-builder" as const,
             },
             { label: "Reports", view: "coordinator.reports" as const },
-            {
-              label: "External Tools",
-              view: "coordinator.settings-tools" as const,
-            },
           ].map((item) => (
             <Button
               key={item.view}

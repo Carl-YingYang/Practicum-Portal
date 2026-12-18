@@ -317,7 +317,7 @@ export function JournalForm() {
             subtitle={`${formatDate(context.start)} – ${formatDate(context.end)} · ${payload.hours}h rendered`}
             docUrl={
               existing?.docUrl ||
-              state.toolsConfig.journalTemplateUrl ||
+              "" ||
               undefined
             }
             tasks={form.tasks}

@@ -101,7 +101,6 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const companies = useAppStore((s) => s.companies);
   const supervisors = useAppStore((s) => s.supervisors);
   const timeLogs = useAppStore((s) => s.timeLogs);
-  const toolsConfig = useAppStore((s) => s.toolsConfig);
   const clockIn = useAppStore((s) => s.clockIn);
   const clockOut = useAppStore((s) => s.clockOut);
   const deleteTimeLog = useAppStore((s) => s.deleteTimeLog);
@@ -384,7 +383,6 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
             <JibbleTimesheetGrid
               sessions={allLogs}
               entityLabel={`${roleLabel} time tracking`}
-              jibbleUrl={toolsConfig.jibbleInviteUrl || undefined}
               ownerUserId={userId}
               ownerRole={role}
             />

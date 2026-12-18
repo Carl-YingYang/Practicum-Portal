@@ -46,7 +46,6 @@ export function StudentReports() {
   const companies = useAppStore((s) => s.companies);
   const supervisors = useAppStore((s) => s.supervisors);
   const timeLogs = useAppStore((s) => s.timeLogs);
-  const toolsConfig = useAppStore((s) => s.toolsConfig);
 
   const [evalPdfOpen, setEvalPdfOpen] = React.useState(false);
   const [journalPdfOpen, setJournalPdfOpen] = React.useState(false);
@@ -267,8 +266,6 @@ export function StudentReports() {
         {
           heading: "4. Tools & Integration",
           keyValue: [
-            { label: "Jibble", value: toolsConfig?.jibbleInviteUrl ? "Linked" : "Not linked" },
-            { label: "Google Workspace", value: (toolsConfig?.driveFolderUrl || toolsConfig?.journalTemplateUrl || toolsConfig?.formUrl) ? "Linked" : "Not linked" },
           ],
         },
         {
@@ -625,7 +622,6 @@ export function StudentReports() {
           company={company ?? null}
           journals={myJournals}
           evaluations={myEvaluations}
-          toolsConfig={toolsConfig}
           completedTimeMs={myTotalMs}
           coordinatorName={coordinatorName}
         />

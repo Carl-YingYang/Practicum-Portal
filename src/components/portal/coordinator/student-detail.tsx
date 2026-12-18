@@ -68,7 +68,6 @@ export function StudentDetail({ studentId }: { studentId?: string }) {
   const evaluations = useAppStore((s) => s.evaluations);
   const journals = useAppStore((s) => s.journals);
   const timeLogs = useAppStore((s) => s.timeLogs);
-  const toolsConfig = useAppStore((s) => s.toolsConfig);
   const currentUser = useAppStore((s) => s.currentUser);
 
   const student = students.find((s) => s.id === studentId);
@@ -586,7 +585,6 @@ export function StudentDetail({ studentId }: { studentId?: string }) {
           company={company ?? null}
           journals={studentJournals}
           evaluations={studentEvals}
-          toolsConfig={toolsConfig}
           completedTimeMs={totalMs}
           coordinatorName={currentUser?.name ?? "Practicum Coordinator"}
         />

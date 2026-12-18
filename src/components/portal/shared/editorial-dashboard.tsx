@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, Clock, Play, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { configuredTerm } from "@/lib/academic-term";
 import { useAppStore } from "@/store/use-app-store";
 import {
   activeTimeLog,
@@ -27,7 +28,6 @@ export function EditorialDashboard({ role }: { role: Role }) {
     formAssignments,
     formSubmissions,
     schoolIdentity,
-    toolsConfig,
     navigate,
   } = state;
   const [now, setNow] = useState(() => Date.now());
@@ -416,9 +416,9 @@ export function EditorialDashboard({ role }: { role: Role }) {
             </section>
           )}
           <div className="border-t border-border pt-5">
-            <p className="editorial-eyebrow">Cohort dates</p>
+            <p className="editorial-eyebrow">Academic term</p>
             <p className="mt-3 text-xs leading-6">
-              {toolsConfig.termStart} — {toolsConfig.termEnd}
+              {configuredTerm()}
             </p>
             <p className="mt-4 text-xs leading-6 text-muted-foreground">
               Local prototype. Changes are saved in this browser. Use the

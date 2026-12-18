@@ -7,7 +7,6 @@ import type {
   User,
   FormDocument,
   FormFieldValue,
-  ToolsConfig,
 } from "./types";
 import { mockUsers } from "./mock-data";
 
@@ -15,7 +14,10 @@ export { DEFAULT_SCHOOL_ID } from "./types";
 export const PORTAL_TIME_ZONE = "Asia/Manila";
 
 import { currentAcademicTerm } from "./academic-term";
-export { currentAcademicTerm, configuredTerm } from "./academic-term";
+export {
+  currentAcademicTerm,
+  configuredTerm,
+} from "./academic-term";
 
 export function termBounds(term = currentAcademicTerm()): [number, number] {
   const year =

@@ -137,7 +137,7 @@ export function CoordinatorProfile() {
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Active term
             </p>
-            <p className="mt-0.5 font-medium text-foreground">See External Tools for cohort dates</p>
+            <p className="mt-0.5 font-medium text-foreground">Cohort dates follow the academic term</p>
           </div>
         </div>
         <div className="mt-4 flex justify-end border-t border-border pt-4">

@@ -4,6 +4,7 @@ import { responseForm } from "@/domain/forms/response-form";
 import { ConfirmDialog } from "@/components/portal/shared/confirm-dialog";
 import { useFormDraft } from "@/hooks/use-form-draft";
 import { assignmentAppliesTo } from "@/lib/selectors";
+import { currentAcademicTerm } from "@/lib/academic-term";
 import { configuredTerm } from "@/lib/prototype";
 import * as React from "react";
 import { flushChanges } from "@/client/portal-client";
@@ -76,7 +77,6 @@ export function StudentFormWorkspace({
   );
   const currentUser = useAppStore((s) => s.currentUser);
   const submissions = useAppStore((s) => s.formSubmissions);
-  const toolsConfig = useAppStore((s) => s.toolsConfig);
   const assignments = useAppStore((s) => s.formAssignments);
   const context = assignments.find((a) => a.id === assignmentId);
   const students = useAppStore((s) => s.students);
@@ -110,14 +110,13 @@ export function StudentFormWorkspace({
       companyName: company?.name,
       supervisorName: supervisor?.name,
       supervisorTitle: supervisor?.title,
-      term: context?.cycle || configuredTerm(toolsConfig),
+      term: context?.cycle || currentAcademicTerm(),
     });
   }, [
     currentUser,
     students,
     companies,
     supervisors,
-    toolsConfig,
     context?.cycle,
   ]);
   const currentSubmission = React.useMemo(() => {

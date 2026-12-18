@@ -273,7 +273,6 @@ export const viewTitles: Record<ViewKey, string> = {
   "coordinator.bulk-create": "Bulk Create Users",
   "coordinator.coordinator-new": "Add Coordinator",
   "coordinator.settings-school": "School Settings",
-  "coordinator.settings-tools": "External Tools Setup",
   "coordinator.profile": "My Profile",
 };
 
@@ -287,7 +286,6 @@ const navChildren: Partial<Record<ViewKey, readonly ViewKey[]>> = {
     "coordinator.evaluation-view",
     "coordinator.timesheets",
     "coordinator.reports",
-    "coordinator.settings-tools",
   ],
   "student.journals": ["student.journal-new", "student.journal-view"],
   "student.forms": ["student.form-view"],

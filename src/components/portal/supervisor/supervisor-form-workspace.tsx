@@ -4,6 +4,7 @@ import { responseForm } from "@/domain/forms/response-form";
 import { ConfirmDialog } from "@/components/portal/shared/confirm-dialog";
 import { useFormDraft } from "@/hooks/use-form-draft";
 import { assignmentAppliesTo } from "@/lib/selectors";
+import { currentAcademicTerm } from "@/lib/academic-term";
 import { configuredTerm } from "@/lib/prototype";
 import * as React from "react";
 import { flushChanges } from "@/client/portal-client";
@@ -89,7 +90,6 @@ export function SupervisorFormWorkspace({
   );
   const currentUser = useAppStore((s) => s.currentUser);
   const submissions = useAppStore((s) => s.formSubmissions);
-  const toolsConfig = useAppStore((s) => s.toolsConfig);
   const assignments = useAppStore((s) => s.formAssignments);
   const context = assignments.find((a) => a.id === assignmentId);
   const students = useAppStore((s) => s.students);
@@ -161,7 +161,7 @@ export function SupervisorFormWorkspace({
       companyName: studentCompany?.name ?? supervisorCompany?.name,
       supervisorName: supervisor?.name,
       supervisorTitle: supervisor?.title,
-      term: context?.cycle || configuredTerm(toolsConfig),
+      term: context?.cycle || currentAcademicTerm(),
     });
   }, [
     currentUser,
@@ -169,7 +169,6 @@ export function SupervisorFormWorkspace({
     students,
     companies,
     selectedStudentId,
-    toolsConfig,
     context?.cycle,
   ]);
   // local values mirror the submission's values (so typing feels instant)

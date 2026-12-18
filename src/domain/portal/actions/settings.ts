@@ -24,8 +24,6 @@ export function createSettingsActions(
   AppState,
   | "hydratePrototype"
   | "resetPrototype"
-  | "setToolsConfig"
-  | "hydrateToolsConfig"
   | "updateSchoolIdentity"
   | "resetSchoolIdentity"
   | "hydrateSchoolIdentity"
@@ -58,13 +56,6 @@ export function createSettingsActions(
         history: [],
       });
     },
-    setToolsConfig: (input) => {
-      set((s) => {
-        const next = { ...s.toolsConfig, ...input };
-        return { toolsConfig: next };
-      });
-    },
-    hydrateToolsConfig: () => {},
     updateSchoolIdentity: (input) => {
       set((s) => {
         const next = { ...s.schoolIdentity, ...input };

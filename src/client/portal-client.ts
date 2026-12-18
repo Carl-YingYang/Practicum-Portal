@@ -332,7 +332,6 @@ portalStore.setState({
       void demoSignIn(user.id).catch((error) => toast.error(error.message));
   },
   hydratePrototype: initializePortal,
-  hydrateToolsConfig: () => {},
   hydrateSchools: () => {},
   hydrateSchoolIdentity: () => {},
   logout: () => {

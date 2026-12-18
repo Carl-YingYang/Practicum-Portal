@@ -14,8 +14,7 @@ interface ExternalLinkProps {
 }
 
 /**
- * ExternalLink — the canonical pattern for opening external tool URLs
- * (Google Docs, Jibble, Google Forms, Drive) in a new tab.
+ * ExternalLink — opens a verified external URL in a new tab.
  *
  * Always uses `target="_blank" rel="noopener noreferrer"` for security
  * (prevents tab-nabbing) and performance (separate process).

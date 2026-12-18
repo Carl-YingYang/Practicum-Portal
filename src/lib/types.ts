@@ -754,7 +754,6 @@ export type ViewKey =
   | "coordinator.bulk-create"
   | "coordinator.coordinator-new"
   | "coordinator.settings-school"
-  | "coordinator.settings-tools"
   | "coordinator.profile";
 export interface NavItem {
   key: string;

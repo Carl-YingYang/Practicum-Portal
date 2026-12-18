@@ -14,7 +14,6 @@ export const dataKeys = [
   "formSubmissions",
   "placementGroups",
   "sharedProjects",
-  "toolsConfig",
   "schoolIdentity",
 ] as const;
 export type PortalData = Pick<AppState, (typeof dataKeys)[number]>;
@@ -34,7 +33,6 @@ export function withoutCredentials(data: PortalData): PortalData {
   return clean;
 }
 export const mutationNames = [
-  "setToolsConfig",
   "updateSchoolIdentity",
   "resetSchoolIdentity",
   "setSchoolBranding",
