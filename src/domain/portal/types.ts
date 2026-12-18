@@ -152,6 +152,9 @@ export interface AppState {
     studentId: string;
     supervisorId: string;
     term: string;
+    sheetId?: string;
+    scores?: Record<string, number>;
+    comments?: string;
     qualityOfWork: number;
     jobKnowledge: number;
     dependability: number;

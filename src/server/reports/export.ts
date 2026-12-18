@@ -136,6 +136,7 @@ export async function exportReport(
                 r.data,
                 assets,
                 input.sectionIds,
+                { includePending: input.allowIncomplete === true },
               );
         const name = `practicum-report-v${number}.docx`;
         const zip = new JSZip();

@@ -35,6 +35,14 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { RATING_CRITERIA, RATING_ANCHORS } from "@/lib/types";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 const MAX_COMMENT = 500;
 type RatingKey = "qualityOfWork" | "jobKnowledge" | "dependability";
 type Ratings = Record<RatingKey, number>;
@@ -74,6 +82,7 @@ export function EvaluationForm() {
   const back = useAppStore((s) => s.back);
   const canGoBack = useAppStore((s) => s.history.length > 0);
   const saveEvaluation = useAppStore((s) => s.saveEvaluation);
+  const evaluationSheets = useAppStore((s) => s.evaluationSheets);
   const supervisorId = currentUser?.supervisorId ?? "";
   // Resolve the editing draft (if any) and the target student.
   const editingDraft = useMemo(() => {
@@ -113,9 +122,56 @@ export function EvaluationForm() {
   >(editingDraft ? "saved" : "idle");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [sheetId, setSheetId] = useState<string>(
+    editingDraft?.sheetId ?? evaluationSheets[0]?.id ?? "",
+  );
+  const [scores, setScores] = useState<Record<string, number>>(
+    editingDraft?.scores ?? {},
+  );
+  const sheet = evaluationSheets.find((candidate) => candidate.id === sheetId);
+  const sheetComplete = sheet
+    ? sheet.criteria.every(
+        (criterion) =>
+          Number.isFinite(scores[criterion.id]) &&
+          scores[criterion.id] >= (sheet.mode === "weighted" ? 0 : 1) &&
+          scores[criterion.id] <= criterion.max,
+      )
+    : false;
+  const sheetTotal = sheet
+    ? sheet.criteria.reduce((sum, criterion) => sum + (scores[criterion.id] ?? 0), 0)
+    : 0;
+  const updateScore = (criterionId: string, value: number) => {
+    setScores((prev) => ({ ...prev, [criterionId]: value }));
+    scoresRef.current = { ...scoresRef.current, [criterionId]: value };
+    persistSheetChange({ ...scoresRef.current, [criterionId]: value });
+  };
   const draftIdRef = useRef<string | null>(editingDraft?.id ?? null);
   const ratingsRef = useRef(ratings);
   const commentsRef = useRef(comments);
+  const scoresRef = useRef<Record<string, number>>(editingDraft?.scores ?? {});
+  function persistSheetChange(nextScores: Record<string, number>) {
+    if (!student || student.supervisorId !== supervisorId || !sheet) return;
+    const id = saveEvaluation({
+      id: draftIdRef.current ?? undefined,
+      studentId: student.id,
+      supervisorId,
+      term: TERM,
+      sheetId: sheet.id,
+      scores: nextScores,
+      comments: commentsRef.current.recommendations,
+      strengths: commentsRef.current.strengths,
+      weaknesses: commentsRef.current.weaknesses,
+      recommendations: commentsRef.current.recommendations,
+      qualityOfWork: 0,
+      jobKnowledge: 0,
+      dependability: 0,
+      submit: false,
+    });
+    draftIdRef.current = id;
+    setSavedId(id);
+    setLastSavedAt(new Date());
+    setSavedIndicator("saved");
+  }
   function persistChange(nextRatings: Ratings, nextComments: Comments) {
     if (!student || student.supervisorId !== supervisorId) return;
     const id = saveEvaluation({
@@ -178,9 +234,20 @@ export function EvaluationForm() {
       studentId: student.id,
       supervisorId,
       term: TERM,
-      qualityOfWork: ratings.qualityOfWork,
-      jobKnowledge: ratings.jobKnowledge,
-      dependability: ratings.dependability,
+      ...(sheet
+        ? {
+            sheetId: sheet.id,
+            scores,
+            comments: comments.recommendations,
+            qualityOfWork: 0,
+            jobKnowledge: 0,
+            dependability: 0,
+          }
+        : {
+            qualityOfWork: ratings.qualityOfWork,
+            jobKnowledge: ratings.jobKnowledge,
+            dependability: ratings.dependability,
+          }),
       strengths: comments.strengths,
       weaknesses: comments.weaknesses,
       recommendations: comments.recommendations,
@@ -200,15 +267,27 @@ export function EvaluationForm() {
     });
   };
   const handleSubmit = async () => {
-    if (!student || student.supervisorId !== supervisorId || !allRated) return;
+    if (!student || student.supervisorId !== supervisorId) return;
+    if (sheet ? !sheetComplete : !allRated) return;
     const id = saveEvaluation({
       id: draftIdRef.current ?? undefined,
       studentId: student.id,
       supervisorId,
       term: TERM,
-      qualityOfWork: ratings.qualityOfWork,
-      jobKnowledge: ratings.jobKnowledge,
-      dependability: ratings.dependability,
+      ...(sheet
+        ? {
+            sheetId: sheet.id,
+            scores,
+            comments: comments.recommendations,
+            qualityOfWork: 0,
+            jobKnowledge: 0,
+            dependability: 0,
+          }
+        : {
+            qualityOfWork: ratings.qualityOfWork,
+            jobKnowledge: ratings.jobKnowledge,
+            dependability: ratings.dependability,
+          }),
       strengths: comments.strengths,
       weaknesses: comments.weaknesses,
       recommendations: comments.recommendations,
@@ -301,23 +380,143 @@ export function EvaluationForm() {
           <div className="space-y-4">
             <div>
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Criteria
+                Evaluation sheet
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Rate each criterion on a 1–5 scale. Press keys 1–5 to rate the
-                focused criterion.
+                {sheet
+                  ? sheet.mode === "weighted"
+                    ? "Award points per criterion; weights total 100."
+                    : "Rate each criterion from 1 (Poor) to 5 (Excellent)."
+                  : "Rate each criterion on a 1–5 scale. Press keys 1–5 to rate the focused criterion."}
               </p>
             </div>
-            {RATING_CRITERIA.map((c, i) => (
-              <CriterionBlock
-                key={c.key}
-                label={c.label}
-                hint={c.hint}
-                value={ratings[c.key]}
-                onChange={(v) => updateRating(c.key, v)}
-                index={i + 1}
-              />
-            ))}
+            {evaluationSheets.length > 0 && (
+              <div className="max-w-sm">
+                <Select
+                  value={sheetId}
+                  onValueChange={(v) => {
+                    setSheetId(v);
+                    setScores(editingDraft?.sheetId === v ? (editingDraft?.scores ?? {}) : {});
+                  }}
+                >
+                  <SelectTrigger aria-label="Evaluation sheet">
+                    <SelectValue placeholder="Choose a sheet" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {evaluationSheets.map((candidate) => (
+                      <SelectItem key={candidate.id} value={candidate.id}>
+                        {candidate.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {sheet ? (
+              <div className="space-y-3">
+                {[...new Set(sheet.criteria.map((c) => c.group ?? ""))].map(
+                  (group) => (
+                    <div key={group} className="rounded-xl border border-border p-3">
+                      {group && (
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {group}
+                        </p>
+                      )}
+                      <div className="space-y-2">
+                        {sheet.criteria
+                          .filter((c) => (c.group ?? "") === group)
+                          .map((criterion) => (
+                            <div
+                              key={criterion.id}
+                              className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/40 px-3 py-2"
+                            >
+                              <p className="min-w-0 flex-1 text-sm">
+                                {criterion.label}
+                                {sheet.mode === "weighted" && (
+                                  <span className="ml-1 text-xs text-muted-foreground">
+                                    ({criterion.max} pts)
+                                  </span>
+                                )}
+                              </p>
+                              {sheet.mode === "weighted" ? (
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  max={criterion.max}
+                                  value={scores[criterion.id] ?? ""}
+                                  onChange={(e) =>
+                                    updateScore(
+                                      criterion.id,
+                                      Math.min(
+                                        criterion.max,
+                                        Math.max(0, Number(e.target.value) || 0),
+                                      ),
+                                    )
+                                  }
+                                  className="w-24"
+                                  aria-label={`${criterion.label} points`}
+                                />
+                              ) : (
+                                <div className="flex gap-1">
+                                  {[1, 2, 3, 4, 5].map((v) => (
+                                    <Button
+                                      key={v}
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className={
+                                        (scores[criterion.id] ?? 0) === v
+                                          ? "border-primary bg-primary text-primary-foreground"
+                                          : ""
+                                      }
+                                      onClick={() => updateScore(criterion.id, v)}
+                                      aria-label={`${criterion.label}: ${v}`}
+                                    >
+                                      {v}
+                                    </Button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  ),
+                )}
+                <div className="flex items-center justify-between rounded-xl border border-border px-4 py-3">
+                  <p className="text-sm font-medium">
+                    {sheet.mode === "weighted"
+                      ? "Total points"
+                      : "Sum of ratings"}
+                  </p>
+                  <p className="text-lg font-semibold tabular-nums">
+                    {sheet.mode === "weighted"
+                      ? `${sheetTotal} / 100`
+                      : `${sheetTotal} · avg ${
+                          sheet.criteria.length
+                            ? Math.round((sheetTotal / sheet.criteria.length) * 100) / 100
+                            : 0
+                        }`}
+                  </p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {sheetComplete
+                    ? "All criteria are rated."
+                    : "Rate every criterion to enable submission."}
+                </p>
+              </div>
+            ) : (
+              RATING_CRITERIA.map((c, i) => (
+                <CriterionBlock
+                  key={c.key}
+                  label={c.label}
+                  hint={c.hint}
+                  value={ratings[c.key]}
+                  onChange={(v) => updateRating(c.key, v)}
+                  index={i + 1}
+                />
+              ))
+            )}
           </div>
 
           {/* Comments */}

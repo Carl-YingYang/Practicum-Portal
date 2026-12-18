@@ -1,4 +1,5 @@
 import { type Evaluation, type Journal, type JournalStatus } from "@/lib/types";
+import { legacySummary } from "@/domain/evaluations/sheets";
 import type { StoreApi } from "zustand/vanilla";
 import { createHelpers } from "../helpers";
 import type { AppState } from "../types";
@@ -140,9 +141,28 @@ export function createJournalsActions(
           s.currentUser?.supervisorId !== input.supervisorId
         )
           return s;
-        if (
+        let summary = {
+          qualityOfWork: input.qualityOfWork,
+          jobKnowledge: input.jobKnowledge,
+          dependability: input.dependability,
+        };
+        if (input.sheetId) {
+          const sheet = s.evaluationSheets?.find(
+            (candidate) => candidate.id === input.sheetId,
+          );
+          if (!sheet) return s;
+          const scores = input.scores ?? {};
+          const complete = sheet.criteria.every(
+            (criterion) =>
+              Number.isFinite(scores[criterion.id]) &&
+              scores[criterion.id] >= (sheet.mode === "weighted" ? 0 : 1) &&
+              scores[criterion.id] <= criterion.max,
+          );
+          if (input.submit && !complete) return s;
+          summary = legacySummary(sheet, scores);
+        } else if (
           input.submit &&
-          ![input.qualityOfWork, input.jobKnowledge, input.dependability].every(
+          ![summary.qualityOfWork, summary.jobKnowledge, summary.dependability].every(
             (v) => Number.isInteger(v) && v >= 1 && v <= 5,
           )
         )
@@ -152,9 +172,12 @@ export function createJournalsActions(
           studentId: input.studentId,
           supervisorId: input.supervisorId,
           term: input.term,
-          qualityOfWork: input.qualityOfWork,
-          jobKnowledge: input.jobKnowledge,
-          dependability: input.dependability,
+          ...(input.sheetId ? { sheetId: input.sheetId } : {}),
+          ...(input.scores ? { scores: input.scores } : {}),
+          ...(input.comments ? { comments: input.comments } : {}),
+          qualityOfWork: summary.qualityOfWork,
+          jobKnowledge: summary.jobKnowledge,
+          dependability: summary.dependability,
           strengths: input.strengths,
           weaknesses: input.weaknesses,
           recommendations: input.recommendations,

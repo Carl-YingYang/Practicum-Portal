@@ -50,17 +50,23 @@ export function reportChecks(
       const user = accountUsers(data).find((u) => u.studentId === s.studentId);
       for (const fid of binding?.sections.find((d) => d.key === s.template)
         ?.formIds ?? []) {
-        if (
-          !scoped.formSubmissions.some(
-            (f) =>
-              f.formId === fid &&
-              f.status === "approved" &&
-              (f.targetStudentId === s.studentId || f.userId === user?.id),
-          )
-        )
-          issues.push(
-            `${prefix}${s.title}: ${data.formDocuments.find((f) => f.id === fid)?.title ?? "Assigned form"} needs an approved response.`,
-          );
+        const title =
+          data.formDocuments.find((f) => f.id === fid)?.title ?? "Assigned form";
+        const related = scoped.formSubmissions.filter(
+          (f) =>
+            f.formId === fid &&
+            (f.targetStudentId === s.studentId || f.userId === user?.id),
+        );
+        if (!related.some((f) => f.status === "approved")) {
+          if (related.some((f) => f.status === "submitted" || f.status === "under_review"))
+            issues.push(
+              `${prefix}${s.title}: ${title} has a submitted response awaiting review.`,
+            );
+          else
+            issues.push(
+              `${prefix}${s.title}: ${title} needs an approved response.`,
+            );
+        }
       }
       if (
         !scoped.formSubmissions.some(

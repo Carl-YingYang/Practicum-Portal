@@ -126,13 +126,13 @@ export function ReportSectionPreview({
       {section.kind === "forms" && (
         <div className="space-y-3">
           <p className="rounded-lg bg-muted/40 p-3">
-            Approved form responses and submitted evaluations are assembled
-            here. Official wet-signed sheets stay as attachments.
+            Form responses and submitted evaluations are assembled here with
+            their review status. Only approved responses enter the official
+            export; submitted-but-unreviewed ones are clearly labelled.
           </p>
           {data.formSubmissions
             .filter(
               (sub) =>
-                sub.status === "approved" &&
                 (!formIds?.length || formIds.includes(sub.formId)) &&
                 (sub.targetStudentId === section.studentId ||
                   sub.userId ===
@@ -144,10 +144,27 @@ export function ReportSectionPreview({
               const form =
                 sub.formSnapshot ??
                 data.formDocuments.find((f) => f.id === sub.formId);
+              const statusLabel =
+                sub.status === "approved"
+                  ? "Approved"
+                  : sub.status === "submitted"
+                    ? "Submitted — awaiting review"
+                    : sub.status === "under_review"
+                      ? "Under review"
+                      : sub.status === "needs_revision"
+                        ? "Needs revision"
+                        : sub.status === "in_progress"
+                          ? "In progress (draft)"
+                          : sub.status;
               return form ? (
                 <details key={sub.id} className="rounded-lg border p-3">
                   <summary className="cursor-pointer break-words font-medium">
                     {form.title} · v{form.version}
+                    <span
+                      className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${sub.status === "approved" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : sub.status === "needs_revision" ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}
+                    >
+                      {statusLabel}
+                    </span>
                   </summary>
                   <div className="mt-3 min-w-0 space-y-3">
                     <FormExportActions

@@ -1,10 +1,23 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { flushChanges } from "@/client/portal-client";
 import { downloadFile } from "@/client/download";
 import { downloadFormPdf } from "@/lib/form-export";
 import type { FormDocument, FormFieldValue } from "@/lib/types";
+
+type DownloadMode = "blank" | "sample" | "answered" | "pdf";
+type Format = "docx" | "pdf";
+
+/** One clear Download action: pick the content (blank vs filled), then the
+ * format. Only contextually valid options are offered. */
 export function FormExportActions({
   form,
   values = {},
@@ -19,67 +32,81 @@ export function FormExportActions({
   beforeExport?: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  async function run(mode: "blank" | "sample" | "answered" | "pdf") {
+    [error, setError] = useState(""),
+    [status, setStatus] = useState("");
+  const [content, setContent] = useState<DownloadMode>(
+    submissionId ? "answered" : "blank",
+  );
+  const [format, setFormat] = useState<Format>("docx");
+
+  async function run() {
     if (busy) return;
     setBusy(true);
     setError("");
+    setStatus("Preparing download…");
     try {
       await beforeExport?.();
       await flushChanges();
-      if (mode === "pdf") await downloadFormPdf(form, values);
+      setStatus("Generating document…");
+      if (format === "pdf") await downloadFormPdf(form, values);
       else
         await downloadFile(
-          `/api/forms/${encodeURIComponent(form.id)}/export?mode=${mode}${submissionId ? `&submission=${encodeURIComponent(submissionId)}` : ""}`,
-          "form.docx",
+          `/api/forms/${encodeURIComponent(form.id)}/export?mode=${content}${submissionId ? `&submission=${encodeURIComponent(submissionId)}` : ""}`,
+          `${form.title.replace(/[^\w.-]+/g, "_") || "form"}.docx`,
         );
+      setStatus("Download started.");
     } catch (e) {
+      setStatus("");
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
+
+  const contentOptions: { value: DownloadMode; label: string }[] = [];
+  contentOptions.push({ value: "blank", label: "Blank form" });
+  if (sample)
+    contentOptions.push({ value: "sample", label: "Sample answers" });
+  if (submissionId)
+    contentOptions.push({ value: "answered", label: "Filled response" });
+
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onClick={() => void run("blank")}
+      <Select
+        value={content}
+        onValueChange={(v) => setContent(v as DownloadMode)}
       >
-        Blank Word
-      </Button>
-      {sample && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void run("sample")}
-        >
-          Sample Word
-        </Button>
-      )}
-      {submissionId && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void run("answered")}
-        >
-          Answered Word
-        </Button>
-      )}
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onClick={() => void run("pdf")}
-      >
-        Export PDF
+        <SelectTrigger className="h-9 w-44">
+          <SelectValue aria-label="Download content" />
+        </SelectTrigger>
+        <SelectContent>
+          {contentOptions.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={format} onValueChange={(v) => setFormat(v as Format)}>
+        <SelectTrigger className="h-9 w-28" aria-label="Download format">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="docx">Word (.docx)</SelectItem>
+          <SelectItem value="pdf">PDF</SelectItem>
+        </SelectContent>
+      </Select>
+      <Button size="sm" disabled={busy} onClick={() => void run()}>
+        {busy ? "Preparing…" : "Download"}
       </Button>
       {busy && (
-        <span role="status" className="text-xs">
-          Preparing download…
+        <span role="status" aria-live="polite" className="text-xs">
+          {status}
+        </span>
+      )}
+      {!busy && status && (
+        <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
+          {status}
         </span>
       )}
       {error && (

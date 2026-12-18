@@ -104,6 +104,48 @@ export function sheetErrors(sheet: EvaluationSheet): string[] {
   return errors;
 }
 
+/** Map a filled sheet onto the legacy three 1-5 summary ratings used by the
+ * existing lists and views, so old screens keep rendering sheet-based records. */
+export function legacySummary(
+  sheet: EvaluationSheet,
+  scores: Record<string, number>,
+): { qualityOfWork: number; jobKnowledge: number; dependability: number } {
+  const clamp = (value: number) => Math.min(5, Math.max(1, Math.round(value)));
+  const groupAvg = (prefix: string): number | null => {
+    const items = sheet.criteria.filter((c) => c.group?.startsWith(prefix));
+    if (!items.length) return null;
+    const values = items.map((c) => scores[c.id] ?? 0);
+    const sum = values.reduce((a, b) => a + b, 0);
+    const max = sheet.mode === "weighted" ? items.reduce((a, c) => a + c.max, 0) : items.length * 5;
+    return max > 0 ? (sum / max) * 5 : null;
+  };
+  if (sheet.mode === "weighted") {
+    const groupSum = (prefix: string) =>
+      sheet.criteria
+        .filter((c) => c.group?.startsWith(prefix))
+        .reduce((a, c) => a + (scores[c.id] ?? 0), 0);
+    const quality = groupSum("1 Quality") + groupSum("Quality") || groupSum("");
+    const knowledge = groupSum("2 Job") + groupSum("Job") || groupSum("6 Judgment");
+    const dependability =
+      groupSum("4 Dependability") + groupSum("Dependability") || groupSum("3 Quantity");
+    const share = (points: number, outOf: number) =>
+      outOf > 0 ? clamp((points / outOf) * 5) : clamp(3);
+    return {
+      qualityOfWork: share(quality, 40),
+      jobKnowledge: share(knowledge, 10),
+      dependability: share(dependability, 30),
+    };
+  }
+  const quality = groupAvg("1 Quality") ?? groupAvg("");
+  const knowledge = groupAvg("2 Job") ?? groupAvg("");
+  const dependability = groupAvg("4 Dependability") ?? groupAvg("");
+  return {
+    qualityOfWork: clamp(quality ?? 3),
+    jobKnowledge: clamp(knowledge ?? 3),
+    dependability: clamp(dependability ?? 3),
+  };
+}
+
 /** Total points (weighted) or sum/average (scale) for a filled sheet. */
 export function evaluationTotal(
   sheet: EvaluationSheet,

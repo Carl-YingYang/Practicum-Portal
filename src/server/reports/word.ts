@@ -253,11 +253,20 @@ function formRatingTable(block: FormBlock, value: FormFieldValue | undefined) {
     rows,
   });
 }
+const SUBMISSION_STATUS_LABELS: Record<string, string> = {
+  approved: "Approved",
+  submitted: "Submitted — awaiting review",
+  under_review: "Under review",
+  needs_revision: "Needs revision",
+  in_progress: "In progress (draft)",
+};
+
 export async function buildReportWord(
   content: ReportContent,
   data: PortalData,
   assets: WordAsset[],
   sectionIds?: string[],
+  options?: { includePending?: boolean },
 ) {
   const children: FileChild[] = [];
   const students = content.studentIds.map((id) =>
@@ -307,7 +316,9 @@ export async function buildReportWord(
     );
   }
   children.push(
-    ...(await buildSectionBlocks(content, data, assets, sectionIds)),
+    ...(
+      await buildSectionBlocks(content, data, assets, sectionIds, undefined, options)
+    ),
   );
   const logoChildren: Paragraph[] = [];
   if (
@@ -544,6 +555,7 @@ export async function buildSectionBlocks(
   assets: WordAsset[],
   sectionIds?: string[],
   definitions?: import("@/domain/templates/model").TemplateSection[],
+  options?: { includePending?: boolean },
 ): Promise<FileChild[]> {
   const children: FileChild[] = [];
   const students = content.studentIds.map((id) =>
@@ -674,23 +686,68 @@ export async function buildSectionBlocks(
       const user = accountUsers(data).find(
         (u) => u.studentId === section.studentId,
       );
-      for (const sub of data.formSubmissions.filter(
+      const linkedFormIds =
+        definitions?.find((d) => d.key === section.template)?.formIds ?? [];
+      const relevant = data.formSubmissions.filter(
         (f) =>
-          f.status === "approved" &&
-          (!definitions?.find((d) => d.key === section.template)?.formIds
-            .length ||
-            definitions!
-              .find((d) => d.key === section.template)!
-              .formIds.includes(f.formId)) &&
-          (f.targetStudentId === section.studentId || f.userId === user?.id),
+          (!linkedFormIds.length || linkedFormIds.includes(f.formId)) &&
+          (f.targetStudentId === section.studentId || f.userId === user?.id) &&
+          // Official exports carry approved responses only; a draft export
+          // (explicitly requested) also lists pending responses, clearly
+          // labelled so they can never read as approved.
+          (f.status === "approved" || (options?.includePending ?? false)),
+      );
+      const respondentOf = (sub: (typeof relevant)[number]) =>
+        accountUsers(data).find((u) => u.id === sub.userId)?.name ?? "Respondent";
+      const statusOrder: Record<string, number> = {
+        approved: 0,
+        submitted: 1,
+        under_review: 1,
+        needs_revision: 2,
+        in_progress: 3,
+      };
+      for (const sub of [...relevant].sort(
+        (a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9),
       )) {
         const form =
           sub.formSnapshot ??
           data.formDocuments.find((f) => f.id === sub.formId);
         if (!form) continue;
-        children.push(heading(`${form.title} · Version ${form.version}`, 2));
+        const label = SUBMISSION_STATUS_LABELS[sub.status] ?? sub.status;
+        children.push(heading(`${form.title} · Version ${form.version} — ${label}`, 2));
+        const meta: string[][] = [["Field", "Value"]];
+        const studentRow = section.studentId
+          ? data.students.find((s) => s.id === section.studentId)
+          : null;
+        if (studentRow)
+          meta.push(["Student", `${studentRow.name} (${studentRow.studentNumber})`]);
+        meta.push(["Respondent", respondentOf(sub)]);
+        if (sub.submittedAt)
+          meta.push([
+            "Submitted",
+            new Date(sub.submittedAt).toLocaleString("en-PH", {
+              timeZone: "Asia/Manila",
+            }),
+          ]);
+        if (sub.reviewNote) meta.push(["Review note", sub.reviewNote]);
+        children.push(table(meta));
         children.push(...formWordBlocks(form, sub.values));
       }
+      if (
+        (options?.includePending ?? false) &&
+        data.formSubmissions.some(
+          (f) =>
+            (!linkedFormIds.length || linkedFormIds.includes(f.formId)) &&
+            (f.targetStudentId === section.studentId ||
+              f.userId === user?.id) &&
+            f.status !== "approved",
+        )
+      )
+        children.push(
+          p(
+            "Note: entries above marked as awaiting review, needing revision or in progress are not part of the official record until approved.",
+          ),
+        );
       const sheets = (data.evaluationSheets ?? []) as import("@/lib/types").EvaluationSheet[];
       for (const e of data.evaluations.filter(
         (e) =>
