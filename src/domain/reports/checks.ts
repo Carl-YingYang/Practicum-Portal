@@ -3,6 +3,9 @@ import type { ReportContent, ReportAssetInfo } from "./model";
 import type { PortalData } from "@/domain/portal/snapshot";
 import { accountUsers } from "@/lib/prototype";
 import { journalPeriod } from "@/domain/journal-period";
+import { totalMinutes } from "@/domain/attendance/hours";
+
+export { formatHM } from "@/domain/attendance/hours";
 export function reportChecks(
   content: ReportContent,
   data: PortalData,
@@ -86,35 +89,19 @@ export function reportChecks(
 
   return [...new Set(issues)];
 }
-/** Exact completed minutes; overlapping intervals count once. */
+/** Exact completed minutes; overlapping intervals count once. The one source
+ * of truth is domain/attendance/hours.ts. */
 export function attendanceMinutes(
   data: PortalData,
   studentId: string,
   endMs = Infinity,
 ) {
-  const ranges = data.timeLogs
-    .filter(
-      (t) => t.role === "student" && t.userId === studentId && t.clockOutAt,
-    )
-    .map((t) => [
-      Date.parse(t.clockInAt),
-      Math.min(Date.parse(t.clockOutAt!), endMs),
-    ])
-    .filter(([a, b]) => Number.isFinite(a) && b > a)
-    .sort((a, b) => a[0] - b[0]);
-  let total = 0,
-    start = 0,
-    end = 0;
-  for (const [a, b] of ranges) {
-    if (a <= end) {
-      end = Math.max(end, b);
-    } else {
-      total += Math.max(0, end - start);
-      start = a;
-      end = b;
-    }
-  }
-  return Math.floor((total + Math.max(0, end - start)) / 60000);
+  return totalMinutes(
+    data.timeLogs.filter(
+      (t) => t.role === "student" && t.userId === studentId,
+    ),
+    { until: endMs },
+  );
 }
 export function durationLabel(minutes: number) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;

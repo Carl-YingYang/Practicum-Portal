@@ -1,4 +1,5 @@
 import { ratingResponseErrors, formBlockVisible } from "@/domain/form-templates";
+import { totalMinutes } from "@/domain/attendance/hours";
 import type {
   Coordinator,
   Student,
@@ -83,25 +84,26 @@ export function accountUsers(state: {
   });
 }
 
-/** Attendance is the only credited-hours source; avoid incremental rounding drift. */
+/** Attendance is the only credited-hours source; overlapping sessions count
+ * once and everything flows through domain/attendance/hours.ts. */
 export function recalculateHours(
   students: Student[],
   logs: TimeLog[],
 ): Student[] {
-  const totals = new Map<string, number>();
-  for (const t of logs)
-    if (
-      t.role === "student" &&
-      t.clockOutAt !== null &&
-      Number.isFinite(t.durationMs) &&
-      (t.durationMs ?? 0) >= 0
-    ) {
-      totals.set(t.userId, (totals.get(t.userId) ?? 0) + (t.durationMs ?? 0));
-    }
-  return students.map((s) => ({
-    ...s,
-    loggedHours: Math.round(((totals.get(s.id) ?? 0) / 3600000) * 100) / 100,
-  }));
+  const byStudent = new Map<string, TimeLog[]>();
+  for (const t of logs) {
+    if (t.role !== "student") continue;
+    const list = byStudent.get(t.userId) ?? [];
+    list.push(t);
+    byStudent.set(t.userId, list);
+  }
+  return students.map((s) => {
+    const minutes = totalMinutes(byStudent.get(s.id) ?? []);
+    return {
+      ...s,
+      loggedHours: Math.round((minutes / 60) * 100) / 100,
+    };
+  });
 }
 
 export function validateTimeEntry(

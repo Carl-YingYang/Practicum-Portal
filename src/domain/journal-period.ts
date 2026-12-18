@@ -1,4 +1,5 @@
 import type { Journal, TimeLog } from "@/lib/types";
+import { minutesBetween, totalMinutes } from "@/domain/attendance/hours";
 export type JournalCadence = "daily" | "weekly" | "twice-weekly";
 export const cadenceLabels: Record<JournalCadence, string> = {
   daily: "Daily",
@@ -49,26 +50,24 @@ export function journalHours(
   cadence: JournalCadence = "weekly",
 ) {
   const period = journalPeriod(date, cadence);
-  let periodMs = 0,
-    cumulativeMs = 0;
-  for (const log of logs) {
-    if (log.userId !== studentId || log.role !== "student" || !log.clockOutAt)
-      continue;
-    const start = Date.parse(log.clockInAt),
-      end = Date.parse(log.clockOutAt);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start)
-      continue;
-    periodMs += Math.max(
-      0,
-      Math.min(end, period.endMs) - Math.max(start, period.startMs),
-    );
-    cumulativeMs += Math.max(0, Math.min(end, period.endMs) - start);
+  const studentLogs = logs.filter(
+    (log) => log.userId === studentId && log.role === "student",
+  );
+  // Hours inside the period: clip each completed log at both period bounds.
+  let periodMinutes = 0;
+  for (const log of studentLogs) {
+    if (!log.clockOutAt) continue;
+    const end = Math.min(Date.parse(log.clockOutAt), period.endMs);
+    const start = Math.max(Date.parse(log.clockInAt), period.startMs);
+    if (end > start) periodMinutes += Math.floor((end - start) / 60000);
   }
-  const hours = (ms: number) => Math.round(ms / 36000) / 100;
+  // Cumulative hours as of the period end, overlapping sessions merged once.
+  const cumulativeMinutes = totalMinutes(studentLogs, { until: period.endMs });
+  const hours = (minutes: number) => Math.round(minutes / 6) / 10;
   return {
     ...period,
-    hours: hours(periodMs),
-    cumulativeHours: hours(cumulativeMs),
+    hours: hours(periodMinutes),
+    cumulativeHours: hours(cumulativeMinutes),
   };
 }
 export function nextJournalDate(
