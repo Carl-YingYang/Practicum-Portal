@@ -1,6 +1,6 @@
-/** Local aggregate commands share SQLite's single writer. This queue reduces
- * lock contention within one server process; database locks/revisions remain
- * authoritative across processes. A future Postgres adapter can replace it. */
+/** Concurrent aggregate commands serialize on the PortalSchool revision lock.
+ * This queue reduces lock contention within one server process; database
+ * locks/revisions remain authoritative across processes. */
 const pending = new Map<string, Promise<void>>();
 export async function withSchoolWrite<T>(
   schoolId: string,

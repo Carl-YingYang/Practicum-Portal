@@ -119,8 +119,8 @@ export async function executeCommand(account: PortalAccount, body: unknown) {
   await withSchoolWrite(account.schoolId, () =>
     db.$transaction(
       async (tx) => {
-        // Acquire SQLite's write lock before reading the aggregate. Concurrent
-        // commands serialize, so clock-in and read/modify/write cannot lose data.
+        // Take the school row lock (revision bump) before reading the aggregate.
+        // Concurrent commands serialize, so clock-in and read/modify/write cannot lose data.
         const school = await tx.portalSchool.update({
           where: { id: account.schoolId },
           data: { revision: { increment: 1 } },

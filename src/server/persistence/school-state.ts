@@ -2,8 +2,8 @@ import type { Prisma } from "@prisma/client";
 import type { PortalData } from "@/domain/portal/snapshot";
 import { withoutCredentials } from "@/domain/portal/snapshot";
 import { HttpError } from "@/server/security";
-/** SQLite adapter boundary. A future normalized Postgres adapter can assemble
- * the same domain snapshot without exposing its persistence to components. */
+/** Aggregate JSON boundary. Prisma on PostgreSQL persists the school state;
+ * domain snapshots stay JSON inside the PortalSchool aggregate row. */
 export function decodeSchoolState(stateJson: string): PortalData {
   try {
     const data = JSON.parse(stateJson);
