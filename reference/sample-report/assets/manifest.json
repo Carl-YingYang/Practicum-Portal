@@ -1,0 +1,480 @@
+[
+  {
+    "file": "assets/header/header-right-csit.jpg",
+    "role": "header-logo-right",
+    "width": 130,
+    "height": 129,
+    "pages": "all"
+  },
+  {
+    "file": "assets/header/header-left-school-crest.jpg",
+    "role": "header-logo-left",
+    "width": 97,
+    "height": 98,
+    "pages": "all"
+  },
+  {
+    "file": "assets/content/p09_company_x207.jpg",
+    "role": "content",
+    "section": "company",
+    "width": 1157,
+    "height": 1446,
+    "pages": [
+      9
+    ]
+  },
+  {
+    "file": "assets/content/p11_organization_x212.jpg",
+    "role": "content",
+    "section": "organization",
+    "width": 1024,
+    "height": 559,
+    "pages": [
+      11
+    ]
+  },
+  {
+    "file": "assets/content/p13_technology_x215.jpg",
+    "role": "content",
+    "section": "technology",
+    "width": 1319,
+    "height": 742,
+    "pages": [
+      13
+    ]
+  },
+  {
+    "file": "assets/content/p18_pictorial_x221.jpg",
+    "role": "content",
+    "section": "pictorial",
+    "width": 771,
+    "height": 771,
+    "pages": [
+      18
+    ]
+  },
+  {
+    "file": "assets/content/p18_pictorial_x222.jpg",
+    "role": "content",
+    "section": "pictorial",
+    "width": 784,
+    "height": 784,
+    "pages": [
+      18
+    ]
+  },
+  {
+    "file": "assets/content/p18_pictorial_x223.jpg",
+    "role": "content",
+    "section": "pictorial",
+    "width": 764,
+    "height": 764,
+    "pages": [
+      18
+    ]
+  },
+  {
+    "file": "assets/content/p18_pictorial_x224.jpg",
+    "role": "content",
+    "section": "pictorial",
+    "width": 777,
+    "height": 768,
+    "pages": [
+      18
+    ]
+  },
+  {
+    "file": "assets/content/p19_journals_x226.jpg",
+    "role": "content",
+    "section": "journals",
+    "width": 403,
+    "height": 89,
+    "pages": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+    ]
+  },
+  {
+    "file": "assets/content/p30_evaluations_x240.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 444,
+    "height": 633,
+    "pages": [
+      30
+    ]
+  },
+  {
+    "file": "assets/content/p31_evaluations_x242.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 401,
+    "height": 698,
+    "pages": [
+      31
+    ]
+  },
+  {
+    "file": "assets/content/p32_evaluations_x244.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 615,
+    "height": 501,
+    "pages": [
+      32
+    ]
+  },
+  {
+    "file": "assets/content/p33_evaluations_x246.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 473,
+    "height": 577,
+    "pages": [
+      33
+    ]
+  },
+  {
+    "file": "assets/content/p34_evaluations_x248.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 661,
+    "height": 641,
+    "pages": [
+      34,
+      68
+    ]
+  },
+  {
+    "file": "assets/content/p35_evaluations_x250.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 666,
+    "height": 797,
+    "pages": [
+      35,
+      69
+    ]
+  },
+  {
+    "file": "assets/content/p36_evaluations_x252.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 661,
+    "height": 810,
+    "pages": [
+      36,
+      70
+    ]
+  },
+  {
+    "file": "assets/content/p37_evaluations_x254.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 667,
+    "height": 375,
+    "pages": [
+      37,
+      71
+    ]
+  },
+  {
+    "file": "assets/content/p40_confirmation_x264.jpg",
+    "role": "content",
+    "section": "confirmation",
+    "width": 1644,
+    "height": 1387,
+    "pages": [
+      40
+    ]
+  },
+  {
+    "file": "assets/content/p41_waiver_x266.jpg",
+    "role": "content",
+    "section": "waiver",
+    "width": 1628,
+    "height": 1237,
+    "pages": [
+      41
+    ]
+  },
+  {
+    "file": "assets/content/p42_attendance_x268.jpg",
+    "role": "content",
+    "section": "attendance",
+    "width": 912,
+    "height": 1251,
+    "pages": [
+      42
+    ]
+  },
+  {
+    "file": "assets/content/p42_attendance_x269.jpg",
+    "role": "content",
+    "section": "attendance",
+    "width": 936,
+    "height": 1251,
+    "pages": [
+      42
+    ]
+  },
+  {
+    "file": "assets/content/p43_outputs_x271.jpg",
+    "role": "content",
+    "section": "outputs",
+    "width": 1237,
+    "height": 688,
+    "pages": [
+      43
+    ]
+  },
+  {
+    "file": "assets/content/p43_outputs_x272.jpg",
+    "role": "content",
+    "section": "outputs",
+    "width": 1237,
+    "height": 695,
+    "pages": [
+      43
+    ]
+  },
+  {
+    "file": "assets/content/p44_certificate_x274.jpg",
+    "role": "content",
+    "section": "certificate",
+    "width": 1154,
+    "height": 1579,
+    "pages": [
+      44
+    ]
+  },
+  {
+    "file": "assets/content/p45_profile_x277.jpg",
+    "role": "content",
+    "section": "profile",
+    "width": 730,
+    "height": 942,
+    "pages": [
+      45
+    ]
+  },
+  {
+    "file": "assets/content/p50_pictorial_x283.jpg",
+    "role": "content",
+    "section": "pictorial",
+    "width": 771,
+    "height": 771,
+    "pages": [
+      50
+    ]
+  },
+  {
+    "file": "assets/content/p50_pictorial_x284.jpg",
+    "role": "content",
+    "section": "pictorial",
+    "width": 784,
+    "height": 784,
+    "pages": [
+      50
+    ]
+  },
+  {
+    "file": "assets/content/p50_pictorial_x285.jpg",
+    "role": "content",
+    "section": "pictorial",
+    "width": 764,
+    "height": 764,
+    "pages": [
+      50
+    ]
+  },
+  {
+    "file": "assets/content/p50_pictorial_x286.jpg",
+    "role": "content",
+    "section": "pictorial",
+    "width": 782,
+    "height": 768,
+    "pages": [
+      50
+    ]
+  },
+  {
+    "file": "assets/content/p51_journals_x288.jpg",
+    "role": "content",
+    "section": "journals",
+    "width": 828,
+    "height": 210,
+    "pages": [
+      51,
+      52,
+      53,
+      54,
+      55,
+      56
+    ]
+  },
+  {
+    "file": "assets/content/p62_evaluations_x300.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 1141,
+    "height": 1184,
+    "pages": [
+      62
+    ]
+  },
+  {
+    "file": "assets/content/p63_evaluations_x302.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 1157,
+    "height": 1293,
+    "pages": [
+      63
+    ]
+  },
+  {
+    "file": "assets/content/p64_evaluations_x305.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 1167,
+    "height": 1324,
+    "pages": [
+      64
+    ]
+  },
+  {
+    "file": "assets/content/p65_evaluations_x308.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 1200,
+    "height": 1208,
+    "pages": [
+      65
+    ]
+  },
+  {
+    "file": "assets/content/p66_evaluations_x310.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 951,
+    "height": 1190,
+    "pages": [
+      66
+    ]
+  },
+  {
+    "file": "assets/content/p67_evaluations_x312.png",
+    "role": "content",
+    "section": "evaluations",
+    "width": 867,
+    "height": 236,
+    "pages": [
+      67
+    ]
+  },
+  {
+    "file": "assets/content/p71_evaluations_x318.jpg",
+    "role": "content",
+    "section": "evaluations",
+    "width": 246,
+    "height": 210,
+    "pages": [
+      71
+    ]
+  },
+  {
+    "file": "assets/content/p73_confirmation_x321.jpg",
+    "role": "content",
+    "section": "confirmation",
+    "width": 1247,
+    "height": 1052,
+    "pages": [
+      73
+    ]
+  },
+  {
+    "file": "assets/content/p74_waiver_x323.jpg",
+    "role": "content",
+    "section": "waiver",
+    "width": 1275,
+    "height": 969,
+    "pages": [
+      74
+    ]
+  },
+  {
+    "file": "assets/content/p75_attendance_x325.jpg",
+    "role": "content",
+    "section": "attendance",
+    "width": 846,
+    "height": 1395,
+    "pages": [
+      75
+    ]
+  },
+  {
+    "file": "assets/content/p75_attendance_x326.jpg",
+    "role": "content",
+    "section": "attendance",
+    "width": 852,
+    "height": 1390,
+    "pages": [
+      75
+    ]
+  },
+  {
+    "file": "assets/content/p76_outputs_x329.jpg",
+    "role": "content",
+    "section": "outputs",
+    "width": 1238,
+    "height": 695,
+    "pages": [
+      76
+    ]
+  },
+  {
+    "file": "assets/content/p76_outputs_x330.jpg",
+    "role": "content",
+    "section": "outputs",
+    "width": 1224,
+    "height": 688,
+    "pages": [
+      76
+    ]
+  },
+  {
+    "file": "assets/content/p77_certificate_x332.jpg",
+    "role": "content",
+    "section": "certificate",
+    "width": 1153,
+    "height": 1578,
+    "pages": [
+      77
+    ]
+  },
+  {
+    "file": "assets/content/p78_profile_x335.jpg",
+    "role": "content",
+    "section": "profile",
+    "width": 1060,
+    "height": 1491,
+    "pages": [
+      78
+    ]
+  },
+  {
+    "file": "assets/content/p79_grammarian_x338.jpg",
+    "role": "content",
+    "section": "grammarian",
+    "width": 728,
+    "height": 945,
+    "pages": [
+      79
+    ]
+  }
+]
