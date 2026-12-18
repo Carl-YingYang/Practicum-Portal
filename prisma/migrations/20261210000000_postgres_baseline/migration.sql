@@ -13,6 +13,22 @@ CREATE TABLE "PortalSchool" (
 );
 
 -- CreateTable
+CREATE TABLE "SchoolAsset" (
+    "id" TEXT NOT NULL,
+    "schoolId" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "mime" TEXT NOT NULL,
+    "width" INTEGER,
+    "height" INTEGER,
+    "size" INTEGER NOT NULL,
+    "storageKey" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SchoolAsset_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "PortalAccount" (
     "id" TEXT NOT NULL,
     "schoolId" TEXT NOT NULL,
@@ -141,6 +157,9 @@ CREATE TABLE "PracticumAssignment" (
 );
 
 -- CreateIndex
+CREATE INDEX "SchoolAsset_schoolId_kind_idx" ON "SchoolAsset"("schoolId", "kind");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "PortalAccount_email_key" ON "PortalAccount"("email");
 
 -- CreateIndex
@@ -175,6 +194,9 @@ CREATE UNIQUE INDEX "PracticumAssignment_reportId_key" ON "PracticumAssignment"(
 
 -- CreateIndex
 CREATE UNIQUE INDEX "PracticumAssignment_versionId_studentId_key" ON "PracticumAssignment"("versionId", "studentId");
+
+-- AddForeignKey
+ALTER TABLE "SchoolAsset" ADD CONSTRAINT "SchoolAsset_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "PortalSchool"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "PortalAccount" ADD CONSTRAINT "PortalAccount_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "PortalSchool"("id") ON DELETE CASCADE ON UPDATE CASCADE;

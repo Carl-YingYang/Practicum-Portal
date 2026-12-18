@@ -17,6 +17,25 @@ model PortalSchool {
   revision  Int             @default(0)
   updatedAt DateTime        @updatedAt
   accounts  PortalAccount[]
+  assets    SchoolAsset[]
+}
+
+// School-wide binary assets (report header logos) live in the private
+// storage bucket; this row keeps metadata and the object key.
+model SchoolAsset {
+  id         String       @id
+  schoolId   String
+  kind       String
+  name       String
+  mime       String
+  width      Int?
+  height     Int?
+  size       Int
+  storageKey String
+  createdAt  DateTime     @default(now())
+  school     PortalSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, kind])
 }
 
 model PortalAccount {
