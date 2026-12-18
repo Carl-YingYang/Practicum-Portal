@@ -15,6 +15,7 @@ import {
 import { recalculateHours } from "@/lib/prototype";
 import type { StoreApi } from "zustand/vanilla";
 import { createHelpers } from "../helpers";
+import { DomainError } from "@/domain/errors";
 import type { AppState } from "../types";
 export function createSettingsActions(
   set: StoreApi<AppState>["setState"],
@@ -30,6 +31,7 @@ export function createSettingsActions(
   | "setSchoolBranding"
   | "getSchool"
   | "hydrateSchools"
+  | "updateReportFormat"
 > {
   const { logActivity, genTempPassword, buildDefaultBlock } =
     createHelpers(uuid);
@@ -80,5 +82,42 @@ export function createSettingsActions(
       );
     },
     hydrateSchools: () => {},
+    updateReportFormat: (input) => {
+      set((s) => {
+        const current = s.reportFormat;
+        const sections = input.sections
+          ? input.sections.map((section, index) => ({
+              ...section,
+              order: index,
+            }))
+          : current.sections;
+        const titles = new Set(
+          sections.map((section) => section.title.trim().toLowerCase()),
+        );
+        if (titles.size !== sections.length)
+          throw new DomainError("Section titles must be unique.");
+        if (sections.some((section) => !section.title.trim()))
+          throw new DomainError("Every section needs a title.");
+        if (sections.filter((section) => section.included).length < 3)
+          throw new DomainError("Include at least three report sections.");
+        const next = {
+          ...current,
+          ...input,
+          sections,
+          cover: { ...current.cover, ...(input.cover ?? {}) },
+          layout: { ...current.layout, ...(input.layout ?? {}) },
+          headerLogoLeftAssetId:
+            input.headerLogoLeftAssetId === undefined
+              ? current.headerLogoLeftAssetId
+              : (input.headerLogoLeftAssetId ?? undefined),
+          headerLogoRightAssetId:
+            input.headerLogoRightAssetId === undefined
+              ? current.headerLogoRightAssetId
+              : (input.headerLogoRightAssetId ?? undefined),
+          version: current.version + 1,
+        };
+        return { reportFormat: next };
+      });
+    },
   };
 }

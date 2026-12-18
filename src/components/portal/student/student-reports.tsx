@@ -1,4 +1,5 @@
 "use client";
+// DEFERRED: not reachable in the MVP, see docs/DEFERRED.md
 
 import * as React from "react";
 import { PageHeader } from "@/components/portal/layout/page-header";

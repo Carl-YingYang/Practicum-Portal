@@ -337,6 +337,48 @@ export async function seedPortal(
     ];
   }
 
+  // Demo school only: report header logos from the reference sample, when
+  // the files exist. The report works without them.
+  if (!options.fixtures) {
+    for (const [kind, rel] of [
+      ["header-left", "reference/sample-report/assets/header/header-left-school-crest.jpg"],
+      ["header-right", "reference/sample-report/assets/header/header-right-csit.jpg"],
+    ] as const) {
+      try {
+        const bytes = await readFile(join(process.cwd(), rel));
+        const meta = await sharp(bytes).metadata();
+        if (!["png", "jpeg"].includes(meta.format ?? "")) continue;
+        const ext = meta.format === "png" ? "png" : "jpg";
+        const storageKey = newObjectKey("practo", "branding", ext);
+        await putObject(
+          storageKey,
+          new Uint8Array(bytes),
+          meta.format === "png" ? "image/png" : "image/jpeg",
+        );
+        const id = `demo-logo-${kind}`;
+        await db.schoolAsset.create({
+          data: {
+            id,
+            schoolId: "practo",
+            kind,
+            name: rel.split("/").pop() ?? kind,
+            mime: meta.format === "png" ? "image/png" : "image/jpeg",
+            width: meta.width ?? null,
+            height: meta.height ?? null,
+            size: bytes.length,
+            storageKey,
+          },
+        });
+        data.reportFormat = { ...data.reportFormat };
+        if (kind === "header-left")
+          data.reportFormat.headerLogoLeftAssetId = id;
+        else data.reportFormat.headerLogoRightAssetId = id;
+      } catch {
+        // Reference assets are optional; the report renders without logos.
+      }
+    }
+  }
+
   data.formAssignments = data.formAssignments.map((a) => ({
     ...a,
     dueDate: calendarDay(today, 7),

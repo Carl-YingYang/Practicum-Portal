@@ -1,4 +1,5 @@
 "use client";
+// DEFERRED: not reachable in the MVP, see docs/DEFERRED.md
 import { useEffect, useState } from "react";
 import { reportRequest } from "@/client/reports";
 import { refreshPortal } from "@/client/portal-client";

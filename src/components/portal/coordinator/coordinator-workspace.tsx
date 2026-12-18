@@ -69,13 +69,6 @@ const CoordinatorTimeMonitor = dynamic(
     ),
   { loading: () => <WorkspaceLoader /> },
 );
-const CoordinatorTimesheets = dynamic(
-  () =>
-    import("./coordinator-timesheets").then(
-      (module) => module.CoordinatorTimesheets,
-    ),
-  { loading: () => <WorkspaceLoader /> },
-);
 const CoordinatorProfile = dynamic(
   () =>
     import("./coordinator-profile").then((module) => module.CoordinatorProfile),
@@ -112,21 +105,22 @@ const ReportWorkspace = dynamic(
   () => import("../reports/report-workspace").then((m) => m.ReportWorkspace),
   { loading: () => <WorkspaceLoader /> },
 );
+const ReportFormatScreen = dynamic(
+  () =>
+    import("./report-format-screen").then(
+      (module) => module.ReportFormatScreen,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
 const TemplateWorkspace = dynamic(
   () =>
     import("../templates/template-workspace").then((m) => m.TemplateWorkspace),
-  { loading: () => <WorkspaceLoader /> },
-);
-const PracticumWorkspace = dynamic(
-  () => import("./practicum-workspace").then((m) => m.PracticumWorkspace),
   { loading: () => <WorkspaceLoader /> },
 );
 export function CoordinatorWorkspace() {
   const view = useAppStore((s) => s.view);
   const viewParams = useAppStore((s) => s.viewParams);
   switch (view) {
-    case "coordinator.practicum":
-      return <PracticumWorkspace />;
     case "coordinator.dashboard":
       return <CoordinatorDashboard />;
     case "coordinator.students":
@@ -159,12 +153,12 @@ export function CoordinatorWorkspace() {
       return <SchoolIdentitySettings />;
     case "coordinator.report-builder":
       return <ReportWorkspace />;
+    case "coordinator.report-format":
+      return <ReportFormatScreen />;
     case "coordinator.reports":
       return <CoordinatorReports />;
     case "coordinator.time-monitor":
       return <CoordinatorTimeMonitor />;
-    case "coordinator.timesheets":
-      return <CoordinatorTimesheets />;
     case "coordinator.profile":
       return <CoordinatorProfile />;
     default:
@@ -185,7 +179,6 @@ export {
   JournalView,
   CoordinatorReports,
   CoordinatorTimeMonitor,
-  CoordinatorTimesheets,
   CoordinatorProfile,
   FormsHub,
   FormEditor,

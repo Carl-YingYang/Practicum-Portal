@@ -56,6 +56,17 @@ export interface AppState {
   placementGroups: PlacementGroup[];
   /** shared group projects with per-student contributions */
   sharedProjects: SharedProject[];
+  // --- report format (coordinator-controlled report structure) ---
+  reportFormat: import("@/lib/types").ReportFormat;
+  /** Merge-patch the report format; bumps the format version. */
+  updateReportFormat: (input: {
+    sections?: import("@/lib/types").ReportFormatSection[];
+    cover?: Partial<import("@/lib/types").ReportFormatCover>;
+    layout?: Partial<import("@/lib/types").ReportFormatLayout>;
+    headerLogoLeftAssetId?: string | null;
+    headerLogoRightAssetId?: string | null;
+    footerNote?: string;
+  }) => void;
   // --- auth + navigation ---
   currentUser: User | null;
   view: ViewKey;

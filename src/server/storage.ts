@@ -33,8 +33,13 @@ export async function storageUsage(
     (templates._sum.exampleSize ?? 0) +
     (versions._sum.wordSize ?? 0) +
     (versions._sum.exampleSize ?? 0);
+  const branding = await tx.schoolAsset.aggregate({
+    where: { schoolId },
+    _sum: { size: true },
+  });
   return {
-    usedBytes: (assets._sum.size ?? 0) + templateBytes,
+    usedBytes:
+      (assets._sum.size ?? 0) + templateBytes + (branding._sum.size ?? 0),
     reportBytes: assets._sum.size ?? 0,
     templateBytes,
     files: assets._count,

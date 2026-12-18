@@ -14,6 +14,7 @@ import {
   timeLogs as seedTimeLogs,
 } from "@/lib/mock-data";
 import { recalculateHours } from "@/lib/prototype";
+import { defaultReportFormat } from "@/domain/reports/model";
 import { v4 as randomId } from "uuid";
 import { createStore } from "zustand/vanilla";
 import { createAccountsActions } from "./actions/accounts";
@@ -52,6 +53,7 @@ export function createPortalStore(idFactory: () => string = randomId) {
     history: [],
     notificationsOpen: false,
     schoolIdentity: defaultSchoolIdentity,
+    reportFormat: defaultReportFormat(),
     ...createSettingsActions(set, get, idFactory),
     ...createAccountsActions(set, get, idFactory),
     ...createNavigationActions(set, get, idFactory),

@@ -40,11 +40,6 @@ const JournalReview = dynamic(
   () => import("./journal-review").then((module) => module.JournalReview),
   { loading: () => <WorkspaceLoader /> },
 );
-const SupervisorReports = dynamic(
-  () =>
-    import("./supervisor-reports").then((module) => module.SupervisorReports),
-  { loading: () => <WorkspaceLoader /> },
-);
 const SupervisorProfile = dynamic(
   () =>
     import("./supervisor-profile").then((module) => module.SupervisorProfile),
@@ -88,21 +83,6 @@ export function SupervisorWorkspace() {
       return <JournalApprovalQueue />;
     case "supervisor.journal-review":
       return <JournalReview />;
-    case "supervisor.form-view":
-      return (
-        <SupervisorFormWorkspace
-          key={`${viewParams.formId}:${viewParams.studentId ?? ""}:${viewParams.assignmentId ?? ""}`}
-          formId={viewParams.formId}
-          studentId={viewParams.studentId}
-          assignmentId={viewParams.assignmentId}
-        />
-      );
-    case "supervisor.report-builder":
-      return <ReportWorkspace />;
-    case "supervisor.reports":
-      return <SupervisorReports />;
-    // Alias: time-monitor now points to My Interns (the live board + roster
-    // were merged into the My Interns page per the supervisor's request).
     case "supervisor.time-monitor":
       return <InternsList />;
     case "supervisor.profile":
@@ -121,7 +101,6 @@ export {
   EvaluationsList,
   JournalApprovalQueue,
   JournalReview,
-  SupervisorReports,
   SupervisorProfile,
   SupervisorFormsList,
   SupervisorFormWorkspace,

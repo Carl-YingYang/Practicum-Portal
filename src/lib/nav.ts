@@ -82,14 +82,6 @@ export const navConfig: Record<Role, NavItem[]> = {
       icon: "reports",
       section: "Insights",
     },
-    {
-      key: "reports",
-      label: "Reports & PDFs",
-      shortLabel: "Reports",
-      view: "student.reports",
-      icon: "reports",
-      section: "Insights",
-    },
   ],
   supervisor: [
     {
@@ -126,14 +118,6 @@ export const navConfig: Record<Role, NavItem[]> = {
       badgeKey: "pendingJournals",
       section: "Workflow",
     },
-    {
-      key: "reports",
-      label: "Reports & PDFs",
-      shortLabel: "Reports",
-      view: "supervisor.reports",
-      icon: "reports",
-      section: "Insights",
-    },
   ],
   coordinator: [
     {
@@ -145,10 +129,18 @@ export const navConfig: Record<Role, NavItem[]> = {
       section: "Overview",
     },
     {
-      key: "practicum",
-      label: "Practicum",
-      shortLabel: "Practicum",
-      view: "coordinator.practicum",
+      key: "reportFormat",
+      label: "Report Format",
+      shortLabel: "Format",
+      view: "coordinator.report-format",
+      icon: "reports",
+      section: "Workflow",
+    },
+    {
+      key: "reports",
+      label: "Reports",
+      shortLabel: "Reports",
+      view: "coordinator.reports",
       icon: "reports",
       section: "Workflow",
     },
@@ -238,6 +230,7 @@ export const viewTitles: Record<ViewKey, string> = {
   "coordinator.journal-view": "Journal",
   "coordinator.practicum": "Practicum",
   "coordinator.templates": "Templates & Assignments",
+  "coordinator.report-format": "Report Format",
   "coordinator.report-builder": "Submission Reviews",
   "coordinator.reports": "Reports",
   "coordinator.time-monitor": "Time Tracking",
@@ -253,16 +246,6 @@ export const viewTitles: Record<ViewKey, string> = {
 };
 
 const navChildren: Partial<Record<ViewKey, readonly ViewKey[]>> = {
-  "coordinator.practicum": [
-    "coordinator.templates",
-    "coordinator.report-builder",
-    "coordinator.journals",
-    "coordinator.journal-view",
-    "coordinator.evaluations",
-    "coordinator.evaluation-view",
-    "coordinator.timesheets",
-    "coordinator.reports",
-  ],
   "student.journals": ["student.journal-new", "student.journal-view"],
   "student.evaluations": ["student.evaluation-view"],
   "supervisor.interns": ["supervisor.intern-view", "supervisor.time-monitor"],
@@ -382,10 +365,10 @@ export const bottomTabs: Record<Role, NavItem[]> = {
       badgeKey: "unassignedStudents",
     },
     {
-      key: "practicum",
-      label: "Practicum",
-      shortLabel: "Practicum",
-      view: "coordinator.practicum",
+      key: "reportFormat",
+      label: "Report Format",
+      shortLabel: "Format",
+      view: "coordinator.report-format",
       icon: "reports",
     },
     {

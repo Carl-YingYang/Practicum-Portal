@@ -9,11 +9,9 @@ export {
   JournalDetail,
   EvaluationsList,
   EvaluationView,
-  StudentReports,
   TimeClockView,
   StudentProfile,
   StudentForms,
-  StudentFormWorkspace,
 };
 const StudentDashboard = dynamic(
   () => import("./student-dashboard").then((module) => module.StudentDashboard),
@@ -39,10 +37,6 @@ const EvaluationView = dynamic(
   () => import("./evaluation-view").then((module) => module.EvaluationView),
   { loading: () => <WorkspaceLoader /> },
 );
-const StudentReports = dynamic(
-  () => import("./student-reports").then((module) => module.StudentReports),
-  { loading: () => <WorkspaceLoader /> },
-);
 const TimeClockView = dynamic(
   () =>
     import("@/components/portal/shared/time-clock-view").then(
@@ -56,13 +50,6 @@ const StudentProfile = dynamic(
 );
 const StudentForms = dynamic(
   () => import("./student-forms").then((module) => module.StudentForms),
-  { loading: () => <WorkspaceLoader /> },
-);
-const StudentFormWorkspace = dynamic(
-  () =>
-    import("./student-form-workspace").then(
-      (module) => module.StudentFormWorkspace,
-    ),
   { loading: () => <WorkspaceLoader /> },
 );
 /**
@@ -105,18 +92,8 @@ export function StudentWorkspace() {
       return <EvaluationView />;
     case "student.report-builder":
       return <ReportWorkspace />;
-    case "student.reports":
-      return <StudentReports />;
     case "student.time-clock":
       return <TimeClockView />;
-    case "student.form-view":
-      return (
-        <StudentFormWorkspace
-          key={`${viewParams.formId}:${viewParams.assignmentId ?? ""}`}
-          formId={viewParams.formId}
-          assignmentId={viewParams.assignmentId}
-        />
-      );
     case "student.profile":
       return <StudentProfile />;
     default:

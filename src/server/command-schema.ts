@@ -195,6 +195,63 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
       .partial()
       .strict(),
   ]),
+  updateReportFormat: z.tuple([
+    z
+      .object({
+        sections: z
+          .array(
+            z
+              .object({
+                key: z.string().min(1).max(80),
+                title: z.string().trim().min(1).max(200),
+                kind: z.enum([
+                  "narrative",
+                  "evidence",
+                  "journals",
+                  "attendance",
+                  "evaluations",
+                ]),
+                scope: z.enum(["shared", "student"]),
+                required: z.boolean(),
+                included: z.boolean(),
+                prompt: z.string().max(2000),
+                order: z.number().int().min(0).max(500),
+                custom: z.boolean(),
+              })
+              .strict(),
+          )
+          .max(150)
+          .optional(),
+        cover: z
+          .object({
+            schoolName: z.string().max(200),
+            schoolAddress: z.string().max(300),
+            department: z.string().max(200),
+            degree: z.string().max(200),
+            term: z.string().max(60),
+            showTableOfContents: z.boolean(),
+            showPageNumbers: z.boolean(),
+          })
+          .partial()
+          .strict()
+          .optional(),
+        layout: z
+          .object({
+            paper: z.enum(["letter", "a4"]),
+            font: z.enum(["Times New Roman", "Arial"]),
+            fontSize: z.number().int().min(10).max(14),
+            marginLeftIn: z.number().min(0.5).max(3),
+            marginRightIn: z.number().min(0.5).max(3),
+          })
+          .partial()
+          .strict()
+          .optional(),
+        headerLogoLeftAssetId: z.string().max(150).nullable().optional(),
+        headerLogoRightAssetId: z.string().max(150).nullable().optional(),
+        footerNote: z.string().max(500).optional(),
+      })
+      .strict(),
+  ]),
   upsertCompany: z.tuple([
     z
       .object({

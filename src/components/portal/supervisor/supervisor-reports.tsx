@@ -1,4 +1,5 @@
 "use client";
+// DEFERRED: not reachable in the MVP, see docs/DEFERRED.md
 import { journalPeriodLabel } from "@/domain/journal-period";
 
 import { useMemo, useState } from "react";

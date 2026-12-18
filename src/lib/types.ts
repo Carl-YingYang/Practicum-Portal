@@ -743,6 +743,7 @@ export type ViewKey =
   | "coordinator.journal-view"
   | "coordinator.practicum"
   | "coordinator.templates"
+  | "coordinator.report-format"
   | "coordinator.report-builder"
   | "coordinator.reports"
   | "coordinator.time-monitor"
@@ -814,3 +815,61 @@ export const ROLE_LABELS: Record<Role, string> = {
   supervisor: "Company Supervisor",
   coordinator: "Practicum Coordinator",
 };
+// ============================================================
+// Report format (coordinator-controlled report structure)
+// ============================================================
+export type ReportSectionKind =
+  | "narrative"
+  | "evidence"
+  | "journals"
+  | "attendance"
+  | "evaluations";
+export interface ReportFormatSection {
+  key: string;
+  title: string;
+  kind: ReportSectionKind;
+  scope: "shared" | "student";
+  required: boolean;
+  included: boolean;
+  prompt: string;
+  order: number;
+  /** Custom sections are added by the coordinator and can be deleted. */
+  custom: boolean;
+}
+export interface ReportFormatCover {
+  schoolName: string;
+  schoolAddress: string;
+  department: string;
+  degree: string;
+  term: string;
+  showTableOfContents: boolean;
+  showPageNumbers: boolean;
+}
+export interface ReportFormatLayout {
+  paper: "letter" | "a4";
+  font: "Times New Roman" | "Arial";
+  fontSize: number;
+  marginLeftIn: number;
+  marginRightIn: number;
+}
+export interface ReportFormat {
+  /** Bumped on every published change so drafts can record their format. */
+  version: number;
+  sections: ReportFormatSection[];
+  cover: ReportFormatCover;
+  layout: ReportFormatLayout;
+  headerLogoLeftAssetId?: string;
+  headerLogoRightAssetId?: string;
+  footerNote: string;
+}
+/** Metadata row for school-wide header logos (bytes live in Storage). */
+export interface SchoolAssetInfo {
+  id: string;
+  kind: string;
+  name: string;
+  mime: string;
+  width: number | null;
+  height: number | null;
+  size: number;
+  url?: string;
+}

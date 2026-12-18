@@ -500,3 +500,42 @@ export function reportContentErrors(content: ReportContent): string[] {
   }
   return [...new Set(errors)];
 }
+/** Default report format: the school's section sequence plus the measured
+ * layout from the sample report (Letter, left 1.5", others 1", TNR 12). */
+export function defaultReportFormat(): import("@/lib/types").ReportFormat {
+  const sections = sectionTemplates
+    .filter((t) => t.key !== "project" && t.key !== "bibliography")
+    .map((t, index) => ({
+      key: t.key,
+      title: t.title,
+      kind: t.kind === "forms" ? ("evaluations" as const) : t.kind,
+      scope: t.scope,
+      required: t.required,
+      included: true,
+      prompt: t.prompt,
+      order: index,
+      custom: false,
+    }));
+  return {
+    version: 1,
+    sections,
+    cover: {
+      schoolName: "Practo Test Academy",
+      schoolAddress: "1 University Avenue, Sample City",
+      department:
+        "Computer Studies and Information Technology Department",
+      degree: "Bachelor of Science in Computer Science",
+      term: "",
+      showTableOfContents: true,
+      showPageNumbers: true,
+    },
+    layout: {
+      paper: "letter",
+      font: "Times New Roman",
+      fontSize: 12,
+      marginLeftIn: 1.5,
+      marginRightIn: 1,
+    },
+    footerNote: "",
+  };
+}
