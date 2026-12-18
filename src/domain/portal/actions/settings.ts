@@ -16,6 +16,7 @@ import { recalculateHours } from "@/lib/prototype";
 import type { StoreApi } from "zustand/vanilla";
 import { createHelpers } from "../helpers";
 import { DomainError } from "@/domain/errors";
+import { sheetErrors } from "@/domain/evaluations/sheets";
 import type { AppState } from "../types";
 export function createSettingsActions(
   set: StoreApi<AppState>["setState"],
@@ -32,6 +33,7 @@ export function createSettingsActions(
   | "getSchool"
   | "hydrateSchools"
   | "updateReportFormat"
+  | "updateEvaluationSheets"
 > {
   const { logActivity, genTempPassword, buildDefaultBlock } =
     createHelpers(uuid);
@@ -82,6 +84,17 @@ export function createSettingsActions(
       );
     },
     hydrateSchools: () => {},
+    updateEvaluationSheets: (sheets) => {
+      set((s) => {
+        for (const sheet of sheets) {
+          const errors = sheetErrors(sheet);
+          if (errors.length) throw new DomainError(errors[0]);
+        }
+        if (new Set(sheets.map((sheet) => sheet.id)).size !== sheets.length)
+          throw new DomainError("Sheet identifiers must be unique.");
+        return { evaluationSheets: sheets };
+      });
+    },
     updateReportFormat: (input) => {
       set((s) => {
         const current = s.reportFormat;

@@ -15,6 +15,7 @@ import {
 } from "@/lib/mock-data";
 import { recalculateHours } from "@/lib/prototype";
 import { defaultReportFormat } from "@/domain/reports/model";
+import { DEFAULT_EVALUATION_SHEETS } from "@/domain/evaluations/sheets";
 import { v4 as randomId } from "uuid";
 import { createStore } from "zustand/vanilla";
 import { createAccountsActions } from "./actions/accounts";
@@ -54,6 +55,7 @@ export function createPortalStore(idFactory: () => string = randomId) {
     notificationsOpen: false,
     schoolIdentity: defaultSchoolIdentity,
     reportFormat: defaultReportFormat(),
+    evaluationSheets: DEFAULT_EVALUATION_SHEETS,
     ...createSettingsActions(set, get, idFactory),
     ...createAccountsActions(set, get, idFactory),
     ...createNavigationActions(set, get, idFactory),

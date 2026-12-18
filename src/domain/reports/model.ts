@@ -539,3 +539,69 @@ export function defaultReportFormat(): import("@/lib/types").ReportFormat {
     footerNote: "",
   };
 }
+
+/** Build report content from the coordinator's report format. Shared sections
+ * appear once; per-student sections repeat for each student in order. */
+export function createReportContentFromFormat(
+  format: import("@/lib/types").ReportFormat,
+  studentIds: string[],
+  uuid: () => string,
+): ReportContent {
+  const included = format.sections
+    .filter((s) => s.included)
+    .sort((a, b) => a.order - b.order);
+  const sections: ReportSection[] = [];
+  for (const definition of included.filter((s) => s.scope === "shared"))
+    sections.push(makeSectionFromFormat(definition, null, uuid()));
+  for (const studentId of studentIds)
+    for (const definition of included.filter((s) => s.scope === "student"))
+      sections.push(makeSectionFromFormat(definition, studentId, uuid()));
+  const first = studentIds.length
+    ? studentIds[0]
+    : null;
+  return {
+    title: "Practicum Report",
+    studentIds,
+    settings: {
+      paper: format.layout.paper,
+      font: format.layout.font,
+      fontSize: format.layout.fontSize,
+      department: format.cover.department,
+      degree: format.cover.degree,
+      start: "",
+      end: "",
+      margin: {
+        leftIn: format.layout.marginLeftIn,
+        rightIn: format.layout.marginRightIn,
+        topIn: 1,
+        bottomIn: 1,
+      },
+    },
+    sections,
+  };
+  function makeSectionFromFormat(
+    definition: import("@/lib/types").ReportFormatSection,
+    studentId: string | null,
+    id: string,
+  ): ReportSection {
+    const template = sectionTemplates.find((t) => t.key === definition.key);
+    return {
+      id,
+      template: definition.key,
+      title: definition.title,
+      kind:
+        definition.kind === "evaluations"
+          ? "forms"
+          : definition.kind,
+      studentId,
+      body: "",
+      included: true,
+      required: definition.required,
+      status: "draft",
+      reviewNote: "",
+      reviewedAt: null,
+      ...(template?.prompts ? { answers: undefined } : {}),
+    };
+  }
+  void first;
+}

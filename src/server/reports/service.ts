@@ -9,12 +9,15 @@ import { HttpError } from "@/server/security";
 import type { PortalData } from "@/domain/portal/snapshot";
 import {
   createReportContent,
+  createReportContentFromFormat,
   reportContentErrors,
   reportSchema,
   type ReportContent,
   type ReportRecord,
+  type ReportSection,
   type ReportVersion,
 } from "@/domain/reports/model";
+import { randomUUID as cryptoRandomUUID } from "node:crypto";
 import { reportSources } from "@/domain/reports/sources";
 import type { User } from "@/lib/types";
 export type ReportState = {
@@ -265,7 +268,15 @@ export async function createReport(account: PortalAccount, input: unknown) {
       400,
       "A combined report needs students from the same company.",
     );
-  const content = createReportContent(studentIds, randomUUID);
+  const school = await db.portalSchool.findUnique({
+    where: { id: account.schoolId },
+  });
+  const format = school
+    ? decodeSchoolState(school.stateJson).reportFormat
+    : undefined;
+  const content = format
+    ? createReportContentFromFormat(format, studentIds, randomUUID)
+    : createReportContent(studentIds, randomUUID);
   content.settings.start = students[0]!.startDate ?? "";
   content.settings.end = students[0]!.endDate ?? "";
   content.settings.degree = students[0]!.course;
@@ -526,4 +537,127 @@ function sameSection(
   return Object.keys(a)
     .concat(Object.keys(b))
     .every((k) => a[k as keyof typeof a] === b[k as keyof typeof b]);
+}
+
+/** Merge the coordinator's current report format into a report that has not
+ * been reviewed yet: add missing sections, refresh title/prompt/order/required
+ * flags, keep every body, status and asset. Sections with content are never
+ * dropped — they are kept and marked included instead. */
+export function mergeReportFormat(
+  state: ReportState,
+  format: import("@/lib/types").ReportFormat,
+): boolean {
+  if (!format) return false;
+  const definitions = format.sections
+    .filter((s) => s.included)
+    .sort((a, b) => a.order - b.order);
+  const next: ReportSection[] = [];
+  const used = new Set<string>();
+  for (const definition of definitions) {
+    const matches = state.content.sections.filter((s) => s.template === definition.key);
+    const existing = matches.find((s) => !used.has(s.id));
+    if (existing) {
+      used.add(existing.id);
+      next.push({
+        ...existing,
+        title: definition.title,
+        required: definition.required,
+        included: true,
+      });
+      continue;
+    }
+    // Only add for students the report already carries (or shared scope).
+    if (definition.scope === "student") {
+      if (!state.content.studentIds.length) continue;
+      // Insert per-student instances for sections with no match at all.
+      for (const studentId of state.content.studentIds) {
+        const perStudentMatch = state.content.sections.find(
+          (s) => s.template === definition.key && s.studentId === studentId,
+        );
+        if (perStudentMatch && !used.has(perStudentMatch.id)) {
+          used.add(perStudentMatch.id);
+          next.push({
+            ...perStudentMatch,
+            title: definition.title,
+            required: definition.required,
+            included: true,
+          });
+        } else {
+          const uuid = cryptoRandomUUID();
+          next.push({
+            id: uuid,
+            template: definition.key,
+            title: definition.title,
+            kind: definition.kind === "evaluations" ? "forms" : definition.kind,
+            studentId,
+            body: "",
+            included: true,
+            required: definition.required,
+            status: "draft",
+            reviewNote: "",
+            reviewedAt: null,
+          });
+        }
+      }
+      continue;
+    }
+    next.push({
+      id: cryptoRandomUUID(),
+      template: definition.key,
+      title: definition.title,
+      kind: definition.kind === "evaluations" ? "forms" : definition.kind,
+      studentId: null,
+      body: "",
+      included: true,
+      required: definition.required,
+      status: "draft",
+      reviewNote: "",
+      reviewedAt: null,
+    });
+  }
+  // Unmatched sections keep their place with content, or fall off when empty.
+  const leftovers = state.content.sections
+    .filter((s) => !used.has(s.id))
+    .filter((s) => s.body.trim() || s.required);
+  for (const leftover of leftovers) next.push({ ...leftover, included: true });
+  if (JSON.stringify(next) === JSON.stringify(state.content.sections)) return false;
+  state.content.sections = next;
+  return true;
+}
+
+/** Coordinator action: update every not-yet-reviewed report to the current format. */
+export async function applyFormatToSchoolReports(account: PortalAccount) {
+  if (account.role !== "coordinator")
+    throw new HttpError(403, "Only the coordinator updates report formats.");
+  const school = await db.portalSchool.findUnique({
+    where: { id: account.schoolId },
+  });
+  if (!school) throw new HttpError(404, "School not found.");
+  const format = decodeSchoolState(school.stateJson).reportFormat;
+  const reports = await db.practicumReport.findMany({
+    where: { schoolId: account.schoolId },
+  });
+  let updated = 0;
+  for (const record of reports) {
+    const state = JSON.parse(record.stateJson) as ReportState;
+    const reviewed = state.content.sections.some(
+      (s) => s.status === "reviewed",
+    );
+    if (reviewed) continue;
+    if (!mergeReportFormat(state, format)) continue;
+    await db.practicumReport.update({
+      where: { id: record.id },
+      data: {
+        stateJson: JSON.stringify({
+          ...state,
+          formatHistory: [
+            ...(state.formatHistory ?? []),
+            { from: 0, to: format.version, at: new Date().toISOString(), by: account.id },
+          ],
+        }),
+      },
+    });
+    updated++;
+  }
+  return { updated, formatVersion: format.version };
 }

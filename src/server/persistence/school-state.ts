@@ -3,6 +3,7 @@ import type { PortalData } from "@/domain/portal/snapshot";
 import { withoutCredentials } from "@/domain/portal/snapshot";
 import { HttpError } from "@/server/security";
 import { defaultReportFormat } from "@/domain/reports/model";
+import { DEFAULT_EVALUATION_SHEETS } from "@/domain/evaluations/sheets";
 /** Aggregate JSON boundary. Prisma on PostgreSQL persists the school state;
  * domain snapshots stay JSON inside the PortalSchool aggregate row. */
 export function decodeSchoolState(stateJson: string): PortalData {
@@ -24,6 +25,8 @@ export function decodeSchoolState(stateJson: string): PortalData {
     // States saved before the report format existed load the default one.
     if (!data.reportFormat)
       data.reportFormat = defaultReportFormat();
+    if (!Array.isArray(data.evaluationSheets) || !data.evaluationSheets.length)
+      data.evaluationSheets = DEFAULT_EVALUATION_SHEETS;
     return data;
   } catch {
     throw new HttpError(

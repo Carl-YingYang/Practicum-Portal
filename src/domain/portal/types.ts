@@ -56,6 +56,12 @@ export interface AppState {
   placementGroups: PlacementGroup[];
   /** shared group projects with per-student contributions */
   sharedProjects: SharedProject[];
+  // --- evaluation sheets (official school rubrics) ---
+  evaluationSheets: import("@/lib/types").EvaluationSheet[];
+  /** Replace the school's evaluation sheets (coordinator only). */
+  updateEvaluationSheets: (
+    sheets: import("@/lib/types").EvaluationSheet[],
+  ) => void;
   // --- report format (coordinator-controlled report structure) ---
   reportFormat: import("@/lib/types").ReportFormat;
   /** Merge-patch the report format; bumps the format version. */

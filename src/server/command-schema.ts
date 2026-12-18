@@ -195,6 +195,33 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
       .partial()
       .strict(),
   ]),
+  updateEvaluationSheets: z.tuple([
+    z.array(
+      z
+        .object({
+          id: z.string().min(1).max(80),
+          title: z.string().trim().min(1).max(200),
+          mode: z.enum(["weighted", "scale"]),
+          scaleLabels: z.array(z.string().max(40)).max(8).optional(),
+          freeTextPrompt: z.string().max(200).optional(),
+          criteria: z
+            .array(
+              z
+                .object({
+                  id: z.string().min(1).max(80),
+                  group: z.string().max(120).optional(),
+                  label: z.string().min(1).max(300),
+                  help: z.string().max(300).optional(),
+                  max: z.number().min(1).max(100),
+                })
+                .strict(),
+            )
+            .min(1)
+            .max(100),
+        })
+        .strict(),
+    ),
+  ]),
   updateReportFormat: z.tuple([
     z
       .object({
@@ -448,12 +475,15 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
         studentId: id,
         supervisorId: id,
         term: text,
-        qualityOfWork: z.number().int().min(0).max(5),
-        jobKnowledge: z.number().int().min(0).max(5),
-        dependability: z.number().int().min(0).max(5),
-        strengths: text,
-        weaknesses: text,
-        recommendations: text,
+        sheetId: id.optional(),
+        scores: z.record(z.string().max(80), z.number().min(0).max(5)).optional(),
+        comments: text.optional(),
+        qualityOfWork: z.number().int().min(0).max(5).optional(),
+        jobKnowledge: z.number().int().min(0).max(5).optional(),
+        dependability: z.number().int().min(0).max(5).optional(),
+        strengths: optionalText,
+        weaknesses: optionalText,
+        recommendations: optionalText,
         submit: z.boolean(),
       })
       .strict(),

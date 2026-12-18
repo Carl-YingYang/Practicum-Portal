@@ -397,12 +397,32 @@ export interface Coordinator extends AccountCredentials {
   createdAt: string;
 }
 export type EvaluationStatus = "draft" | "submitted";
+export interface EvaluationCriterion {
+  id: string;
+  group?: string;
+  label: string;
+  help?: string;
+  /** Weighted sheets: maximum points. Scale sheets: 5. */
+  max: number;
+}
+export interface EvaluationSheet {
+  id: string;
+  title: string;
+  mode: "weighted" | "scale";
+  criteria: EvaluationCriterion[];
+  scaleLabels?: string[];
+  freeTextPrompt?: string;
+}
 export interface Evaluation {
   id: string;
   studentId: string;
   supervisorId: string;
   term: string;
-  /** 1-5 ratings */
+  /** Official sheet this evaluation answers; set for new evaluations. */
+  sheetId?: string;
+  /** Scores keyed by criterion id (points for weighted, 1-5 for scale). */
+  scores?: Record<string, number>;
+  /** Legacy 1-5 ratings; sheet-based evaluations map a summary into these. */
   qualityOfWork: number;
   jobKnowledge: number;
   dependability: number;
@@ -410,6 +430,8 @@ export interface Evaluation {
   strengths: string;
   weaknesses: string;
   recommendations: string;
+  /** Free-text answer to the sheet's comments prompt. */
+  comments?: string;
   status: EvaluationStatus;
   submittedAt: string | null;
   createdAt: string;

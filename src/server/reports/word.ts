@@ -33,7 +33,8 @@ import type { FormDocument, FormBlock, FormFieldValue } from "@/lib/types";
 import type { ReportContent } from "@/domain/reports/model";
 import type { PortalData } from "@/domain/portal/snapshot";
 import { accountUsers } from "@/lib/prototype";
-import { attendanceMinutes, durationLabel } from "@/domain/reports/checks";
+import { attendanceMinutes, formatHM, durationLabel } from "@/domain/reports/checks";
+import { evaluationTotal } from "@/domain/evaluations/sheets";
 import { journalPeriod, cadenceLabels } from "@/domain/journal-period";
 const p = (
   text: string,
@@ -635,7 +636,7 @@ export async function buildSectionBlocks(
             ["Learnings", j.learnings],
             [
               "Cumulative Number of Hours",
-              durationLabel(attendanceMinutes(data, student.id, period.endMs)),
+              formatHM(attendanceMinutes(data, student.id, period.endMs)),
             ],
           ]),
         );
@@ -690,25 +691,51 @@ export async function buildSectionBlocks(
         children.push(heading(`${form.title} · Version ${form.version}`, 2));
         children.push(...formWordBlocks(form, sub.values));
       }
+      const sheets = (data.evaluationSheets ?? []) as import("@/lib/types").EvaluationSheet[];
       for (const e of data.evaluations.filter(
         (e) =>
           !definitions?.find((d) => d.key === section.template)?.formIds
             .length &&
           e.studentId === section.studentId &&
           e.status === "submitted",
-      ))
-        children.push(
-          heading(`Supervisor Evaluation · ${e.term}`, 2),
-          table([
-            ["Criterion", "Rating (1–5)"],
-            ["Quality of work", String(e.qualityOfWork)],
-            ["Job knowledge", String(e.jobKnowledge)],
-            ["Dependability", String(e.dependability)],
-          ]),
-          p(`Strengths: ${e.strengths}`),
-          p(`Areas for improvement: ${e.weaknesses}`),
-          p(`Recommendations: ${e.recommendations}`),
-        );
+      )) {
+        children.push(heading(`Supervisor Evaluation · ${e.term}`, 2));
+        const sheet = sheets.find((candidate) => candidate.id === e.sheetId);
+        if (sheet) {
+          const scores = e.scores ?? {};
+          const rows: string[][] = [["Criterion", sheet.mode === "weighted" ? "Points" : "Rating"]];
+          let group = "";
+          for (const criterion of sheet.criteria) {
+            if (criterion.group && criterion.group !== group) {
+              group = criterion.group;
+              rows.push([group, ""]);
+            }
+            rows.push([criterion.label, String(scores[criterion.id] ?? 0)]);
+          }
+          const total = evaluationTotal(sheet, scores);
+          rows.push([
+            sheet.mode === "weighted" ? "Total points" : "Sum / Average",
+            sheet.mode === "weighted"
+              ? `${total.sum} / 100`
+              : `${total.sum} · avg ${total.average}`,
+          ]);
+          children.push(table(rows));
+          if (e.comments)
+            children.push(p(`${sheet.freeTextPrompt ?? "Comments"}: ${e.comments}`));
+        } else {
+          children.push(
+            table([
+              ["Criterion", "Rating (1–5)"],
+              ["Quality of work", String(e.qualityOfWork)],
+              ["Job knowledge", String(e.jobKnowledge)],
+              ["Dependability", String(e.dependability)],
+            ]),
+            p(`Strengths: ${e.strengths}`),
+            p(`Areas for improvement: ${e.weaknesses}`),
+            p(`Recommendations: ${e.recommendations}`),
+          );
+        }
+      }
     }
     if (section.kind === "attendance") {
       const logs = data.timeLogs
@@ -735,7 +762,7 @@ export async function buildSectionBlocks(
           ]),
         ]),
         p(
-          `Completed attendance: ${durationLabel(attendanceMinutes(data, section.studentId!))}`,
+          `Grand total: ${formatHM(attendanceMinutes(data, section.studentId!))}`,
         ),
         p(
           "Running sessions are excluded. Attendance is subject to review and correction.",

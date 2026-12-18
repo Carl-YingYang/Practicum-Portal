@@ -189,17 +189,36 @@ export function authorizeCommand(
     )
       deny();
     ownStudent(evaluation?.studentId ?? input.studentId);
-    if (
-      action === "saveEvaluation" &&
-      input.submit &&
-      ![input.qualityOfWork, input.jobKnowledge, input.dependability].every(
-        (v) => typeof v === "number" && v >= 1 && v <= 5,
+    if (action === "saveEvaluation" && input.submit) {
+      if (input.sheetId) {
+        const sheet = data.evaluationSheets?.find(
+          (candidate) => candidate.id === input.sheetId,
+        );
+        if (!sheet)
+          throw new HttpError(400, "Choose a valid evaluation sheet.");
+        const scores = input.scores ?? {};
+        if (
+          !sheet.criteria.every(
+            (criterion) =>
+              Number.isFinite(scores[criterion.id]) &&
+              scores[criterion.id] >= (sheet.mode === "weighted" ? 0 : 1) &&
+              scores[criterion.id] <= criterion.max,
+          )
+        )
+          throw new HttpError(
+            400,
+            "Rate every evaluation criterion before submitting.",
+          );
+      } else if (
+        ![input.qualityOfWork, input.jobKnowledge, input.dependability].every(
+          (v) => typeof v === "number" && v >= 1 && v <= 5,
+        )
       )
-    )
-      throw new HttpError(
-        400,
-        "Rate every evaluation criterion before submitting.",
-      );
+        throw new HttpError(
+          400,
+          "Rate every evaluation criterion before submitting.",
+        );
+    }
     if (evaluation?.status === "submitted")
       deny("Submitted evaluations are locked.");
     return;
