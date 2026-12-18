@@ -7,15 +7,12 @@ import type {
   Journal,
   Role,
   Student,
-  Subscription,
-  SubscriptionMetrics,
   Supervisor,
   TimeLog,
   ToolsConfig,
   User,
 } from "./types";
 import { currentAcademicTerm, PORTAL_TIME_ZONE } from "./prototype";
-import { SUBSCRIPTION_PLANS } from "./mock-data";
 
 // ============================================================
 // Pure selectors & formatting helpers.
@@ -227,63 +224,6 @@ export function hoursPercent(
 ): number {
   if (s.requiredHours === 0) return 0;
   return Math.min(100, Math.round((s.loggedHours / s.requiredHours) * 100));
-}
-
-// ============================================================
-// Subscription & billing metrics (pay-per-hour)
-// ============================================================
-
-/**
- * Compute billing metrics from the subscription + active students.
- *
- * Pay-per-hour model: the school is billed `hourlyRatePhp` for every intern-hour.
- * - `totalAssignedHours` = Σ student.requiredHours (committed hour load).
- * - `totalUsedHours` = Σ student.loggedHours (actual hours clocked).
- * - `committedCostPhp` = totalAssignedHours × hourlyRatePhp (full term bill).
- * - `accruedCostPhp` = totalUsedHours × hourlyRatePhp (earned so far).
- * - `outstandingCostPhp` = committedCostPhp − accruedCostPhp.
- * - `utilizationPct` = logged ÷ assigned (progress), 0–100.
- *
- * Canonical example at the default ₱0.0667/hr rate: 15 hours = ₱1.00.
- */
-export function computeSubscriptionMetrics(
-  subscription: Subscription,
-  students: Student[],
-): SubscriptionMetrics {
-  const active = students.filter((s) => s.status === "active");
-  const totalAssignedHours = active.reduce(
-    (sum, s) => sum + (s.requiredHours || 0),
-    0,
-  );
-  const totalUsedHours = active.reduce(
-    (sum, s) => sum + (s.loggedHours || 0),
-    0,
-  );
-  // Fall back to the current tier's rate if the stored rate is missing/invalid
-  // (e.g. hydrating an old localStorage payload from the pool model).
-  const plan = SUBSCRIPTION_PLANS.find((p) => p.tier === subscription.planTier);
-  const hourlyRatePhp =
-    Number.isFinite(subscription.hourlyRatePhp) &&
-    subscription.hourlyRatePhp > 0
-      ? subscription.hourlyRatePhp
-      : (plan?.hourlyRatePhp ?? 0.0667);
-  const committedCostPhp = totalAssignedHours * hourlyRatePhp;
-  const accruedCostPhp = totalUsedHours * hourlyRatePhp;
-  const outstandingCostPhp = Math.max(0, committedCostPhp - accruedCostPhp);
-  const utilizationPct =
-    totalAssignedHours === 0
-      ? 0
-      : Math.min(100, Math.round((totalUsedHours / totalAssignedHours) * 100));
-  return {
-    totalAssignedHours,
-    totalUsedHours,
-    hourlyRatePhp,
-    committedCostPhp,
-    accruedCostPhp,
-    outstandingCostPhp,
-    utilizationPct,
-    activeStudents: active.length,
-  };
 }
 
 /** Color band by score (1-2 red, 3 amber, 4-5 emerald). */

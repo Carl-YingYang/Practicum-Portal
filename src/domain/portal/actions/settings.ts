@@ -1,6 +1,5 @@
 import {
   defaultSchoolIdentity,
-  defaultSubscription,
   activityLog as seedActivity,
   companies as seedCompanies,
   coordinators as seedCoordinators,
@@ -12,7 +11,6 @@ import {
   students as seedStudents,
   supervisors as seedSupervisors,
   timeLogs as seedTimeLogs,
-  SUBSCRIPTION_PLANS,
 } from "@/lib/mock-data";
 import { recalculateHours } from "@/lib/prototype";
 import type { StoreApi } from "zustand/vanilla";
@@ -34,12 +32,6 @@ export function createSettingsActions(
   | "setSchoolBranding"
   | "getSchool"
   | "hydrateSchools"
-  | "updateSubscription"
-  | "setHourlyRate"
-  | "generateUsageInvoice"
-  | "changePlan"
-  | "resetSubscription"
-  | "hydrateSubscription"
 > {
   const { logActivity, genTempPassword, buildDefaultBlock } =
     createHelpers(uuid);
@@ -97,81 +89,5 @@ export function createSettingsActions(
       );
     },
     hydrateSchools: () => {},
-    updateSubscription: (input) => {
-      set((s) => {
-        const next = { ...s.subscription, ...input };
-        return { subscription: next };
-      });
-    },
-    setHourlyRate: (rate) => {
-      if (!Number.isFinite(rate) || rate <= 0) return;
-      const rounded = Math.round(rate * 10000) / 10000; // 4 dp
-      set((s) => {
-        const next = { ...s.subscription, hourlyRatePhp: rounded };
-        return {
-          subscription: next,
-          activity: logActivity(
-            s.activity,
-            "coordinator_action",
-            `Updated billing rate to ₱${rounded}/hr`,
-            s.currentUser?.id ?? "",
-          ),
-        };
-      });
-    },
-    generateUsageInvoice: () => {
-      const sub = get().subscription;
-      const rate = sub.hourlyRatePhp;
-      const usedHours = get()
-        .students.filter((s) => s.status === "active")
-        .reduce((sum, s) => sum + (s.loggedHours || 0), 0);
-      if (usedHours <= 0) return;
-      const amount = Math.round(usedHours * rate * 100) / 100;
-      const invoiceId = `INV-${new Date().getFullYear()}-${String(sub.invoices.length + 1).padStart(3, "0")}`;
-      const invoice = {
-        id: invoiceId,
-        issuedAt: new Date().toISOString(),
-        description: `Usage charge — ${usedHours.toLocaleString()} intern-hours`,
-        hours: usedHours,
-        amountPhp: amount,
-        status: "paid" as const,
-      };
-      set((s) => ({
-        subscription: {
-          ...s.subscription,
-          invoices: [invoice, ...s.subscription.invoices],
-        },
-        activity: logActivity(
-          s.activity,
-          "coordinator_action",
-          `Generated usage invoice ${invoiceId} (₱${amount.toLocaleString()})`,
-          s.currentUser?.id ?? "",
-        ),
-      }));
-    },
-    changePlan: (tier) => {
-      const plan = SUBSCRIPTION_PLANS.find((p) => p.tier === tier);
-      if (!plan) return;
-      set((s) => {
-        const next = {
-          ...s.subscription,
-          planTier: tier,
-          hourlyRatePhp: plan.hourlyRatePhp,
-        };
-        return {
-          subscription: next,
-          activity: logActivity(
-            s.activity,
-            "coordinator_action",
-            `Switched to ${plan.label} rate plan (₱${plan.hourlyRatePhp}/hr)`,
-            s.currentUser?.id ?? "",
-          ),
-        };
-      });
-    },
-    resetSubscription: () => {
-      set({ subscription: defaultSubscription });
-    },
-    hydrateSubscription: () => {},
   };
 }

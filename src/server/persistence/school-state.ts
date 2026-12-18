@@ -17,6 +17,9 @@ export function decodeSchoolState(stateJson: string): PortalData {
     // saved states keep loading without a data migration.
     for (const key of ["placementGroups", "sharedProjects"] as const)
       if (!Array.isArray(data[key])) data[key] = [];
+    // Billing left the MVP; ignore legacy saved keys instead of erroring.
+    delete data.subscription;
+    delete data.toolsConfig;
     return data;
   } catch {
     throw new HttpError(

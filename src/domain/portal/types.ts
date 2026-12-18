@@ -15,13 +15,11 @@ import {
   type FormSubmission,
   type Journal,
   type PlacementGroup,
-  type PlanTier,
   type Role,
   type School,
   type SchoolIdentity,
   type SharedProject,
   type Student,
-  type Subscription,
   type Supervisor,
   type TimeLog,
   type ToolsConfig,
@@ -85,20 +83,6 @@ export interface AppState {
   getSchool: (schoolId: string) => School;
   /** Compatibility no-op; bootstrap loads server settings. */
   hydrateSchools: () => void;
-  // --- subscription & billing (pay-per-hour; coordinator-managed) ---
-  subscription: Subscription;
-  /** Patch subscription fields (merges). Saved by the server command layer. */
-  updateSubscription: (input: Partial<Subscription>) => void;
-  /** Override the active per-hour billing rate (PHP). */
-  setHourlyRate: (rate: number) => void;
-  /** Generate a usage invoice for the current accrued (logged) hours. */
-  generateUsageInvoice: () => void;
-  /** Switch to a different plan tier; adopts that tier's rate + invoice. */
-  changePlan: (tier: PlanTier) => void;
-  /** Reset to the seeded default subscription. */
-  resetSubscription: () => void;
-  /** Compatibility no-op; bootstrap loads server settings. */
-  hydrateSubscription: () => void;
   // --- auth actions ---
   login: (role: Role) => void;
   loginAs: (userId: string) => void;

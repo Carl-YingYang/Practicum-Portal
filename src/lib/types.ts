@@ -463,83 +463,6 @@ export interface ToolsConfig {
 }
 /** Which of the 4 external tools are connected (derived from ToolsConfig). */
 export type ToolKey = "drive" | "journalTemplate" | "form" | "jibble";
-// ============================================================
-// Subscription & billing (pay-per-hour)
-// ============================================================
-/**
- * Subscription tier the school is on. Billing is **pay-per-hour**: the school is
- * charged a configurable `hourlyRatePhp` for every intern-hour. Each student's
- * `requiredHours` (assigned at creation) drives the *committed* bill, while
- * their `loggedHours` drive the *accrued* (earned) bill. Each tier sets its own
- * per-hour rate + max-students cap; the coordinator may override the active rate.
- *
- * Canonical example (default Growth rate): ₱0.0667/hr ⇒ 15 hours = ₱1.00.
- */
-export type PlanTier = "starter" | "growth" | "enterprise";
-export type BillingCycle = "monthly" | "per-term" | "annual";
-export type SubscriptionStatus =
-  | "trialing"
-  | "active"
-  | "past_due"
-  | "canceled";
-export type PaymentMethod = "card" | "bank" | "invoice";
-export interface SubscriptionPlan {
-  tier: PlanTier;
-  label: string;
-  /** Per-hour billing rate for this tier (PHP). */
-  hourlyRatePhp: number;
-  /** Max enrolled students on this tier. */
-  maxStudents: number;
-  blurb: string;
-  features: string[];
-  accent: "teal" | "amber" | "emerald" | "slate" | "red";
-}
-export interface SubscriptionInvoice {
-  id: string;
-  /** ISO date issued. */
-  issuedAt: string;
-  description: string;
-  /** Number of intern-hours billed on this invoice (0 for non-hour line items). */
-  hours: number;
-  amountPhp: number;
-  status: "paid" | "pending" | "failed";
-}
-export interface Subscription {
-  planTier: PlanTier;
-  status: SubscriptionStatus;
-  /**
-   * Active per-hour billing rate (PHP). Defaults to the current tier's
-   * `hourlyRatePhp` but can be overridden by the coordinator. This is the
-   * single source of truth for all billing math.
-   */
-  hourlyRatePhp: number;
-  billingCycle: BillingCycle;
-  paymentMethod: PaymentMethod;
-  /** ISO date the subscription started. */
-  startedAt: string;
-  /** ISO date of next renewal. */
-  renewsAt: string;
-  invoices: SubscriptionInvoice[];
-}
-/** Derived billing metrics computed from the subscription + active students. */
-export interface SubscriptionMetrics {
-  /** Σ active students' requiredHours — the committed hour load for the term. */
-  totalAssignedHours: number;
-  /** Σ active students' loggedHours — actual hours clocked so far. */
-  totalUsedHours: number;
-  /** Active per-hour rate (PHP). */
-  hourlyRatePhp: number;
-  /** Committed bill = totalAssignedHours × hourlyRatePhp. */
-  committedCostPhp: number;
-  /** Accrued (earned) bill = totalUsedHours × hourlyRatePhp. */
-  accruedCostPhp: number;
-  /** Outstanding commitment = committedCostPhp − accruedCostPhp. */
-  outstandingCostPhp: number;
-  /** Progress of logged vs assigned hours, 0–100. */
-  utilizationPct: number;
-  /** Count of active students driving the commitment. */
-  activeStudents: number;
-}
 /**
  * A clock-in / clock-out time-tracking session for ANY user (student,
  * supervisor, or coordinator). While `clockOutAt` is null the session is
@@ -832,7 +755,6 @@ export type ViewKey =
   | "coordinator.coordinator-new"
   | "coordinator.settings-school"
   | "coordinator.settings-tools"
-  | "coordinator.subscription"
   | "coordinator.profile";
 export interface NavItem {
   key: string;

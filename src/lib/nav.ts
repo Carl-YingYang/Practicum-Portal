@@ -274,7 +274,6 @@ export const viewTitles: Record<ViewKey, string> = {
   "coordinator.coordinator-new": "Add Coordinator",
   "coordinator.settings-school": "School Settings",
   "coordinator.settings-tools": "External Tools Setup",
-  "coordinator.subscription": "Billing & Usage Summary",
   "coordinator.profile": "My Profile",
 };
 

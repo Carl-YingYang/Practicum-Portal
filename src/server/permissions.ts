@@ -666,6 +666,5 @@ export function scopedData(data: PortalData, actor: User): PortalData {
             : ids.has(c.studentId),
         ),
       })),
-    subscription: { ...data.subscription, invoices: [] },
   };
 }

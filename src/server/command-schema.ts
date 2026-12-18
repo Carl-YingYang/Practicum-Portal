@@ -211,24 +211,6 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
       .partial()
       .strict(),
   ]),
-  updateSubscription: z.tuple([
-    z
-      .object({
-        planTier: z.enum(["starter", "growth", "enterprise"]),
-        status: z.enum(["trialing", "active", "past_due", "canceled"]),
-        hourlyRatePhp: z.number().positive(),
-        billingCycle: z.enum(["monthly", "per-term", "annual"]),
-        paymentMethod: z.enum(["card", "bank", "invoice"]),
-        startedAt: text,
-        renewsAt: text,
-      })
-      .partial()
-      .strict(),
-  ]),
-  setHourlyRate: z.tuple([z.number().positive().max(100000)]),
-  changePlan: z.tuple([z.enum(["starter", "growth", "enterprise"])]),
-  generateUsageInvoice: z.tuple([]),
-  resetSubscription: z.tuple([]),
   upsertCompany: z.tuple([
     z
       .object({

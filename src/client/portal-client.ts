@@ -334,7 +334,6 @@ portalStore.setState({
   hydratePrototype: initializePortal,
   hydrateToolsConfig: () => {},
   hydrateSchools: () => {},
-  hydrateSubscription: () => {},
   hydrateSchoolIdentity: () => {},
   logout: () => {
     void signOut()

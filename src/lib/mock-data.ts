@@ -12,8 +12,6 @@ import type {
   School,
   SchoolIdentity,
   Student,
-  Subscription,
-  SubscriptionPlan,
   Supervisor,
   TimeLog,
   ToolsConfig,
@@ -2195,96 +2193,6 @@ export const defaultToolsConfig: ToolsConfig = {
   ...defaultTermDates(),
   journalDueDay: "friday",
   requiredHours: 300,
-};
-
-// ============================================================
-// Subscription & billing seed (pay-per-hour)
-// ============================================================
-
-/**
- * The three subscription tiers the school can choose from. Pay-per-hour
- * billing: each tier sets a per-hour rate (PHP) and a max-students cap. The
- * school is billed `hourlyRatePhp` for every intern-hour — committed from each
- * student's `requiredHours`, accrued from their `loggedHours`.
- *
- * Canonical example (Growth default rate): ₱0.0667/hr ⇒ 15 hours = ₱1.00.
- */
-export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
-  {
-    tier: "starter",
-    label: "Starter",
-    hourlyRatePhp: 0.1,
-    maxStudents: 15,
-    blurb: "For small cohorts piloting the practicum portal.",
-    features: [
-      "Up to 15 active students",
-      "₱0.10 per intern-hour",
-      "Core journals, evaluations & reports",
-      "Email support",
-    ],
-    accent: "slate",
-  },
-  {
-    tier: "growth",
-    label: "Growth",
-    hourlyRatePhp: 0.0667, // 1/15 → 15 hrs = ₱1.00
-    maxStudents: 60,
-    blurb: "For departments running a steady internship program.",
-    features: [
-      "Up to 60 active students",
-      "₱0.0667 per intern-hour (15 hrs = ₱1)",
-      "Advanced analytics & exports",
-      "Priority support",
-    ],
-    accent: "teal",
-  },
-  {
-    tier: "enterprise",
-    label: "Enterprise",
-    hourlyRatePhp: 0.05,
-    maxStudents: 250,
-    blurb: "For universities managing multiple programs at scale.",
-    features: [
-      "Up to 250 active students",
-      "₱0.05 per intern-hour",
-      "Custom integrations & SSO",
-      "Dedicated success manager",
-    ],
-    accent: "emerald",
-  },
-];
-
-/**
- * Default (seed) subscription. The institution is billed post-paid at the
- * ₱0.15/intern-hour rate. Seed invoices are usage-based (hours × rate) so the
- * demo shows realistic institutional billing.
- */
-export const defaultSubscription: Subscription = {
-  planTier: "growth",
-  status: "active",
-  hourlyRatePhp: 0.15, // institutional post-paid rate
-  billingCycle: "per-term",
-  paymentMethod: "invoice",
-  startedAt: "2024-06-02T00:00:00.000Z",
-  renewsAt: "2025-12-15T00:00:00.000Z",
-  invoices: [
-    {
-      id: "INV-2024-001",
-      issuedAt: "2024-06-02T00:00:00.000Z",
-      description: "Term 2024-2025 usage — 1,500 intern-hours",
-      hours: 1_500,
-      amountPhp: 225, // 1,500 × ₱0.15
-      status: "paid",
-    },
-    {
-      id: "INV-2024-002",
-      issuedAt: "2024-08-15T00:00:00.000Z",
-      description: "Mid-term usage — 737 intern-hours",
-      hours: 737,
-      amountPhp: 110.55, // 737 × ₱0.15
-      status: "paid",
-    },
-  ],
 };
 
 // ============================================================

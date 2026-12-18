@@ -16,7 +16,6 @@ export const dataKeys = [
   "sharedProjects",
   "toolsConfig",
   "schoolIdentity",
-  "subscription",
 ] as const;
 export type PortalData = Pick<AppState, (typeof dataKeys)[number]>;
 export function snapshot(state: AppState): PortalData {
@@ -39,11 +38,6 @@ export const mutationNames = [
   "updateSchoolIdentity",
   "resetSchoolIdentity",
   "setSchoolBranding",
-  "updateSubscription",
-  "setHourlyRate",
-  "generateUsageInvoice",
-  "changePlan",
-  "resetSubscription",
   "setAccountStatus",
   "resetAccountCredentials",
   "createJournal",

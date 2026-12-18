@@ -1,6 +1,5 @@
 import {
   defaultSchoolIdentity,
-  defaultSubscription,
   defaultToolsConfig,
   activityLog as seedActivity,
   companies as seedCompanies,
@@ -55,7 +54,6 @@ export function createPortalStore(idFactory: () => string = randomId) {
     notificationsOpen: false,
     toolsConfig: defaultToolsConfig,
     schoolIdentity: defaultSchoolIdentity,
-    subscription: defaultSubscription,
     ...createSettingsActions(set, get, idFactory),
     ...createAccountsActions(set, get, idFactory),
     ...createNavigationActions(set, get, idFactory),
