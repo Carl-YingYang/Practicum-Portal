@@ -1,6 +1,7 @@
 // Disposable PostgreSQL cluster for automated tests and local development.
 // Uses an embedded PostgreSQL binary (no server installation, no Docker).
-// Set PRACTO_TEST_PG_URL to reuse an external PostgreSQL instead.
+// Set TEST_DATABASE_URL (or PRACTO_TEST_PG_URL) to reuse an external
+// PostgreSQL instead.
 const { mkdtempSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
@@ -12,7 +13,9 @@ const EmbeddedPostgres = require(
 const PORT = Number(process.env.PRACTO_TEST_PG_PORT || 0) || 55434 + Math.floor(Math.random() * 100);
 
 async function bootCluster() {
-  if (process.env.PRACTO_TEST_PG_URL) return { url: process.env.PRACTO_TEST_PG_URL };
+  const external =
+    process.env.TEST_DATABASE_URL || process.env.PRACTO_TEST_PG_URL;
+  if (external) return { url: external };
   const dir = mkdtempSync(join(tmpdir(), "practo-pg-"));
   const pg = new EmbeddedPostgres({
     databaseDir: dir,
