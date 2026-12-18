@@ -235,6 +235,17 @@ export async function initializePortal() {
 export async function signIn(email: string, password: string) {
   apply(await request("/api/auth/login", { email, password }), true);
 }
+export async function previewInvitation(token: string) {
+  return (await request(
+    `/api/auth/invitation?token=${encodeURIComponent(token)}`,
+  )) as unknown as { email: string; role: string; schoolName: string };
+}
+export async function activateInvitation(token: string, password: string) {
+  apply(
+    await request("/api/auth/activate", { token, password }),
+    true,
+  );
+}
 export async function demoSignIn(userId: string) {
   await prepareToLeave();
   await flushChanges();

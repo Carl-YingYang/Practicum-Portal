@@ -4,7 +4,13 @@ import { useTheme } from "next-themes";
 import { ArrowUpRight, Eye, EyeOff, Moon, Sun } from "lucide-react";
 import { useAppStore } from "@/store/use-app-store";
 import Image from "next/image";
-import { signIn, demoSignIn, initializePortal } from "@/client/portal-client";
+import {
+  signIn,
+  demoSignIn,
+  initializePortal,
+  previewInvitation,
+  activateInvitation,
+} from "@/client/portal-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +29,15 @@ export function LoginScreen() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [hero, setHero] = useState(1);
+  const [mode, setMode] = useState<"signin" | "activate">("signin");
+  const [inviteInput, setInviteInput] = useState("");
+  const [invite, setInvite] = useState<{
+    email: string;
+    role: string;
+    schoolName: string;
+  } | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const authLock = useRef(false);
   const users = useAppStore((s) => s.demoAccounts);
   const serverError = useAppStore((s) => s.syncError);
@@ -57,6 +72,58 @@ export function LoginScreen() {
       await signIn(email, password);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Sign-in failed.");
+    } finally {
+      authLock.current = false;
+      setBusy(false);
+    }
+  }
+  // Pull the token straight from an invitation link (?invitation=…).
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("invitation");
+    if (token) {
+      setInviteInput(token);
+      setMode("activate");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
+  async function checkInvitation() {
+    if (authLock.current) return;
+    authLock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const raw = inviteInput.trim();
+      // Accept a full activation link or the bare token.
+      const token = raw.includes("invitation=")
+        ? new URL(raw).searchParams.get("invitation") ?? raw
+        : raw;
+      setInvite(await previewInvitation(token));
+    } catch (e) {
+      setInvite(null);
+      setError(e instanceof Error ? e.message : "This link is not valid.");
+    } finally {
+      authLock.current = false;
+      setBusy(false);
+    }
+  }
+  async function activate(e: React.FormEvent) {
+    e.preventDefault();
+    if (authLock.current) return;
+    if (newPassword !== confirmPassword) {
+      setError("The two passwords do not match.");
+      return;
+    }
+    authLock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const raw = inviteInput.trim();
+      const token = raw.includes("invitation=")
+        ? new URL(raw).searchParams.get("invitation") ?? raw
+        : raw;
+      await activateInvitation(token, newPassword);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Activation failed.");
     } finally {
       authLock.current = false;
       setBusy(false);
@@ -176,7 +243,117 @@ export function LoginScreen() {
             <p className="mb-5 mt-2 text-sm leading-6 text-muted-foreground">
               Sign in to your practicum workspace.
             </p>
-            <form aria-busy={busy} onSubmit={submit} className="space-y-4">
+            {mode === "activate" ? (
+              <form aria-busy={busy} onSubmit={activate} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="invite">Invitation link or code</Label>
+                  <Input
+                    id="invite"
+                    className="h-11 bg-background/80 font-mono text-xs"
+                    required
+                    value={inviteInput}
+                    onChange={(e) => {
+                      setInviteInput(e.target.value);
+                      setInvite(null);
+                      setError("");
+                    }}
+                    placeholder="Paste the link your coordinator shared"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 w-full"
+                    disabled={busy || inviteInput.trim().length < 20}
+                    onClick={() => void checkInvitation()}
+                  >
+                    {busy ? "Checking…" : invite ? "Invitation verified" : "Verify invitation"}
+                  </Button>
+                </div>
+                {invite && (
+                  <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                    <p className="font-medium">
+                      Welcome, {invite.schoolName} {invite.role}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Activate for <span className="font-medium">{invite.email}</span>.
+                      Choose your own password below.
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      <Label htmlFor="new-password">New password</Label>
+                      <div className="relative">
+                        <Input
+                          id="new-password"
+                          type={visible ? "text" : "password"}
+                          autoComplete="new-password"
+                          required
+                          value={newPassword}
+                          onChange={(e) => {
+                            setNewPassword(e.target.value);
+                            setError("");
+                          }}
+                          className="h-11 bg-background/80 pr-11"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-0 top-0 size-11"
+                          aria-label={visible ? "Hide password" : "Show password"}
+                          onClick={() => setVisible(!visible)}
+                        >
+                          {visible ? (
+                            <EyeOff className="size-4" />
+                          ) : (
+                            <Eye className="size-4" />
+                          )}
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        At least 8 characters, with one uppercase letter and one
+                        number.
+                      </p>
+                      <Label htmlFor="confirm-password">Confirm password</Label>
+                      <Input
+                        id="confirm-password"
+                        type={visible ? "text" : "password"}
+                        autoComplete="new-password"
+                        required
+                        value={confirmPassword}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          setError("");
+                        }}
+                        className="h-11 bg-background/80"
+                      />
+                    </div>
+                  </div>
+                )}
+                {error && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {error}
+                  </p>
+                )}
+                <Button
+                  disabled={busy || !invite}
+                  type="submit"
+                  className="h-11 w-full justify-between"
+                >
+                  {busy ? "Activating…" : "Create my account"}{" "}
+                  <ArrowUpRight className="size-4" />
+                </Button>
+                <button
+                  type="button"
+                  className="w-full text-center text-xs text-muted-foreground underline-offset-2 hover:underline"
+                  onClick={() => {
+                    setMode("signin");
+                    setError("");
+                  }}
+                >
+                  Back to sign in
+                </button>
+              </form>
+            ) : (
+              <form aria-busy={busy} onSubmit={submit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Email address</Label>
                 <Input
@@ -238,9 +415,23 @@ export function LoginScreen() {
                 <ArrowUpRight className="size-4" />
               </Button>
             </form>
+            )}
             <p className="mt-3 text-xs leading-5 text-muted-foreground">
               Accounts are created by your practicum coordinator. Forgot your
               password? Ask your coordinator to reset it.
+            </p>
+            <p className="mt-2 text-sm">
+              <span className="text-muted-foreground">New to Practo? </span>
+              <button
+                type="button"
+                className="font-medium text-primary underline-offset-2 hover:underline"
+                onClick={() => {
+                  setMode("activate");
+                  setError("");
+                }}
+              >
+                Activate your invitation
+              </button>
             </p>
             {serverError && (
               <div role="alert" className="mt-5 text-sm text-destructive">

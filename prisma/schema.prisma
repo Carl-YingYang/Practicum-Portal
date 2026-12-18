@@ -11,13 +11,33 @@ datasource db {
 // Versioned school aggregate: flexible form schemas stay JSON during testing.
 // Accounts, sessions, rate limits and retry receipts have separate constraints.
 model PortalSchool {
-  id        String          @id
-  name      String
-  stateJson String
-  revision  Int             @default(0)
-  updatedAt DateTime        @updatedAt
-  accounts  PortalAccount[]
-  assets    SchoolAsset[]
+  id          String             @id
+  name        String
+  stateJson   String
+  revision    Int                @default(0)
+  updatedAt   DateTime           @updatedAt
+  accounts    PortalAccount[]
+  assets      SchoolAsset[]
+  invitations PortalInvitation[]
+}
+
+// Coordinator-issued, single-use account activation invitations. Only the
+// SHA-256 hash of the token is stored; the raw token exists solely in the
+// activation link shown once to the coordinator.
+model PortalInvitation {
+  id        String    @id
+  schoolId  String
+  email     String
+  role      String
+  profileId String?
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  school    PortalSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@index([email])
 }
 
 // School-wide binary assets (report header logos) live in the private
