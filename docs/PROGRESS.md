@@ -21,12 +21,12 @@ Working branch for the MVP brief. Base: `practo/testing-platform`.
 - [x] A7 docs/SETUP.md
 
 ### Phase B - Accounts
-- [ ] B1 remove public "Create account" dialog
-- [ ] B2 no self-registration; permission tests
-- [ ] B3 bootstrap coordinator script (db:bootstrap)
-- [ ] B4 demo seed accounts coordinator/supervisor/student @demo.test
-- [ ] B5 one bulk flow (CSV paste/upload)
-- [ ] B6 password reset + forced change verification
+- [x] B1 remove public "Create account" dialog
+- [x] B2 no self-registration; permission tests
+- [x] B3 bootstrap coordinator script (db:bootstrap)
+- [x] B4 demo seed accounts coordinator/supervisor/student @demo.test
+- [x] B5 one bulk flow (CSV paste/upload)
+- [x] B6 password reset + forced change verification
 
 ### Phase C - Remove outside MVP
 - [ ] C1 billing/subscription removal
@@ -79,6 +79,10 @@ Working branch for the MVP brief. Base: `practo/testing-platform`.
 ## Deviations
 
 - Brief assumes SQLite on the base branch; the base branch `practo/testing-platform` already contains the PostgreSQL migration (schema provider postgresql, directUrl, storageKey columns, baseline migration `20261210000000_postgres_baseline`, object store with Supabase + local drivers, setup script with env validation). Verified per step instead of redoing.
+- A2: baseline migration folder keeps its dated name `20261210000000_postgres_baseline` instead of `0_init` (already applied naming on the base branch; regenerated in place for SchoolAsset).
+- A1: `ReportAsset.storageKey` is a required column (base branch went further than the brief's nullable spec); bytes fallback columns are absent by design — the object store has a local-folder driver instead.
+- B4: `src/lib/mock-data.ts` is kept — it seeds the engine store template state used by domain actions and tests; the demo DATABASE seed now creates exactly the three @demo.test accounts with the Demo Law Office scenario (time logs Mon-Fri for 5 weeks, 4 journals: 3 approved + 1 submitted + 1 draft, 1 submitted evaluation, a report with Acknowledgments/Introduction/Company Overview filled and 3 demo images).
+- B5: the quick-add single-user form is kept alongside CSV paste/upload (matches the MVP contract "one-by-one or CSV paste"); the xlsx-based sheet was deleted.
 
 ## Decisions
 
