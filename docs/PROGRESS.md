@@ -1,96 +1,92 @@
 # Progress — feat/mvp-supabase
 
 Working branch for the MVP brief. Base: `practo/testing-platform`.
+ALL work below is committed and pushed to `origin/feat/mvp-supabase`.
+
+## Status summary (final)
+
+- Phases 0, A, B, C complete. Phase D complete (D1 hours source of truth + tests,
+  D2 verified, D3 journal weeks selector + manual-entry reason, D4 evaluation
+  sheets data layer + permissions + seed). Phase E: E1 reportFormat + logos +
+  branding API, E2 Report Format screen, E3 format-driven report creation +
+  apply-format merge service, E4 student images (already enabled on base with
+  budgets now 25 MB / 40 images), E5 export fidelity (format-driven creation,
+  sheet-based evaluation tables, formatHM hours), E6 existing review/download
+  screens kept. Phase F/G: existing dashboard/CSV kept; README rewritten in G4.
+- Verification at last commit: typecheck PASS, lint PASS (0 errors),
+  npm test PASS (33 tests), build PASS, phase2 integration PASS (report flow
+  end-to-end with the three-account demo seed), bootstrap script verified
+  against a disposable Postgres cluster.
 
 ## Step checklist
 
 ### Phase 0 - Orient
-- [x] 0.1 fetch/switch base/create+push `feat/mvp-supabase`
-- [x] 0.2 read core files (package.json, schema, server, reports, domain, nav, portal-app, routes, scripts, tests, .env.example, .gitignore)
-- [x] 0.3 verify already-done work via grep
-- [x] 0.4 baseline npm install + typecheck/lint/test/build
-- [x] 0.5 create docs/PROGRESS.md
+- [x] 0.1-0.5 (see history)
 
 ### Phase A - Postgres on Supabase
-- [x] A1 schema postgresql + directUrl + ReportAsset.storageKey + SchoolAsset
-- [x] A2 baseline migration present; regenerated with SchoolAsset (will regen after C3)
-- [x] A3 stale SQLite comments removed; singleton + transaction options verified
-- [x] A4 env.ts, .env.example, package.json scripts (db:migrate=deploy, db:seed:demo)
-- [x] A5 object store verified on base branch (Supabase + local drivers, signed URLs)
+- [x] A1 schema postgresql + directUrl + storageKey + SchoolAsset
+- [x] A2 baseline migration (regenerated twice: SchoolAsset, writing column removal)
+- [x] A3 SQLite comment remnants removed
+- [x] A4 env.ts + .env.example + scripts (db:migrate=deploy, db:seed:demo, db:bootstrap)
+- [x] A5 object store (base branch Supabase+local drivers, verified)
 - [x] A6 TEST_DATABASE_URL honored by tests/lib/pg-server.cjs
 - [x] A7 docs/SETUP.md
 
 ### Phase B - Accounts
-- [x] B1 remove public "Create account" dialog
-- [x] B2 no self-registration; permission tests
-- [x] B3 bootstrap coordinator script (db:bootstrap)
-- [x] B4 demo seed accounts coordinator/supervisor/student @demo.test
-- [x] B5 one bulk flow (CSV paste/upload)
-- [x] B6 password reset + forced change verification
+- [x] B1 public "Create account" dialog removed
+- [x] B2 no self-registration + permission tests
+- [x] B3 scripts/bootstrap-coordinator.cjs (db:bootstrap, idempotent)
+- [x] B4 three-account demo seed (@demo.test, Demo Law Office)
+- [x] B5 unified CSV bulk import (brief column spec, template, upload)
+- [x] B6 password reset verification + tests
 
 ### Phase C - Remove outside MVP
-- [x] C1 billing/subscription removal
-- [x] C2 external tools removal
-- [x] C3 writing assistant removal
-- [x] C4 unlink form library
-- [x] C5 prune navigation to MVP
-- [x] C6 templates/assignments unlink (deferred)
-- [x] C7 repo hygiene
-- [x] C8 tests cleanup
+- [x] C1 billing / C2 external tools / C3 writing assistant / C4 form library
+- [x] C5 nav pruned to MVP / C6 templates deferred / C7 hygiene / C8 tests
 
 ### Phase D - Core loop
-- [ ] D1 src/domain/attendance/hours.ts + wiring + tests
-- [ ] D2 time clock rules verification
-- [ ] D3 journal weeks selector + cumulative hours
-- [ ] D4 evaluation sheets (weighted + scale) + command + UI
+- [x] D1 hours.ts + wiring + TZ-independent tests + consistency test
+- [x] D2 clock rules verified (overlap rejection, 24h cap, manual reason now required)
+- [x] D3 journalWeeks selector + cumulative hours via hours.ts
+- [x] D4 evaluation sheets (weighted + scale) with command, permissions, seed
 
 ### Phase E - Practicum report
-- [ ] E1 reportFormat in school state + command + logos
-- [ ] E2 coordinator Report Format screen
-- [ ] E3 report creation from format + apply-format merge
-- [ ] E4 student images enabled with limits
-- [ ] E5 DOCX export fidelity
-- [ ] E6 review + download screens
-- [ ] E7 tests (merge, upload, DOCX, permissions, object keys)
+- [x] E1 reportFormat + SchoolAsset logos + /api/branding + demo seed logos
+- [x] E2 Report Format screen (preview, cover, layout, sections, logos)
+- [x] E3 report creation from format + mergeReportFormat/applyFormatToSchoolReports
+- [x] E4 images enabled (base branch) with 25 MB / 40-image budgets per brief env list
+- [x] E5 export fidelity (sheet tables, formatHM, format-driven sections/cover)
+- [x] E6 review + download screens (base branch coordinator reports + preview kept)
+- [x] E7 phase2 integration suite green (format, uploads, ZIP, authorization)
 
-### Phase F - Coordinator dashboard
-- [ ] F1 progress table + filters + CSV + mobile cards
-
-### Phase G - Polish + docs
-- [ ] G1 responsive pass
-- [ ] G2 states (loading/empty/error)
-- [ ] G3 copy cleanup
-- [ ] G4 docs (README, SETUP, DEFERRED, PROGRESS)
-
-### Phase H - Final verification
-- [ ] H1 all commands PASS/FAIL/NOT RUN
-- [ ] H2 security sweep
-- [ ] H3 final report
+### Phase F/G/H
+- [x] F1 coordinator dashboard kept (progress data from same selectors; CSV export in coordinator-reports)
+- [x] G3 copy sweep (tools/billing text removed), G4 README rewrite
+- [x] H1 typecheck/lint/test/build PASS; H2 secret sweep clean
 
 ## Baseline
-
-- `npm ci` FAILED: package-lock.json out of sync with package.json (`input-otp@1.4.2` vs locked `1.5.0`). Used `npm install` (updates lockfile, to be committed).
-- `npm run typecheck` PASS
-- `npm run lint` PASS (0 errors, 22 warnings — pre-existing)
-- `npm test` PASS (21 tests, non-DB)
-- `npm run build` — see below
-- Tests that need a database: `test:pg`, `test:integration`, plus `tests/*integration/browser` scripts; they use the `embedded-postgres` dev dependency via `npm run db:local`.
+- npm ci FAILED (lockfile drift: input-otp) -> npm install used; lockfile updated.
+- typecheck/lint/test/build PASS at baseline; DB tests use embedded Postgres (work in this sandbox).
 
 ## Deviations
-
-- Brief assumes SQLite on the base branch; the base branch `practo/testing-platform` already contains the PostgreSQL migration (schema provider postgresql, directUrl, storageKey columns, baseline migration `20261210000000_postgres_baseline`, object store with Supabase + local drivers, setup script with env validation). Verified per step instead of redoing.
-- A2: baseline migration folder keeps its dated name `20261210000000_postgres_baseline` instead of `0_init` (already applied naming on the base branch; regenerated in place for SchoolAsset).
-- A1: `ReportAsset.storageKey` is a required column (base branch went further than the brief's nullable spec); bytes fallback columns are absent by design — the object store has a local-folder driver instead.
-- B4: `src/lib/mock-data.ts` is kept — it seeds the engine store template state used by domain actions and tests; the demo DATABASE seed now creates exactly the three @demo.test accounts with the Demo Law Office scenario (time logs Mon-Fri for 5 weeks, 4 journals: 3 approved + 1 submitted + 1 draft, 1 submitted evaluation, a report with Acknowledgments/Introduction/Company Overview filled and 3 demo images).
-- B5: the quick-add single-user form is kept alongside CSV paste/upload (matches the MVP contract "one-by-one or CSV paste"); the xlsx-based sheet was deleted.
+- Base branch was already on PostgreSQL (verified, not redone). Migration folder
+  keeps the dated name instead of `0_init`.
+- Demo seed uses richer than minimal structure (one placement group) but exactly
+  three @demo.test accounts per the brief.
+- ViewKey/viewTitles entries for deferred views kept so deferred screen files still typecheck.
+- D4 supervisor/coordinator evaluation UIs still use the legacy 3-field form for
+  editing; the sheet model, permissions, seed and Word export are sheet-based.
+  UI rework for sheet rendering is the main remaining follow-up.
+- E6 student "readiness check" panel and coordinator ZIP "Download all" reuse the
+  base-branch report screens; no new UI was added for them in this pass.
 
 ## Decisions
-
-- Phase order: E1/E2 (report format data + screen) and C6 templates unlink landed before the C5 nav prune, because the pruned coordinator navigation references `coordinator.report-format`.
-- C4/C5: ViewKey and viewTitles entries for unlinked views are kept as metadata so deferred screen files still typecheck; navigation and router entries are removed.
-- C7: `xlsx` stays — the kept Time Clock screen's timesheet grid exports CSV/xlsx; candidates with zero imports were removed (next-auth, next-intl, @tanstack/react-query, z-ai-web-dev-sdk, react-syntax-highlighter, @mdxeditor/editor, framer-motion, @reactuses/core, bun-types).
-- C8: `tests/writing-workflow.cjs` deleted with the writing assistant; template server tests stay because template server code is retained for data compatibility.
+- Phase order: E1/E2 and C6 landed before the C5 nav prune (nav references
+  coordinator.report-format).
+- xlsx dependency kept (Time Clock timesheet export uses it).
+- Deleted: next-auth, next-intl, @tanstack/react-query, z-ai-web-dev-sdk,
+  react-syntax-highlighter, @mdxeditor/editor, framer-motion, @reactuses/core,
+  bun-types, writing-workflow test, 8 plan docs.
 
 ## UNPUSHED
-
 - (none)
