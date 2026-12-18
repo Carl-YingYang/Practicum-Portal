@@ -118,13 +118,16 @@ async function main() {
     createdAt: now,
   });
   data.schoolIdentity = { ...data.schoolIdentity, name: data.schoolIdentity.name || schoolName };
+  // Prepare expensive operations before opening the transaction.
+  const schoolStateJson = JSON.stringify(withoutCredentials(data));
+  const passwordHash = await hashPassword(password);
 
   await db.$transaction(async (tx) => {
     if (school) {
       await tx.portalSchool.update({
         where: { id: school.id, revision: school.revision },
         data: {
-          stateJson: JSON.stringify(withoutCredentials(data)),
+          stateJson: schoolStateJson,
           revision: { increment: 1 },
         },
       });
@@ -133,7 +136,7 @@ async function main() {
         data: {
           id: "practo",
           name: schoolName,
-          stateJson: JSON.stringify(withoutCredentials(data)),
+          stateJson: schoolStateJson,
         },
       });
     }
@@ -144,7 +147,7 @@ async function main() {
         profileId,
         role: "coordinator",
         email,
-        passwordHash: await hashPassword(password),
+        passwordHash: passwordHash,
         status: "active",
         mustChangePassword,
       },
