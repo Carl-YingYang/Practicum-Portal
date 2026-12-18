@@ -124,7 +124,14 @@ export async function POST(
         account?.passwordHash ??
           "scrypt:00000000000000000000000000000000:" + "00".repeat(64),
       );
-      if (!account || !valid || account.status !== "active") {
+      // "invited" accounts sign in to change their temporary password;
+      // "pending" (approval) and "disabled" accounts cannot sign in.
+      if (
+        !account ||
+        !valid ||
+        account.status === "disabled" ||
+        account.status === "pending"
+      ) {
         if (account && valid && account.status === "pending")
           throw new HttpError(
             403,
