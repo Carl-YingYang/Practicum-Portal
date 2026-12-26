@@ -93,6 +93,7 @@ const { startServer } = require("./server-harness.cjs");
         role: "student",
         clockInAt: "2020-01-01T00:00:00Z",
         clockOutAt: "2020-01-01T08:00:00Z",
+        note: "Backfilled a session the portal outage skipped.",
       },
     ]);
     const logId = created.payload.ids[0];

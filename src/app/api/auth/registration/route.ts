@@ -8,6 +8,7 @@ import {
   hashPassword,
 } from "@/server/security";
 import { validateRegistrationToken } from "@/server/registration-link";
+import { validateSchoolJoinCode, coordinatorSignupCode } from "@/server/links";
 import { dbRateLimit } from "@/server/rate-limit";
 import { executeSystemCommand } from "@/server/portal-service";
 import { decodeSchoolState } from "@/server/persistence/school-state";
@@ -22,8 +23,12 @@ const PASSWORD_RULE =
 
 const schema = z
   .object({
-    token: z.string().min(20).max(200),
-    role: z.enum(["student", "supervisor"]),
+    token: z.string().min(20).max(200).optional(),
+    /** Short school join code — the printed/poster variant of the link. */
+    code: z.string().min(6).max(24).optional(),
+    role: z.enum(["student", "supervisor", "coordinator"]),
+    /** Coordinator sign-up only: must match COORDINATOR_SIGNUP_CODE. */
+    signupCode: z.string().max(128).optional(),
     name: z.string().min(2).max(120),
     email: z.email().max(254),
     password: z.string().min(8).max(128).regex(/[A-Z]/).regex(/[0-9]/),
@@ -51,21 +56,39 @@ const schema = z
 export async function GET(request: Request) {
   try {
     dbRateLimit(request, "registration-validate", 30, 15 * 60 * 1000);
-    const token = new URL(request.url).searchParams.get("token") ?? "";
-    const parsed = z.string().min(20).max(200).safeParse(token);
-    if (!parsed.success)
-      throw new HttpError(
-        403,
-        "This registration link is not valid. Please ask your coordinator for the current link.",
-      );
-    const link = await validateRegistrationToken(parsed.data);
+    const params = new URL(request.url).searchParams;
+    const token = params.get("token") ?? "";
+    const code = params.get("code") ?? "";
+    let schoolId: string;
+    let schoolName: string;
+    if (code) {
+      const parsed = z.string().min(6).max(24).safeParse(code);
+      if (!parsed.success)
+        throw new HttpError(
+          403,
+          "That school code is not valid. Check the letters with your coordinator.",
+        );
+      const link = await validateSchoolJoinCode(parsed.data);
+      schoolId = link.schoolId;
+      schoolName = link.schoolName;
+    } else {
+      const parsed = z.string().min(20).max(200).safeParse(token);
+      if (!parsed.success)
+        throw new HttpError(
+          403,
+          "This registration link is not valid. Please ask your coordinator for the current link.",
+        );
+      const link = await validateRegistrationToken(parsed.data);
+      schoolId = link.schoolId;
+      schoolName = link.schoolName;
+    }
     const school = await db.portalSchool.findUnique({
-      where: { id: link.schoolId },
+      where: { id: schoolId },
     });
     if (!school) throw new HttpError(403, "This registration link is not valid.");
     const data = decodeSchoolState(school.stateJson);
     return Response.json({
-      schoolName: link.schoolName,
+      schoolName,
       companies: data.companies
         .filter((c) => !c.name.includes("— Sample"))
         .map((c) => ({ id: c.id, name: c.name })),
@@ -113,7 +136,40 @@ export async function POST(request: Request) {
     if (!parsed.success)
       throw new HttpError(400, "Check the highlighted fields and try again.");
     const input = parsed.data;
-    const link = await validateRegistrationToken(input.token);
+    // Resolve the school from the long link token or the short join code.
+    let schoolId: string;
+    if (input.code) {
+      const link = await validateSchoolJoinCode(input.code);
+      schoolId = link.schoolId;
+    } else if (input.token) {
+      const link = await validateRegistrationToken(input.token);
+      schoolId = link.schoolId;
+    } else {
+      throw new HttpError(
+        403,
+        "Open the registration link from your coordinator or type the school code.",
+      );
+    }
+    if (input.role === "coordinator") {
+      const expected = coordinatorSignupCode();
+      if (!expected)
+        throw new HttpError(
+          403,
+          "Coordinator sign-up is closed. Ask your school administrator for help.",
+        );
+      await dbRateLimit(request, "coordinator-signup", 5, 15 * 60 * 1000);
+      const given = input.signupCode ?? "";
+      const a = Buffer.from(given);
+      const b = Buffer.from(expected);
+      if (
+        a.length !== b.length ||
+        !a.every((byte, i) => byte === (b[i] ?? byte ^ 1))
+      )
+        throw new HttpError(
+          403,
+          "That coordinator sign-up code is not valid. Check it with your school administrator.",
+        );
+    }
     const email = input.email.trim().toLowerCase();
     if (await db.portalAccount.findUnique({ where: { email } }))
       throw new HttpError(
@@ -121,7 +177,7 @@ export async function POST(request: Request) {
         "An account with this email already exists. Sign in instead or ask your coordinator for help.",
       );
     const school = await db.portalSchool.findUnique({
-      where: { id: link.schoolId },
+      where: { id: schoolId },
     });
     if (!school)
       throw new HttpError(403, "This registration link is not valid.");
@@ -131,7 +187,7 @@ export async function POST(request: Request) {
     const patch = {
       email,
       passwordHash,
-      status: input.role === "student" ? "active" : "pending",
+      status: input.role === "supervisor" ? "pending" : "active",
     };
 
     if (input.role === "student") {
@@ -139,7 +195,7 @@ export async function POST(request: Request) {
         throw new HttpError(400, "Student details are missing.");
       const info = input.student;
       await executeSystemCommand(
-        link.schoolId,
+        schoolId,
         actor,
         {
           action: "createStudent",
@@ -172,6 +228,32 @@ export async function POST(request: Request) {
       });
     }
 
+    if (input.role === "coordinator") {
+      await executeSystemCommand(
+        schoolId,
+        actor,
+        {
+          action: "createCoordinator",
+          args: [
+            {
+              name: input.name,
+              email,
+            },
+          ],
+          ids: Array.from({ length: 8 }, () => crypto.randomUUID()),
+          requestId: crypto.randomUUID(),
+        },
+        patch,
+      );
+      return Response.json({
+        ok: true,
+        role: "coordinator",
+        status: "active",
+        message:
+          "Your coordinator account is ready. You can sign in right away.",
+      });
+    }
+
     // Company supervisor: resolve the company by name without creating
     // duplicates (case/spacing-insensitive match on the existing directory).
     if (!input.supervisor)
@@ -182,14 +264,14 @@ export async function POST(request: Request) {
     );
     let companyId = existing?.id;
     if (!companyId) {
-      await executeSystemCommand(link.schoolId, actor, {
+      await executeSystemCommand(schoolId, actor, {
         action: "upsertCompany",
         args: [{ name: companyName }],
         ids: Array.from({ length: 8 }, () => crypto.randomUUID()),
         requestId: crypto.randomUUID(),
       });
       const refreshed = await db.portalSchool.findUnique({
-        where: { id: link.schoolId },
+        where: { id: schoolId },
       });
       if (!refreshed)
         throw new HttpError(500, "Registration could not be completed.");
@@ -200,7 +282,7 @@ export async function POST(request: Request) {
         throw new HttpError(500, "Registration could not be completed.");
     }
     await executeSystemCommand(
-      link.schoolId,
+      schoolId,
       actor,
       {
         action: "createSupervisor",

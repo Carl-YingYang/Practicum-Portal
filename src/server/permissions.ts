@@ -1,12 +1,7 @@
-import { responseForm, formDraftSignature } from "@/domain/forms/response-form";
-import { canReadSupervisorResponse } from "@/domain/forms/response-access";
-import { formStructureErrors } from "@/domain/form-templates";
 import type { PortalData } from "@/domain/portal/snapshot";
 import { validateCommandArguments, type Command } from "./command-schema";
 export { commandSchema } from "./command-schema";
 import type { User } from "@/lib/types";
-import { responseErrors } from "@/lib/prototype";
-import { assignmentAppliesTo } from "@/lib/selectors";
 import { journalHours, journalPeriod } from "@/domain/journal-period";
 import { todayISODate } from "@/lib/selectors";
 import { HttpError } from "./security";
@@ -224,74 +219,6 @@ export function authorizeCommand(
     return;
   }
   if (
-    ["startFormResponse", "saveSubmissionDraft", "submitFormResponse"].includes(
-      action,
-    )
-  ) {
-    if (action === "startFormResponse") {
-      const form = exists(data.formDocuments, input.formId);
-      const assignment = input.assignmentId
-        ? exists(data.formAssignments, input.assignmentId)
-        : undefined;
-      if (form.origin && !assignment?.reportId)
-        deny("Open this requirement from its assigned report.");
-      if (
-        assignment &&
-        (assignment.formId !== form.id ||
-          !assignmentAppliesTo(assignment, actor) ||
-          (assignment.reportId &&
-            assignment.studentId !==
-              (input.targetStudentId ?? actor.studentId)))
-      )
-        deny();
-      if (
-        form.status !== "published" ||
-        !data.formAssignments.some(
-          (assignment) =>
-            assignment.formId === form.id &&
-            (!input.assignmentId || assignment.id === input.assignmentId) &&
-            assignmentAppliesTo(assignment, actor),
-        )
-      )
-        deny();
-      if (input.targetStudentId) {
-        if (actor.role !== "supervisor") deny();
-        ownStudent(input.targetStudentId);
-      }
-    } else {
-      const sub = exists(data.formSubmissions, a[0]);
-      if (
-        sub.userId !== actor.id ||
-        !["in_progress", "needs_revision"].includes(sub.status)
-      )
-        deny();
-      if (sub.assignmentId) {
-        const assignment = exists(data.formAssignments, sub.assignmentId);
-        if (
-          !assignmentAppliesTo(assignment, actor) ||
-          (actor.role === "supervisor" &&
-            !data.students.some(
-              (s) =>
-                s.id === assignment.studentId &&
-                s.supervisorId === actor.supervisorId,
-            ))
-        )
-          deny("This requirement is no longer assigned to you.");
-      }
-      const form = responseForm(
-        data.formDocuments.find((f) => f.id === sub.formId),
-        sub,
-      );
-      if (!form) deny("This form is unavailable.");
-      if (
-        action === "submitFormResponse" &&
-        responseErrors(form, sub.values).length
-      )
-        throw new HttpError(400, "Complete the required form fields first.");
-    }
-    return;
-  }
-  if (
     [
       "createPlacementGroup",
       "updatePlacementGroup",
@@ -385,18 +312,6 @@ export function authorizeCommand(
     if (fields.companyId) exists(data.companies, fields.companyId);
     if (fields.supervisorId) exists(data.supervisors, fields.supervisorId);
   }
-  if (action === "setSchoolBranding") {
-    exists(data.schools, a[0]);
-    safePatch(a[1], [
-      "name",
-      "shortName",
-      "tagline",
-      "accentColor",
-      "logoDataUrl",
-      "heroImages",
-      "visibleCards",
-    ]);
-  }
   if (action === "updateSchoolIdentity") {
     safePatch(a[0], [
       "name",
@@ -420,163 +335,6 @@ export function authorizeCommand(
     )
       throw new HttpError(400, "Choose a valid journal schedule.");
   }
-  if (
-    [
-      "updateFormMeta",
-      "updateFormBlock",
-      "addFormBlock",
-      "removeFormBlock",
-      "moveFormBlock",
-      "reorderFormBlocks",
-      "duplicateFormBlock",
-      "publishFormDocument",
-      "unpublishFormDocument",
-      "archiveFormDocument",
-      "deleteFormDocument",
-      "restoreFormDocument",
-      "purgeFormDocument",
-      "replaceFormDraft",
-    ].includes(action) &&
-    exists(data.formDocuments, a[0]).origin
-  )
-    throw new HttpError(
-      409,
-      "This definition belongs to a published practicum format. Edit the original library form and publish a new format version.",
-    );
-  if (action === "updateFormMeta")
-    safePatch(a[1], ["title", "description", "category"]);
-  if (action === "updateFormBlock")
-    safePatch(a[2], [
-      "text",
-      "level",
-      "label",
-      "placeholder",
-      "multiline",
-      "required",
-      "scaleLabels",
-      "criteria",
-      "caption",
-      "defaultValue",
-      "prefill",
-      "options",
-      "scoreMode",
-      "summaryMode",
-      "showIf",
-    ]);
-  if (
-    [
-      "updateFormMeta",
-      "updateFormBlock",
-      "addFormBlock",
-      "removeFormBlock",
-      "moveFormBlock",
-      "reorderFormBlocks",
-      "duplicateFormBlock",
-      "publishFormDocument",
-      "unpublishFormDocument",
-      "archiveFormDocument",
-      "deleteFormDocument",
-      "restoreFormDocument",
-      "purgeFormDocument",
-      "replaceFormDraft",
-      "duplicateFormDocument",
-    ].includes(action)
-  )
-    exists(data.formDocuments, a[0]);
-  if (
-    [
-      "updateFormMeta",
-      "updateFormBlock",
-      "addFormBlock",
-      "removeFormBlock",
-      "moveFormBlock",
-      "reorderFormBlocks",
-      "duplicateFormBlock",
-      "publishFormDocument",
-      "replaceFormDraft",
-    ].includes(action) &&
-    exists(data.formDocuments, a[0]).status !== "draft"
-  )
-    throw new HttpError(
-      409,
-      "Unpublish or duplicate before editing. Submitted and report-version responses keep their original rubric.",
-    );
-  if (
-    ["deleteFormDocument", "purgeFormDocument"].includes(action) &&
-    (data.formSubmissions.some((s) => s.formId === a[0]) ||
-      data.formAssignments.some((s) => s.formId === a[0]) ||
-      data.formDocuments.some((f) => f.origin?.formId === a[0]))
-  )
-    throw new HttpError(
-      409,
-      "Archive this form to retain its saved responses.",
-    );
-  if (
-    [
-      "updateFormMeta",
-      "updateFormBlock",
-      "addFormBlock",
-      "removeFormBlock",
-      "moveFormBlock",
-      "reorderFormBlocks",
-      "duplicateFormBlock",
-      "publishFormDocument",
-      "unpublishFormDocument",
-      "assignForm",
-      "replaceFormDraft",
-    ].includes(action) &&
-    exists(data.formDocuments, action === "assignForm" ? input.formId : a[0])
-      .trashedAt
-  )
-    throw new HttpError(409, "Restore this form from Trash first.");
-  if (
-    ["restoreFormDocument", "purgeFormDocument"].includes(action) &&
-    !exists(data.formDocuments, a[0]).trashedAt
-  )
-    throw new HttpError(409, "Choose a form in Trash.");
-  if (action === "replaceFormDraft") {
-    const form = exists(data.formDocuments, a[0]);
-    if (formDraftSignature(form) !== a[1])
-      throw new HttpError(
-        409,
-        "Draft changed in another session. Reload before undoing.",
-      );
-    const blocks = (a[2] as { blocks: { id: string }[] }).blocks;
-    if (new Set(blocks.map((b) => b.id)).size !== blocks.length)
-      throw new HttpError(400, "Block IDs must be unique.");
-  }
-  if (action === "publishFormDocument") {
-    const form = exists(data.formDocuments, a[0]);
-    const errors = formStructureErrors(form);
-    if (errors.length) throw new HttpError(400, errors.join(" "));
-  }
-  if (action === "assignForm") {
-    exists(data.formDocuments, input.formId);
-    const users = [...data.students, ...data.supervisors, ...data.coordinators];
-    if (
-      (input.targetUserIds as string[] | undefined)?.some(
-        (value) => !users.some((p) => actorUserId(p.id, data) === value),
-      )
-    )
-      deny();
-  }
-  if (
-    action === "assignForm" &&
-    exists(data.formDocuments, input.formId).origin
-  )
-    throw new HttpError(
-      409,
-      "Assign this fixed definition through its published report format.",
-    );
-  if (action === "unassignForm") {
-    const assignment = exists(data.formAssignments, a[0]);
-    if (assignment.reportId)
-      throw new HttpError(
-        409,
-        "This requirement belongs to an official report. Change its format and explicitly upgrade the assignment instead.",
-      );
-  }
-  if (action === "reviewSubmission") exists(data.formSubmissions, a[0]);
 }
 import { accountUsers } from "@/lib/prototype";
 function actorUserId(profileId: string, data: PortalData) {
@@ -598,25 +356,6 @@ export function scopedData(data: PortalData, actor: User): PortalData {
       : students.some((st) => st.supervisorId === s.id),
   );
   const profileId = actor.studentId ?? actor.supervisorId;
-  const sharedResponses = data.formSubmissions.filter((s) =>
-    canReadSupervisorResponse(data, actor, s),
-  );
-  const sharedAssignments = data.formAssignments.filter(
-    (a) =>
-      actor.role === "student" &&
-      a.studentId === actor.studentId &&
-      !!a.reportId &&
-      !a.retired,
-  );
-  const forms = data.formDocuments.filter(
-    (f) =>
-      f.status === "published" &&
-      (sharedResponses.some((s) => s.formId === f.id) ||
-        sharedAssignments.some((a) => a.formId === f.id) ||
-        data.formAssignments.some(
-          (a) => a.formId === f.id && assignmentAppliesTo(a, actor),
-        )),
-  );
   return {
     ...data,
     students,
@@ -642,23 +381,6 @@ export function scopedData(data: PortalData, actor: User): PortalData {
     ),
     activity: data.activity.filter(
       (a) => a.actorId === actor.id || a.actorId === profileId,
-    ),
-    formDocuments: forms,
-    formAssignments: data.formAssignments
-      .filter(
-        (a) =>
-          forms.some((f) => f.id === a.formId) &&
-          (assignmentAppliesTo(a, actor) ||
-            sharedAssignments.some((shared) => shared.id === a.id)),
-      )
-      .map((a) => ({
-        ...a,
-        targetUserIds: a.targetUserIds?.filter((id) => id === actor.id) ?? [],
-      })),
-    formSubmissions: data.formSubmissions.filter(
-      (s) =>
-        s.userId === actor.id ||
-        sharedResponses.some((shared) => shared.id === s.id),
     ),
     placementGroups: data.placementGroups.filter((g) =>
       actor.role === "student"

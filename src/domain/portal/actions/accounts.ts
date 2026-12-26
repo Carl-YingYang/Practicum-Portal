@@ -29,8 +29,7 @@ export function createAccountsActions(
   | "createCoordinator"
   | "updateCoordinator"
 > {
-  const { logActivity, genTempPassword, buildDefaultBlock } =
-    createHelpers(uuid);
+  const { logActivity, genTempPassword } = createHelpers(uuid);
   return {
     login: (role) => {
       const user = accountUsers(get()).find(

@@ -1,7 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
 import { WorkspaceLoader } from "@/components/portal/shared/workspace-loader";
-import * as React from "react";
 import { useAppStore } from "@/store/use-app-store";
 /**
  * Barrel + router for the Coordinator workspace. Reads `view` + `viewParams`
@@ -57,11 +56,6 @@ const JournalView = dynamic(
   () => import("./journal-view").then((module) => module.JournalView),
   { loading: () => <WorkspaceLoader /> },
 );
-const CoordinatorReports = dynamic(
-  () =>
-    import("./coordinator-reports").then((module) => module.CoordinatorReports),
-  { loading: () => <WorkspaceLoader /> },
-);
 const CoordinatorTimeMonitor = dynamic(
   () =>
     import("./coordinator-time-monitor").then(
@@ -72,14 +66,6 @@ const CoordinatorTimeMonitor = dynamic(
 const CoordinatorProfile = dynamic(
   () =>
     import("./coordinator-profile").then((module) => module.CoordinatorProfile),
-  { loading: () => <WorkspaceLoader /> },
-);
-const FormsHub = dynamic(
-  () => import("./forms-hub").then((module) => module.FormsHub),
-  { loading: () => <WorkspaceLoader /> },
-);
-const FormEditor = dynamic(
-  () => import("./form-editor").then((module) => module.FormEditor),
   { loading: () => <WorkspaceLoader /> },
 );
 const UserManagement = dynamic(
@@ -94,31 +80,16 @@ const CoordinatorForm = dynamic(
   () => import("./coordinator-form").then((module) => module.CoordinatorForm),
   { loading: () => <WorkspaceLoader /> },
 );
+const WhoIsWithWhom = dynamic(
+  () =>
+    import("./who-is-with-whom").then((module) => module.WhoIsWithWhom),
+  { loading: () => <WorkspaceLoader /> },
+);
 const SchoolIdentitySettings = dynamic(
   () =>
     import("../settings/school-identity-settings").then(
       (module) => module.SchoolIdentitySettings,
     ),
-  { loading: () => <WorkspaceLoader /> },
-);
-const ReportWorkspace = dynamic(
-  () => import("../reports/report-workspace").then((m) => m.ReportWorkspace),
-  { loading: () => <WorkspaceLoader /> },
-);
-const ReportCenter = dynamic(
-  () => import("./report-center").then((module) => module.ReportCenter),
-  { loading: () => <WorkspaceLoader /> },
-);
-const ReportFormatScreen = dynamic(
-  () =>
-    import("./report-format-screen").then(
-      (module) => module.ReportFormatScreen,
-    ),
-  { loading: () => <WorkspaceLoader /> },
-);
-const TemplateWorkspace = dynamic(
-  () =>
-    import("../templates/template-workspace").then((m) => m.TemplateWorkspace),
   { loading: () => <WorkspaceLoader /> },
 );
 export function CoordinatorWorkspace() {
@@ -147,28 +118,16 @@ export function CoordinatorWorkspace() {
       return <AllJournalsList />;
     case "coordinator.journal-view":
       return <JournalView journalId={viewParams.journalId} />;
-    case "coordinator.forms":
-      return (
-        <FormsHub
-          key={`${viewParams.tab ?? "forms"}:${viewParams.formId ?? "all"}`}
-        />
-      );
-    case "coordinator.form-editor":
-      return <FormEditor formId={viewParams.formId} />;
     case "coordinator.user-management":
       return <UserManagement />;
     case "coordinator.bulk-create":
       return <BulkCreateUsers />;
     case "coordinator.coordinator-new":
       return <CoordinatorForm coordinatorId={viewParams.coordinatorId} />;
+    case "coordinator.who":
+      return <WhoIsWithWhom />;
     case "coordinator.settings-school":
       return <SchoolIdentitySettings />;
-    case "coordinator.report-builder":
-      return <ReportWorkspace />;
-    case "coordinator.report-format":
-      return <ReportFormatScreen />;
-    case "coordinator.reports":
-      return <ReportCenter />;
     case "coordinator.time-monitor":
       return <CoordinatorTimeMonitor />;
     case "coordinator.profile":
@@ -178,6 +137,7 @@ export function CoordinatorWorkspace() {
   }
 }
 export {
+  WhoIsWithWhom,
   CoordinatorDashboard,
   StudentsList,
   StudentForm,
@@ -189,11 +149,8 @@ export {
   EvaluationView,
   AllJournalsList,
   JournalView,
-  CoordinatorReports,
   CoordinatorTimeMonitor,
   CoordinatorProfile,
-  FormsHub,
-  FormEditor,
   UserManagement,
   BulkCreateUsers,
   CoordinatorForm,

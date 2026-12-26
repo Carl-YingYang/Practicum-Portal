@@ -4,16 +4,18 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GraduationCap, Building2, ArrowLeft, Eye, EyeOff, CheckCircle2, Hourglass } from "lucide-react";
+import { GraduationCap, Building2, ArrowLeft, Eye, EyeOff, CheckCircle2, Hourglass, ClipboardList, ArrowUpRight } from "lucide-react";
 
 type CompanyOption = { id: string; name: string };
 
 type Stage =
   | { kind: "loading" }
   | { kind: "invalid"; message: string }
-  | { kind: "choose"; token: string; schoolName: string; companies: CompanyOption[] }
-  | { kind: "student"; token: string; schoolName: string; companies: CompanyOption[] }
-  | { kind: "supervisor"; token: string; schoolName: string; companies: CompanyOption[] }
+  | { kind: "code-entry" }
+  | { kind: "choose"; token: string; viaCode: boolean; schoolName: string; companies: CompanyOption[]; coordinatorSignupEnabled: boolean }
+  | { kind: "student"; token: string; viaCode: boolean; schoolName: string; companies: CompanyOption[]; coordinatorSignupEnabled: boolean }
+  | { kind: "supervisor"; token: string; viaCode: boolean; schoolName: string; companies: CompanyOption[]; coordinatorSignupEnabled: boolean }
+  | { kind: "coordinator"; token: string; viaCode: boolean; schoolName: string; companies: CompanyOption[]; coordinatorSignupEnabled: boolean }
   | { kind: "done"; title: string; message: string };
 
 const PASSWORD_HINT =
@@ -48,31 +50,43 @@ export function RegistrationScreen() {
     title: "",
     phone: "",
   });
+  const [coordinator, setCoordinator] = React.useState({
+    name: "",
+    email: "",
+    password: "",
+    confirm: "",
+    signupCode: "",
+  });
+  const [typedCode, setTypedCode] = React.useState("");
 
   React.useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get("token") ?? "";
-    if (!token) {
-      setStage({
-        kind: "invalid",
-        message:
-          "This page needs a registration link from your practicum coordinator. Please ask them for the current link.",
-      });
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token") ?? "";
+    const code = params.get("code") ?? "";
+    const supervisorCode = params.get("supervisor") ?? "";
+    if (!token && !code && !supervisorCode) {
+      setStage({ kind: "code-entry" });
       return;
     }
     void (async () => {
       try {
-        const response = await fetch(
-          `/api/auth/registration?token=${encodeURIComponent(token)}`,
-        );
+        const query = code
+          ? `code=${encodeURIComponent(code)}`
+          : token
+            ? `token=${encodeURIComponent(token)}`
+            : `code=${encodeURIComponent(supervisorCode)}`;
+        const response = await fetch(`/api/auth/registration?${query}`);
         const payload = await response.json();
         if (!response.ok)
           throw new Error(payload?.error ?? "This registration link is not valid.");
         setStage({
-          kind: "choose",
-          token,
+          kind: supervisorCode ? "supervisor" : "choose",
+          token: code || token || supervisorCode,
+          viaCode: !token,
           schoolName: payload.schoolName,
           companies: payload.companies ?? [],
-        });
+          coordinatorSignupEnabled: Boolean(payload.coordinatorSignupEnabled),
+        } as Stage);
       } catch (e) {
         setStage({
           kind: "invalid",
@@ -89,7 +103,7 @@ export function RegistrationScreen() {
     return confirm.length > 0 && password !== confirm;
   }
 
-  async function submit(role: "student" | "supervisor") {
+  async function submit(role: "student" | "supervisor" | "coordinator") {
     const base =
       role === "student"
         ? {
@@ -97,30 +111,55 @@ export function RegistrationScreen() {
             email: student.email,
             password: student.password,
           }
-        : {
-            name: supervisor.name,
-            email: supervisor.email,
-            password: supervisor.password,
-          };
+        : role === "coordinator"
+          ? {
+              name: coordinator.name,
+              email: coordinator.email,
+              password: coordinator.password,
+            }
+          : {
+              name: supervisor.name,
+              email: supervisor.email,
+              password: supervisor.password,
+            };
     if (!base.name.trim() || !base.email.trim() || !base.password) {
       setError("Please fill in your name, email and password.");
       return;
     }
-    if (base.password !== (role === "student" ? student.confirm : supervisor.confirm)) {
+    if (
+      base.password !==
+      (role === "student"
+        ? student.confirm
+        : role === "coordinator"
+          ? coordinator.confirm
+          : supervisor.confirm)
+    ) {
       setError("The two passwords do not match.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const current = stage as Extract<Stage, { kind: "student" | "supervisor" }>;
+      const current = stage as Extract<
+        Stage,
+        { kind: "student" | "supervisor" | "coordinator" }
+      >;
       const body: Record<string, unknown> = {
-        token: current.token,
         role,
         name: base.name.trim(),
         email: base.email.trim(),
         password: base.password,
       };
+      if (current.viaCode) body.code = current.token;
+      else body.token = current.token;
+      if (role === "coordinator") {
+        body.signupCode = coordinator.signupCode.trim();
+        if (!coordinator.signupCode.trim()) {
+          setError("Type the coordinator sign-up code from your school.");
+          setBusy(false);
+          return;
+        }
+      }
       if (role === "student") {
         body.student = {
           studentNumber: student.studentNumber.trim(),
@@ -162,7 +201,12 @@ export function RegistrationScreen() {
         throw new Error(payload?.error ?? "Registration could not be completed.");
       setStage({
         kind: "done",
-        title: role === "student" ? "You're all set!" : "Almost there!",
+        title:
+          role === "student"
+            ? "You're all set!"
+            : role === "coordinator"
+              ? "You're all set!"
+              : "Almost there!",
         message: payload.message,
       });
     } catch (e) {
@@ -185,6 +229,88 @@ export function RegistrationScreen() {
       <div className="mx-auto w-full max-w-lg px-5 py-10">
         {stage.kind === "loading" && (
           <p className="text-sm text-muted-foreground">Checking your link…</p>
+        )}
+        {stage.kind === "code-entry" && (
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Join your school
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Type the school code from your practicum coordinator. It looks
+              like <span className="font-medium text-foreground">PRAC-ABC123</span>.
+            </p>
+            <form
+              className="mt-6 space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const code = typedCode.trim().toUpperCase();
+                if (!code) {
+                  setError("Type your school code first.");
+                  return;
+                }
+                setError("");
+                setStage({ kind: "loading" });
+                void (async () => {
+                  try {
+                    const response = await fetch(
+                      `/api/auth/registration?code=${encodeURIComponent(code)}`,
+                    );
+                    const payload = await response.json();
+                    if (!response.ok)
+                      throw new Error(
+                        payload?.error ?? "That school code is not valid.",
+                      );
+                    setStage({
+                      kind: "choose",
+                      token: code,
+                      viaCode: true,
+                      schoolName: payload.schoolName,
+                      companies: payload.companies ?? [],
+                      coordinatorSignupEnabled: Boolean(
+                        payload.coordinatorSignupEnabled,
+                      ),
+                    });
+                  } catch (err) {
+                    setStage({
+                      kind: "code-entry",
+                    });
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : "That school code is not valid.",
+                    );
+                  }
+                })();
+              }}
+            >
+              <div className="space-y-2">
+                <Label htmlFor="school-code">School code</Label>
+                <Input
+                  id="school-code"
+                  value={typedCode}
+                  onChange={(e) => {
+                    setTypedCode(e.target.value);
+                    setError("");
+                  }}
+                  placeholder="PRAC-ABC123"
+                  autoCapitalize="characters"
+                  className="h-11"
+                />
+              </div>
+              {error && (
+                <p role="alert" className="text-sm text-destructive">{error}</p>
+              )}
+              <Button type="submit" className="h-11 w-full justify-between">
+                Check code <ArrowUpRight className="size-4" />
+              </Button>
+            </form>
+            <Button asChild variant="outline" className="mt-4">
+              <Link href="/">
+                <ArrowLeft className="size-4" />
+                Go to sign in
+              </Link>
+            </Button>
+          </div>
         )}
         {stage.kind === "invalid" && (
           <div className="rounded-xl border border-border bg-card p-6">
@@ -241,8 +367,129 @@ export function RegistrationScreen() {
                   </span>
                 </span>
               </button>
+              {stage.coordinatorSignupEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setStage({ ...stage, kind: "coordinator" })}
+                  className="group flex items-center gap-4 rounded-xl border border-border bg-card p-5 text-left transition-all hover:border-primary hover:shadow-md"
+                >
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <ClipboardList className="size-6" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Coordinator</span>
+                    <span className="block text-sm text-muted-foreground">
+                      I run the practicum program for the school.
+                    </span>
+                  </span>
+                </button>
+              )}
             </div>
           </div>
+        )}
+        {stage.kind === "coordinator" && (
+          <form
+            aria-busy={busy}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit("coordinator");
+            }}
+            className="space-y-4"
+          >
+            <button
+              type="button"
+              onClick={() => setStage({ ...stage, kind: "choose" })}
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" />
+              Back
+            </button>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Coordinator sign-up
+            </h1>
+            <p className="text-sm leading-6 text-muted-foreground">
+              Registering for{" "}
+              <span className="font-medium text-foreground">{stage.schoolName}</span>.
+              Type the sign-up code your school administrator gave you.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="coord-code">Sign-up code</Label>
+              <Input
+                id="coord-code"
+                required
+                value={coordinator.signupCode}
+                onChange={(e) =>
+                  setCoordinator({ ...coordinator, signupCode: e.target.value })
+                }
+                autoCapitalize="characters"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="coord-name">Full name</Label>
+              <Input
+                id="coord-name"
+                required
+                value={coordinator.name}
+                onChange={(e) =>
+                  setCoordinator({ ...coordinator, name: e.target.value })
+                }
+                autoComplete="name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="coord-email">Email address</Label>
+              <Input
+                id="coord-email"
+                type="email"
+                required
+                value={coordinator.email}
+                onChange={(e) =>
+                  setCoordinator({ ...coordinator, email: e.target.value })
+                }
+                autoComplete="email"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="coord-password">Password</Label>
+                <Input
+                  id="coord-password"
+                  type="password"
+                  required
+                  value={coordinator.password}
+                  onChange={(e) =>
+                    setCoordinator({ ...coordinator, password: e.target.value })
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  At least 8 characters, one capital letter and one number.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="coord-confirm">Confirm password</Label>
+                <Input
+                  id="coord-confirm"
+                  type="password"
+                  required
+                  value={coordinator.confirm}
+                  onChange={(e) =>
+                    setCoordinator({ ...coordinator, confirm: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">{error}</p>
+            )}
+            <Button
+              disabled={busy}
+              type="submit"
+              className="h-11 w-full justify-between"
+            >
+              {busy ? "Creating account…" : "Create my coordinator account"}{" "}
+              <ArrowUpRight className="size-4" />
+            </Button>
+          </form>
         )}
         {(stage.kind === "student" || stage.kind === "supervisor") && (
           <form

@@ -1,0 +1,170 @@
+"use client";
+
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/portal/layout/page-header";
+import { SectionCard } from "@/components/portal/shared/section-card";
+import { Badge } from "@/components/portal/shared/badges";
+import { Link2, Send } from "lucide-react";
+import { useAppStore } from "@/store/use-app-store";
+
+interface RequestRow {
+  id: string;
+  status?: string;
+  createdAt: string;
+}
+
+/** Student page: connect to a supervisor with their personal code. Works
+ * whether or not the student already has a supervisor (one at a time). */
+export function StudentConnect() {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const students = useAppStore((s) => s.students);
+  const supervisors = useAppStore((s) => s.supervisors);
+  const [code, setCode] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [requests, setRequests] = React.useState<RequestRow[]>([]);
+  const [error, setError] = React.useState("");
+
+  const me = students.find((s) => s.id === currentUser?.studentId);
+  const mySupervisor = supervisors.find((s) => s.id === me?.supervisorId);
+
+  const load = React.useCallback(async () => {
+    try {
+      const response = await fetch("/api/link-requests", { cache: "no-store" });
+      if (!response.ok) return;
+      const payload = (await response.json()) as { requests?: RequestRow[] };
+      setRequests(payload.requests ?? []);
+    } catch {
+      // The page still works without the request list.
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function join(event: React.FormEvent) {
+    event.preventDefault();
+    if (!code.trim()) {
+      setError("Type the code from your supervisor first.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/link-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "join", code: code.trim() }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error ?? "Could not send the request.");
+      toast.success(payload.message ?? "Request sent.");
+      setCode("");
+      void load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send the request.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-2xl px-4 pb-24 pt-4 @container">
+      <PageHeader showBack breadcrumb="My Profile" />
+      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+        Connect to supervisor
+      </h1>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        Ask your company supervisor for their personal code. They confirm your
+        request and you appear on their intern list.
+      </p>
+
+      {mySupervisor ? (
+        <SectionCard
+          className="mt-5"
+          title="Your supervisor"
+          description="Your coordinator can move you to another supervisor at any time."
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge tone="emerald">Connected</Badge>
+            <span className="font-medium">{mySupervisor.name}</span>
+          </div>
+        </SectionCard>
+      ) : (
+        <SectionCard
+          className="mt-5"
+          title="Send a request"
+          description="Type the supervisor code — it looks like SUP-ABC123."
+        >
+          <form className="space-y-3" onSubmit={join}>
+            <div className="space-y-2">
+              <Label htmlFor="sup-code">Supervisor code</Label>
+              <Input
+                id="sup-code"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setError("");
+                }}
+                placeholder="SUP-ABC123"
+                autoCapitalize="characters"
+                className="h-11"
+              />
+            </div>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button disabled={busy} type="submit" className="h-11 w-full justify-between sm:w-auto">
+              {busy ? "Sending…" : "Send request"} <Send className="size-4" />
+            </Button>
+          </form>
+        </SectionCard>
+      )}
+
+      {requests.length > 0 && (
+        <SectionCard className="mt-5" title="Your requests">
+          <ul className="space-y-2 text-sm">
+            {requests.map((r) => (
+              <li
+                key={r.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-3 py-2"
+              >
+                <span className="min-w-0 truncate text-muted-foreground">
+                  {new Date(r.createdAt).toLocaleDateString()}
+                </span>
+                <Badge
+                  tone={
+                    r.status === "accepted"
+                      ? "emerald"
+                      : r.status === "declined"
+                        ? "red"
+                        : "amber"
+                  }
+                >
+                  {r.status === "accepted"
+                    ? "Accepted"
+                    : r.status === "declined"
+                      ? "Declined"
+                      : "Waiting"}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+
+      {!mySupervisor && (
+        <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground">
+          <Link2 className="size-3.5" />
+          No supervisor yet? You can still use Forms and your time clock.
+        </p>
+      )}
+    </div>
+  );
+}

@@ -9,7 +9,7 @@ global.localStorage = {
 const { load } = require("./load-ts.cjs");
 const { createPortalStore } = load("src/domain/portal/engine.ts");
 const store = createPortalStore();
-const { accountUsers, validateTimeEntry, responseErrors } = load(
+const { accountUsers, validateTimeEntry } = load(
   "src/lib/prototype.ts",
 );
 const { elapsedMs } = load("src/lib/selectors.ts");
@@ -238,64 +238,6 @@ test("rejected journals reopen the same draft and can be resubmitted", () => {
   assert.equal(state().journals.find((j) => j.id === id).status, "pending");
 });
 
-test("specific recipients, required responses, template snapshots, locked reviews and archive protection", () => {
-  state().login("coordinator");
-  const form = state().formDocuments.find((f) => f.status === "published");
-  const user = accountUsers(state()).find((u) => u.studentId === "s1");
-  const before = state().formAssignments.length;
-  state().assignForm({
-    formId: form.id,
-    target: "specific_users",
-    targetUserIds: [],
-  });
-  assert.equal(state().formAssignments.length, before);
-  state().assignForm({
-    formId: form.id,
-    target: "specific_users",
-    targetUserIds: [user.id],
-  });
-  // Isolate a fresh form response independently from historical fixtures.
-  store.setState({
-    formSubmissions: [],
-    formDocuments: [
-      {
-        ...form,
-        blocks: [
-          {
-            id: "required",
-            type: "fill-in",
-            label: "Reflection",
-            required: true,
-          },
-        ],
-      },
-    ],
-  });
-  state().loginAs(user.id);
-  const id = state().startFormResponse({ formId: form.id });
-  assert.ok(id);
-  state().submitFormResponse(id);
-  assert.equal(state().formSubmissions[0].status, "in_progress");
-  state().saveSubmissionDraft(id, { required: "Completed answer" });
-  store.setState({
-    formDocuments: [{ ...form, title: "Changed template", blocks: [] }],
-  });
-  assert.equal(state().formSubmissions[0].formSnapshot.title, form.title);
-  state().submitFormResponse(id);
-  state().saveSubmissionDraft(id, { required: "changed" });
-  assert.equal(state().formSubmissions[0].values.required, "Completed answer");
-  state().login("coordinator");
-  state().reviewSubmission(id, "approve");
-  state().reviewSubmission(id, "request_revision", "again");
-  assert.equal(state().formSubmissions[0].status, "approved");
-  assert.throws(() => state().deleteFormDocument(form.id), /Archive/);
-  assert.ok(state().formDocuments.some(f => f.id === form.id));
-  assert.ok(state().formSubmissions.some(s => s.id === id));
-  state().archiveFormDocument(form.id);
-  assert.equal(state().formDocuments.find(f => f.id === form.id).status, "archived");
-  assert.ok(state().formSubmissions.some(s => s.id === id));
-});
-
 test("domain stores are isolated and snapshots restore data without browser storage", () => {
   const other = createPortalStore();
   const id = state().createJournal({
@@ -348,30 +290,6 @@ test("evaluation ownership and submitted immutability hold for the actual store"
   const before = state().evaluations.length;
   state().saveEvaluation({ ...input, studentId: other.id });
   assert.equal(state().evaluations.length, before);
-});
-
-test("responses require assignments and supervisor targets stay within the intern roster", () => {
-  const form = state().formDocuments.find((f) => f.status === "published");
-  assert.equal(state().startFormResponse({ formId: form.id }), "");
-  state().login("supervisor");
-  const supervisorForm = state().formDocuments.find(
-    (f) =>
-      state().formAssignments.some(
-        (a) => a.formId === f.id && a.target === "all_supervisors",
-      ) && f.status === "published",
-  );
-  const other = state().students.find(
-    (s) => s.supervisorId && s.supervisorId !== "sup1",
-  );
-  assert.equal(
-    state().startFormResponse({
-      formId: supervisorForm.id,
-      targetStudentId: other.id,
-    }),
-    "",
-  );
-  store.setState({ formAssignments: [] });
-  assert.equal(state().startFormResponse({ formId: supervisorForm.id }), "");
 });
 
 test("provisioning cannot assign a full or mismatched supervisor", () => {

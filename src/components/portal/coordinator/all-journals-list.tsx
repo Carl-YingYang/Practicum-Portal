@@ -241,15 +241,7 @@ export function AllJournalsList() {
               <FileSpreadsheet className="h-4 w-4" />
               Export CSV
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => navigate("coordinator.reports")}
-              className="w-full sm:w-auto"
-            >
-              <FileText className="h-4 w-4" />
-              Compliance Report
-            </Button>
-          </div>
+                      </div>
         }
       />
 

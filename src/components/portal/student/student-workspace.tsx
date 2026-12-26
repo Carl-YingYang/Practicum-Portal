@@ -11,7 +11,7 @@ export {
   EvaluationView,
   TimeClockView,
   StudentProfile,
-  StudentForms,
+  StudentConnect,
 };
 const StudentDashboard = dynamic(
   () => import("./student-dashboard").then((module) => module.StudentDashboard),
@@ -48,25 +48,14 @@ const StudentProfile = dynamic(
   () => import("./student-profile").then((module) => module.StudentProfile),
   { loading: () => <WorkspaceLoader /> },
 );
-const StudentForms = dynamic(
-  () => import("./student-forms").then((module) => module.StudentForms),
-  { loading: () => <WorkspaceLoader /> },
-);
-const StudentFormWorkspace = dynamic(
-  () =>
-    import("./student-form-workspace").then(
-      (module) => module.StudentFormWorkspace,
-    ),
+const StudentConnect = dynamic(
+  () => import("./student-connect").then((module) => module.StudentConnect),
   { loading: () => <WorkspaceLoader /> },
 );
 /**
  * Top-level router for the Student workspace. Reads `view` from the store
  * and renders the matching page component. Default falls back to dashboard.
  */
-const ReportWorkspace = dynamic(
-  () => import("../reports/report-workspace").then((m) => m.ReportWorkspace),
-  { loading: () => <WorkspaceLoader /> },
-);
 export function StudentWorkspace() {
   const view = useAppStore((s) => s.view);
   const viewParams = useAppStore((s) => s.viewParams);
@@ -77,7 +66,12 @@ export function StudentWorkspace() {
   const journal = useAppStore((s) =>
     s.journals.find((j) => j.id === viewParams.journalId),
   );
-  if (!student?.supervisorId && view !== "student.profile")
+  // Students without a supervisor can still use Forms and
+  // "Connect to supervisor" while waiting for placement.
+  if (
+    !student?.supervisorId &&
+    !["student.profile", "student.connect"].includes(view)
+  )
     return <StudentDashboard />;
   switch (view) {
     case "student.dashboard":
@@ -97,20 +91,10 @@ export function StudentWorkspace() {
       return <EvaluationsList />;
     case "student.evaluation-view":
       return <EvaluationView />;
-    case "student.report-builder":
-      return <ReportWorkspace />;
     case "student.time-clock":
       return <TimeClockView />;
-    case "student.forms":
-      return <StudentForms />;
-    case "student.form-view":
-      return (
-        <StudentFormWorkspace
-          key={`${viewParams.formId}:${viewParams.assignmentId ?? ""}`}
-          formId={viewParams.formId}
-          assignmentId={viewParams.assignmentId}
-        />
-      );
+    case "student.connect":
+      return <StudentConnect />;
     case "student.profile":
       return <StudentProfile />;
     default:

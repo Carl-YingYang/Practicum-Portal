@@ -16,10 +16,15 @@ model PortalSchool {
   stateJson       String
   revision        Int                      @default(0)
   updatedAt       DateTime                 @updatedAt
+  joinCode        String?                  @unique
   accounts        PortalAccount[]
   assets          SchoolAsset[]
   invitations     PortalInvitation[]
   registrationLink PortalRegistrationLink?
+  passwordResets  PortalPasswordReset[]
+  supervisorCodes PortalSupervisorCode[]
+  linkRequests    PortalLinkRequest[]
+  formFiles       PortalFormFile[]
 }
 
 // Shared self-registration link: exactly one per school. Only the SHA-256
@@ -33,6 +38,105 @@ model PortalRegistrationLink {
   createdAt DateTime  @default(now())
   rotatedAt DateTime?
   school    PortalSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+// Coordinator-created password reset links (no email service). Only the
+// SHA-256 hash of the token is stored; the link is single-use and short-lived.
+model PortalPasswordReset {
+  id        String    @id
+  schoolId  String
+  accountId String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  school    PortalSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+}
+
+// Each approved supervisor has a personal join code students can enter to
+// request a link. Codes are unique, short and regenerable by the coordinator.
+model PortalSupervisorCode {
+  supervisorId String      @id
+  schoolId     String
+  code         String      @unique
+  active       Boolean     @default(true)
+  rotatedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  school       PortalSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+}
+
+// A student asks to join a supervisor; the supervisor accepts or declines.
+// Accepting sets the student's supervisor; declining keeps the request for the
+// record (never deleted, per the retain-history rule).
+model PortalLinkRequest {
+  id           String    @id
+  schoolId     String
+  studentId    String
+  supervisorId String
+  status       String    @default("pending")
+  createdAt    DateTime  @default(now())
+  decidedAt    DateTime?
+  school       PortalSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([supervisorId, status])
+  @@index([studentId])
+}
+
+// Phase C: a simple uploaded form (DOCX/PDF) stored in the private bucket.
+// Coordinator forms carry an audience; supervisor forms are shared with the
+// supervisor's own students.
+model PortalFormFile {
+  id                   String    @id
+  schoolId             String
+  title                String
+  instructions         String    @default("")
+  audience             String
+  section              String?
+  needsReturn          Boolean   @default(false)
+  sharedBySupervisorId String?
+  storageKey           String
+  fileName             String
+  mime                 String
+  size                 Int
+  archived             Boolean   @default(false)
+  createdAt            DateTime  @default(now())
+  school               PortalSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  recipients           PortalFormRecipient[]
+  returns              PortalFormReturn[]
+
+  @@index([schoolId, archived])
+}
+
+// Who received a form (students and/or supervisors).
+model PortalFormRecipient {
+  id     String         @id
+  fileId String
+  userId String
+  role   String
+  file   PortalFormFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([fileId])
+  @@index([userId])
+}
+
+// The filled file uploaded back when a return is required.
+model PortalFormReturn {
+  id         String         @id
+  fileId     String
+  userId     String
+  role       String
+  storageKey String
+  fileName   String
+  mime       String
+  size       Int
+  createdAt  DateTime       @default(now())
+  file       PortalFormFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([fileId])
 }
 
 // Coordinator-issued, single-use account activation invitations. Only the

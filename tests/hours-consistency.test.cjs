@@ -4,7 +4,7 @@ const { load } = require("./load-ts.cjs");
 const hours = load("src/domain/attendance/hours.ts");
 const { recalculateHours } = load("src/lib/prototype.ts");
 const { journalHours } = load("src/domain/journal-period.ts");
-const { attendanceMinutes } = load("src/domain/reports/checks.ts");
+const { attendanceMinutes } = load("src/lib/hours-labels.ts");
 
 const logs = [
   { userId: "s1", role: "student", clockInAt: "2026-06-01T00:30:00Z", clockOutAt: "2026-06-01T05:00:00Z", durationMs: 4 * 3600000 },

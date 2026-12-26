@@ -549,182 +549,6 @@ export interface ActivityLog {
   timestamp: string;
 }
 // ============================================================
-// Custom form documents — coordinator-authored templates that
-// supervisors can fill in / view. Block-based, Google-Docs-style.
-// ============================================================
-export type FormBlockType =
-  | "heading"
-  | "paragraph"
-  | "instruction"
-  | "divider"
-  | "info-field"
-  | "fill-in"
-  | "rating-table"
-  | "signature";
-export interface FormRatingCriterion {
-  role?: "criterion" | "heading";
-  id: string;
-  label: string;
-  /**
-   * score-mode rating tables only: the max rating shown in the "Max" column
-   * (e.g. "20%", "15"). Ignored in radio mode.
-   */
-  max?: string;
-}
-export interface FormBlock {
-  showIf?: { blockId: string; equals: string } | null;
-  required?: boolean;
-  id: string;
-  type: FormBlockType;
-  /** heading text / paragraph body / instruction text */
-  text?: string;
-  /** heading level (1 = section title, 2 = sub-section, 3 = minor) */
-  level?: 1 | 2 | 3;
-  /** info-field + fill-in: the field label shown to the left/above the blank */
-  label?: string;
-  /** info-field + fill-in: placeholder hint */
-  placeholder?: string;
-  /** fill-in: render as multi-line textarea instead of single-line input */
-  multiline?: boolean;
-  /** rating-table: column header labels (e.g. ["Poor (1)", "Fair (2)", ...]) */
-  scaleLabels?: string[];
-  /** rating-table: row criteria */
-  criteria?: FormRatingCriterion[];
-  /**
-   * rating-table: when true, render a weighted score table
-   * (Criterion | Max | Score input) instead of radio columns. Used by the
-   * OJT Performance Evaluation Sheet which uses weighted percentages.
-   */
-  scoreMode?: boolean;
-  summaryMode?: "none" | "total" | "average";
-  /** signature: caption under the line (e.g. "Signature over Printed Name") */
-  caption?: string;
-}
-export type FormStatus = "draft" | "published" | "archived";
-export type FormCategory =
-  | "evaluation"
-  | "journal"
-  | "ojt"
-  | "program"
-  | "other";
-export interface FormDocument {
-  /** Recoverable unused library item; excluded from assignment and editing. */
-  trashedAt?: string;
-  /** Reference-only published form: shown for viewing, never as an
-   * action-required assignment. */
-  referenceOnly?: boolean;
-  /** Shared immutable definition pinned to a published practicum format. */
-  origin?: {
-    formId: string;
-    templateId: string;
-    templateVersionId: string;
-    version: number;
-  };
-  id: string;
-  title: string;
-  description: string;
-  category: FormCategory;
-  status: FormStatus;
-  blocks: FormBlock[];
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  publishedAt: string | null;
-  /** monotonically increasing version, bumped on each publish */
-  version: number;
-}
-export const FORM_CATEGORY_LABELS: Record<FormCategory, string> = {
-  evaluation: "Performance Evaluation",
-  journal: "Practicum Journal",
-  ojt: "Training Sheet",
-  program: "Program Evaluation",
-  other: "Other",
-};
-export const FORM_STATUS_LABELS: Record<FormStatus, string> = {
-  draft: "Draft",
-  published: "Published",
-  archived: "Archived",
-};
-// ============================================================
-// Form assignments & submissions — the filling / review layer.
-// A coordinator assigns a published form to an audience
-// (all supervisors / all students / specific people). Each recipient
-// then creates a FormSubmission (one per intern for evaluation/ojt
-// forms). The coordinator reviews submissions (approve / request
-// revision).
-// ============================================================
-export type FormAssignmentTarget =
-  | "all_supervisors"
-  | "all_students"
-  | "specific_users";
-export interface FormAssignment {
-  reportId?: string;
-  sectionKey?: string;
-  sectionTitle?: string;
-  reportTitle?: string;
-  templateVersion?: number;
-  studentId?: string;
-  cycle?: string;
-  retired?: boolean;
-  id: string;
-  formId: string;
-  target: FormAssignmentTarget;
-  /** for specific_users: the recipient user ids; empty otherwise */
-  targetUserIds: string[];
-  dueDate: string | null;
-  createdBy: string;
-  createdAt: string;
-}
-export type FormSubmissionStatus =
-  /** virtual — no submission exists yet (used in inbox rows only) */
-  | "not_started"
-  /** draft, being filled */
-  | "in_progress"
-  /** submitted, awaiting coordinator review */
-  | "submitted"
-  /** coordinator opened the review */
-  | "under_review"
-  /** coordinator approved */
-  | "approved"
-  /** coordinator sent back for revision */
-  | "needs_revision";
-export type FormFieldValue = string | Record<string, string>;
-export interface FormSubmission {
-  assignmentId?: string;
-  id: string;
-  formId: string;
-  /** Immutable template used to interpret this response. */
-  formSnapshot?: FormDocument;
-  /** the user who fills the form (the submitter) */
-  userId: string;
-  /**
-   * for evaluation/ojt forms: the intern being evaluated. Undefined for
-   * self-reflective forms (journal / program / site evaluation).
-   */
-  targetStudentId?: string;
-  /** blockId → value (string for text fields, Record for rating tables) */
-  values: Record<string, FormFieldValue>;
-  status: FormSubmissionStatus;
-  startedAt: string | null;
-  submittedAt: string | null;
-  reviewedAt: string | null;
-  /** coordinator's approve / revision note */
-  reviewNote: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-export const FORM_SUBMISSION_STATUS_LABELS: Record<
-  FormSubmissionStatus,
-  string
-> = {
-  not_started: "Not started",
-  in_progress: "In progress",
-  submitted: "Submitted",
-  under_review: "Under review",
-  approved: "Approved",
-  needs_revision: "Needs revision",
-};
-// ============================================================
 // Navigation & view routing
 // ============================================================
 export type ViewKey =
@@ -737,12 +561,10 @@ export type ViewKey =
   | "student.journal-view"
   | "student.evaluations"
   | "student.evaluation-view"
-  | "student.report-builder"
   | "student.reports"
   | "student.time-clock"
-  | "student.forms"
-  | "student.form-view"
   | "student.profile"
+  | "student.connect"
   // supervisor
   | "supervisor.dashboard"
   | "supervisor.interns"
@@ -752,13 +574,9 @@ export type ViewKey =
   | "supervisor.evaluation-view"
   | "supervisor.journals"
   | "supervisor.journal-review"
-  | "supervisor.report-builder"
-  | "supervisor.reports"
   | "supervisor.time-monitor"
   | "supervisor.time-clock"
-  | "supervisor.forms"
-  | "supervisor.forms-directory"
-  | "supervisor.form-view"
+  | "supervisor.requests"
   | "supervisor.profile"
   // coordinator
   | "coordinator.dashboard"
@@ -772,19 +590,13 @@ export type ViewKey =
   | "coordinator.evaluation-view"
   | "coordinator.journals"
   | "coordinator.journal-view"
-  | "coordinator.practicum"
-  | "coordinator.templates"
-  | "coordinator.report-format"
-  | "coordinator.report-builder"
-  | "coordinator.reports"
   | "coordinator.time-monitor"
   | "coordinator.timesheets"
   | "coordinator.time-clock"
-  | "coordinator.forms"
-  | "coordinator.form-editor"
   | "coordinator.user-management"
   | "coordinator.bulk-create"
   | "coordinator.coordinator-new"
+  | "coordinator.who"
   | "coordinator.settings-school"
   | "coordinator.profile";
 export interface NavItem {
@@ -801,24 +613,13 @@ export interface NavItem {
 }
 export interface ViewParams {
   official?: string;
-  assignmentId?: string;
-  reportId?: string;
-  templateId?: string;
   studentId?: string;
   supervisorId?: string;
   coordinatorId?: string;
   evaluationId?: string;
   journalId?: string;
-  formId?: string;
   /** preselect student when creating an evaluation */
   preselectStudentId?: string;
-  tab?:
-    | "overview"
-    | "forms"
-    | "submissions"
-    | "assignments"
-    | "format"
-    | "exports";
 }
 // ============================================================
 // Helpers
@@ -852,61 +653,3 @@ export const ROLE_LABELS: Record<Role, string> = {
   supervisor: "Company Supervisor",
   coordinator: "Practicum Coordinator",
 };
-// ============================================================
-// Report format (coordinator-controlled report structure)
-// ============================================================
-export type ReportSectionKind =
-  | "narrative"
-  | "evidence"
-  | "journals"
-  | "attendance"
-  | "evaluations";
-export interface ReportFormatSection {
-  key: string;
-  title: string;
-  kind: ReportSectionKind;
-  scope: "shared" | "student";
-  required: boolean;
-  included: boolean;
-  prompt: string;
-  order: number;
-  /** Custom sections are added by the coordinator and can be deleted. */
-  custom: boolean;
-}
-export interface ReportFormatCover {
-  schoolName: string;
-  schoolAddress: string;
-  department: string;
-  degree: string;
-  term: string;
-  showTableOfContents: boolean;
-  showPageNumbers: boolean;
-}
-export interface ReportFormatLayout {
-  paper: "letter" | "a4";
-  font: "Times New Roman" | "Arial";
-  fontSize: number;
-  marginLeftIn: number;
-  marginRightIn: number;
-}
-export interface ReportFormat {
-  /** Bumped on every published change so drafts can record their format. */
-  version: number;
-  sections: ReportFormatSection[];
-  cover: ReportFormatCover;
-  layout: ReportFormatLayout;
-  headerLogoLeftAssetId?: string;
-  headerLogoRightAssetId?: string;
-  footerNote: string;
-}
-/** Metadata row for school-wide header logos (bytes live in Storage). */
-export interface SchoolAssetInfo {
-  id: string;
-  kind: string;
-  name: string;
-  mime: string;
-  width: number | null;
-  height: number | null;
-  size: number;
-  url?: string;
-}

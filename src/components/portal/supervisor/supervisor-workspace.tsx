@@ -45,13 +45,12 @@ const SupervisorProfile = dynamic(
     import("./supervisor-profile").then((module) => module.SupervisorProfile),
   { loading: () => <WorkspaceLoader /> },
 );
-const ReportWorkspace = dynamic(
-  () => import("../reports/report-workspace").then((m) => m.ReportWorkspace),
+const LinkRequests = dynamic(
+  () => import("./link-requests").then((module) => module.LinkRequests),
   { loading: () => <WorkspaceLoader /> },
 );
 export function SupervisorWorkspace() {
   const view = useAppStore((s) => s.view);
-  const viewParams = useAppStore((s) => s.viewParams);
   switch (view) {
     case "supervisor.dashboard":
       return <SupervisorDashboard />;
@@ -71,47 +70,14 @@ export function SupervisorWorkspace() {
       return <JournalReview />;
     case "supervisor.time-monitor":
       return <InternsList />;
-    case "supervisor.forms-directory":
-      return <SupervisorFormsDirectory />;
-    case "supervisor.forms":
-      return <SupervisorFormsList />;
-    case "supervisor.form-view":
-      return (
-        <SupervisorFormWorkspace
-          key={`${viewParams.formId}:${viewParams.studentId ?? ""}:${viewParams.assignmentId ?? ""}`}
-          formId={viewParams.formId}
-          studentId={viewParams.studentId}
-          assignmentId={viewParams.assignmentId}
-        />
-      );
+    case "supervisor.requests":
+      return <LinkRequests />;
     case "supervisor.profile":
       return <SupervisorProfile />;
     default:
       return <SupervisorDashboard />;
   }
 }
-// Re-export page components as named exports.
-const SupervisorFormsDirectory = dynamic(
-  () =>
-    import("./supervisor-forms-directory").then(
-      (module) => module.SupervisorFormsDirectory,
-    ),
-  { loading: () => <WorkspaceLoader /> },
-);
-const SupervisorFormsList = dynamic(
-  () =>
-    import("./supervisor-forms-list").then(
-      (module) => module.SupervisorFormsList,
-    ),
-  { loading: () => <WorkspaceLoader /> },
-);
-const SupervisorFormWorkspace = dynamic(
-  () =>
-    import("./supervisor-form-workspace").then(
-      (module) => module.SupervisorFormWorkspace,
-    ),
-  { loading: () => <WorkspaceLoader /> },
-);
 export {
   SupervisorDashboard,
   InternsList,
@@ -121,9 +87,7 @@ export {
   EvaluationsList,
   JournalApprovalQueue,
   JournalReview,
+  LinkRequests,
   SupervisorProfile,
-  SupervisorFormsDirectory,
-  SupervisorFormsList,
-  SupervisorFormWorkspace,
 };
 export default SupervisorWorkspace;

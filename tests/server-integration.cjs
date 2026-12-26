@@ -236,48 +236,6 @@ const { startServer } = require("./server-harness.cjs");
       ],
       403,
     );
-    const template = await command(coordinator, "createFormDocument", [
-      {
-        title: "Required Test Form",
-        description: "Synthetic workflow",
-        category: "journal",
-      },
-    ]);
-    const formId = template.payload.ids[0];
-    const block = await command(coordinator, "addFormBlock", [
-      formId,
-      "fill-in",
-    ]);
-    const blockId = block.payload.ids[0];
-    await command(coordinator, "updateFormBlock", [
-      formId,
-      blockId,
-      { label: "Testing outcome", required: true },
-    ]);
-    await command(coordinator, "publishFormDocument", [formId]);
-    await command(coordinator, "assignForm", [
-      { formId, target: "specific_users", targetUserIds: [actor.id] },
-    ]);
-    const responseDraft = await command(student, "startFormResponse", [
-      { formId },
-    ]);
-    const submissionId = responseDraft.payload.ids[0];
-    await command(student, "submitFormResponse", [submissionId], 400);
-    await command(student, "saveSubmissionDraft", [
-      submissionId,
-      { [blockId]: "All checks passed" },
-    ]);
-    await command(student, "submitFormResponse", [submissionId]);
-    await command(coordinator, "reviewSubmission", [
-      submissionId,
-      "approve",
-      "Verified",
-    ]);
-    const returned = (
-      await (await student.get("/api/portal")).json()
-    ).data.formSubmissions.find((s) => s.id === submissionId);
-    assert.equal(returned.status, "approved");
-    await command(student, "saveSubmissionDraft", [submissionId, {}], 403);
     await command(
       student,
       "createJournal",
@@ -294,7 +252,7 @@ const { startServer } = require("./server-harness.cjs");
       400,
     );
     console.log(
-      "PASS shared journal submission/review, unchanged hours and required form submission/review locks",
+      "PASS shared journal submission/review, unchanged hours and submission locks",
     );
     console.log(
       "PASS concurrent clock idempotency, real persistence, replay receipts and server-derived hours",

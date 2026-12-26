@@ -71,59 +71,6 @@ const journalInput = z
   })
   .strict();
 const jsonObject = z.record(z.string(), z.unknown());
-const category = z.enum(["evaluation", "journal", "ojt", "program", "other"]);
-const blockType = z.enum([
-  "heading",
-  "paragraph",
-  "instruction",
-  "divider",
-  "info-field",
-  "fill-in",
-  "rating-table",
-  "signature",
-]);
-const formMeta = z
-  .object({
-    title: z.string().min(1).max(200),
-    description: text,
-    category,
-    /** Reference-only published forms are viewable, never action-required. */
-    referenceOnly: z.boolean().optional(),
-  })
-  .strict();
-const blockPatch = z
-  .object({
-    showIf: z
-      .object({ blockId: id, equals: z.string().max(1000) })
-      .strict()
-      .nullable()
-      .transform((value) => value ?? undefined)
-      .optional(),
-    text: optionalText,
-    level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
-    label: optionalText,
-    placeholder: optionalText,
-    multiline: z.boolean().optional(),
-    required: z.boolean().optional(),
-    scaleLabels: z.array(text).max(10).optional(),
-    criteria: z
-      .array(
-        z
-          .object({
-            id,
-            label: text,
-            max: optionalText,
-            role: z.enum(["criterion", "heading"]).optional(),
-          })
-          .strict(),
-      )
-      .max(100)
-      .optional(),
-    caption: optionalText,
-    scoreMode: z.boolean().optional(),
-    summaryMode: z.enum(["none", "total", "average"]).optional(),
-  })
-  .strict();
 const schoolIdentity = z
   .object({
     name: z.string().min(1).max(200),
@@ -180,21 +127,6 @@ const schoolIdentity = z
 const schemas: Partial<Record<MutationName, z.ZodType>> = {
   updateSchoolIdentity: z.tuple([schoolIdentity]),
   resetSchoolIdentity: z.tuple([]),
-  setSchoolBranding: z.tuple([
-    id,
-    z
-      .object({
-        name: text,
-        shortName: text,
-        tagline: text,
-        accentColor: z.enum(["sage", "terracotta", "slate", "sand", "clay"]),
-        logoDataUrl: z.string().max(50000),
-        heroImages: z.array(z.string().max(300000)).max(3),
-        visibleCards: z.array(text).max(10),
-      })
-      .partial()
-      .strict(),
-  ]),
   updateEvaluationSheets: z.tuple([
     z.array(
       z
@@ -221,63 +153,6 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
         })
         .strict(),
     ),
-  ]),
-  updateReportFormat: z.tuple([
-    z
-      .object({
-        sections: z
-          .array(
-            z
-              .object({
-                key: z.string().min(1).max(80),
-                title: z.string().trim().min(1).max(200),
-                kind: z.enum([
-                  "narrative",
-                  "evidence",
-                  "journals",
-                  "attendance",
-                  "evaluations",
-                ]),
-                scope: z.enum(["shared", "student"]),
-                required: z.boolean(),
-                included: z.boolean(),
-                prompt: z.string().max(2000),
-                order: z.number().int().min(0).max(500),
-                custom: z.boolean(),
-              })
-              .strict(),
-          )
-          .max(150)
-          .optional(),
-        cover: z
-          .object({
-            schoolName: z.string().max(200),
-            schoolAddress: z.string().max(300),
-            department: z.string().max(200),
-            degree: z.string().max(200),
-            term: z.string().max(60),
-            showTableOfContents: z.boolean(),
-            showPageNumbers: z.boolean(),
-          })
-          .partial()
-          .strict()
-          .optional(),
-        layout: z
-          .object({
-            paper: z.enum(["letter", "a4"]),
-            font: z.enum(["Times New Roman", "Arial"]),
-            fontSize: z.number().int().min(10).max(14),
-            marginLeftIn: z.number().min(0.5).max(3),
-            marginRightIn: z.number().min(0.5).max(3),
-          })
-          .partial()
-          .strict()
-          .optional(),
-        headerLogoLeftAssetId: z.string().max(150).nullable().optional(),
-        headerLogoRightAssetId: z.string().max(150).nullable().optional(),
-        footerNote: z.string().max(500).optional(),
-      })
-      .strict(),
   ]),
   upsertCompany: z.tuple([
     z
@@ -362,47 +237,6 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
       .strict(),
   ]),
   deleteSharedProject: z.tuple([id]),
-  createFormDocument: z.tuple([
-    formMeta.extend({
-      templateKey: z
-        .enum(["journal", "site", "reflection", "feedback"])
-        .optional(),
-    }),
-  ]),
-  updateFormMeta: z.tuple([id, formMeta.partial()]),
-  updateFormBlock: z.tuple([id, id, blockPatch]),
-  addFormBlock: z
-    .tuple([id, blockType, id.optional()])
-    .or(z.tuple([id, blockType])),
-  removeFormBlock: z.tuple([id, id]),
-  duplicateFormBlock: z.tuple([id, id]),
-  moveFormBlock: z.tuple([id, id, z.enum(["up", "down"])]),
-  reorderFormBlocks: z.tuple([id, z.array(id).max(100)]),
-  publishFormDocument: z.tuple([id]),
-  unpublishFormDocument: z.tuple([id]),
-  archiveFormDocument: z.tuple([id]),
-  deleteFormDocument: z.tuple([id]),
-  restoreFormDocument: z.tuple([id]),
-  purgeFormDocument: z.tuple([id]),
-  replaceFormDraft: z.tuple([
-    id,
-    z.string().max(500000),
-    formMeta.extend({
-      blocks: z.array(blockPatch.extend({ id, type: blockType })).max(100),
-    }),
-  ]),
-  duplicateFormDocument: z.tuple([id]),
-  assignForm: z.tuple([
-    z
-      .object({
-        formId: id,
-        target: z.enum(["all_supervisors", "all_students", "specific_users"]),
-        targetUserIds: z.array(id).max(1000).optional(),
-        dueDate: date.nullable().optional(),
-      })
-      .strict(),
-  ]),
-  unassignForm: z.tuple([id]),
   createStudent: z.tuple([z.object(studentFields).strict()]),
   updateStudent: z.tuple([
     id,
@@ -489,26 +323,6 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
       .strict(),
   ]),
   deleteEvaluation: z.tuple([id]),
-  startFormResponse: z.tuple([
-    z
-      .object({
-        formId: id,
-        targetStudentId: id.optional(),
-        assignmentId: id.optional(),
-      })
-      .strict(),
-  ]),
-  saveSubmissionDraft: z.tuple([
-    id,
-    z.record(
-      z.string().max(150),
-      z.union([text, z.record(z.string().max(150), text)]),
-    ),
-  ]),
-  submitFormResponse: z.tuple([id]),
-  reviewSubmission: z
-    .tuple([id, z.enum(["approve", "request_revision"]), optionalText])
-    .or(z.tuple([id, z.enum(["approve", "request_revision"])])),
 };
 export const commandSchema = z
   .object({

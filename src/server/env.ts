@@ -24,6 +24,9 @@ const schema = z.object({
   BOOTSTRAP_COORDINATOR_NAME: z.string().trim().optional(),
   BOOTSTRAP_COORDINATOR_PASSWORD: z.string().min(8).optional(),
   BOOTSTRAP_SCHOOL_NAME: z.string().trim().optional(),
+  /** When set, coordinator self-registration requires this code. Unset means
+   * coordinator sign-up is disabled entirely (default). */
+  COORDINATOR_SIGNUP_CODE: z.string().trim().min(6).max(128).optional(),
   TEST_DATABASE_URL: url.optional(),
 });
 

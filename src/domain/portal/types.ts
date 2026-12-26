@@ -5,14 +5,6 @@ import {
   type Coordinator,
   type Evaluation,
   type FirstLoginPasswordResult,
-  type FormAssignment,
-  type FormAssignmentTarget,
-  type FormBlock,
-  type FormBlockType,
-  type FormCategory,
-  type FormDocument,
-  type FormFieldValue,
-  type FormSubmission,
   type Journal,
   type PlacementGroup,
   type Role,
@@ -47,11 +39,6 @@ export interface AppState {
   journals: Journal[];
   timeLogs: TimeLog[];
   activity: ActivityLog[];
-  formDocuments: FormDocument[];
-  /** published-form → audience assignments (coordinator-managed) */
-  formAssignments: FormAssignment[];
-  /** in-progress / submitted / reviewed form responses */
-  formSubmissions: FormSubmission[];
   /** practicum placement groups (coordinator-managed) */
   placementGroups: PlacementGroup[];
   /** shared group projects with per-student contributions */
@@ -62,17 +49,6 @@ export interface AppState {
   updateEvaluationSheets: (
     sheets: import("@/lib/types").EvaluationSheet[],
   ) => void;
-  // --- report format (coordinator-controlled report structure) ---
-  reportFormat: import("@/lib/types").ReportFormat;
-  /** Merge-patch the report format; bumps the format version. */
-  updateReportFormat: (input: {
-    sections?: import("@/lib/types").ReportFormatSection[];
-    cover?: Partial<import("@/lib/types").ReportFormatCover>;
-    layout?: Partial<import("@/lib/types").ReportFormatLayout>;
-    headerLogoLeftAssetId?: string | null;
-    headerLogoRightAssetId?: string | null;
-    footerNote?: string;
-  }) => void;
   // --- auth + navigation ---
   currentUser: User | null;
   view: ViewKey;
@@ -90,7 +66,6 @@ export interface AppState {
   // --- schools (per-school branding: accent, logo, hero images) ---
   schools: School[];
   /** Merge-patch a school's branding (accent, logo, heroImages, tagline, visibleCards). */
-  setSchoolBranding: (schoolId: string, patch: Partial<School>) => void;
   /** Resolve a school by ID (falls back to the Practo default). */
   getSchool: (schoolId: string) => School;
   /** Compatibility no-op; bootstrap loads server settings. */
@@ -351,81 +326,4 @@ export interface AppState {
     clockOutAt: string; // ISO
     note?: string;
   }) => string;
-  // --- form documents (coordinator-authored templates) ---
-  createFormDocument: (input: {
-    templateKey?: string;
-    title: string;
-    description: string;
-    category: FormCategory;
-  }) => string;
-  updateFormMeta: (
-    id: string,
-    input: Partial<Pick<FormDocument, "title" | "description" | "category">>,
-  ) => void;
-  updateFormBlock: (
-    formId: string,
-    blockId: string,
-    patch: Partial<FormBlock>,
-  ) => void;
-  addFormBlock: (
-    formId: string,
-    type: FormBlockType,
-    afterBlockId?: string,
-  ) => string;
-  removeFormBlock: (formId: string, blockId: string) => void;
-  moveFormBlock: (
-    formId: string,
-    blockId: string,
-    direction: "up" | "down",
-  ) => void;
-  reorderFormBlocks: (formId: string, orderedBlockIds: string[]) => void;
-  duplicateFormBlock: (formId: string, blockId: string) => void;
-  publishFormDocument: (id: string) => void;
-  unpublishFormDocument: (id: string) => void;
-  archiveFormDocument: (id: string) => void;
-  deleteFormDocument: (id: string) => void;
-  restoreFormDocument: (id: string) => void;
-  purgeFormDocument: (id: string) => void;
-  replaceFormDraft: (
-    id: string,
-    expected: string,
-    content: Pick<
-      FormDocument,
-      "title" | "description" | "category" | "blocks"
-    >,
-  ) => void;
-  duplicateFormDocument: (id: string) => string;
-  // --- form assignments & submissions (fill / review layer) ---
-  /** Assign a published form to an audience (optionally with a due date). */
-  assignForm: (input: {
-    formId: string;
-    target: FormAssignmentTarget;
-    targetUserIds?: string[];
-    dueDate?: string;
-  }) => string;
-  /** Remove an assignment. */
-  unassignForm: (assignmentId: string) => void;
-  /**
-   * Get-or-create an in-progress submission for (formId, currentUser,
-   * optional targetStudentId). Returns the submission id. If one already
-   * exists (any status), returns its id without mutating.
-   */
-  startFormResponse: (input: {
-    formId: string;
-    targetStudentId?: string;
-    assignmentId?: string;
-  }) => string;
-  /** Persist the current draft values (autosave). Reopens needs_revision → in_progress. */
-  saveSubmissionDraft: (
-    submissionId: string,
-    values: Record<string, FormFieldValue>,
-  ) => void;
-  /** Lock a submission as submitted and timestamp it. */
-  submitFormResponse: (submissionId: string) => void;
-  /** Coordinator review decision — approve or request revision, with an optional note. */
-  reviewSubmission: (
-    submissionId: string,
-    decision: "approve" | "request_revision",
-    note?: string,
-  ) => void;
 }

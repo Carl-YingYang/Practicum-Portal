@@ -10,7 +10,6 @@ import {
   getStudent,
   getSupervisor,
   getCompany,
-  submissionsForUser,
   hoursPercent,
 } from "@/lib/selectors";
 import {
@@ -48,8 +47,6 @@ export function PersonDetailsSlideOver({
   const students = useAppStore((s) => s.students);
   const supervisors = useAppStore((s) => s.supervisors);
   const companies = useAppStore((s) => s.companies);
-  const formSubmissions = useAppStore((s) => s.formSubmissions);
-  const formDocuments = useAppStore((s) => s.formDocuments);
   const journals = useAppStore((s) => s.journals);
 
   const student = studentId ? getStudent(students, studentId) : undefined;
@@ -72,13 +69,6 @@ export function PersonDetailsSlideOver({
   // for a student, find their supervisor and vice versa
   const studentSupervisor = student?.supervisorId ? getSupervisor(supervisors, student.supervisorId) : undefined;
   const supervisorStudents = supervisor ? students.filter((s) => s.supervisorId === supervisor.id) : [];
-
-  // the portal user id for submission lookup
-  const userIdForSubs = portalUser?.id;
-  const userSubs = React.useMemo(() => {
-    if (!userIdForSubs) return [];
-    return submissionsForUser(formSubmissions, userIdForSubs).slice(0, 5);
-  }, [formSubmissions, userIdForSubs]);
 
   // student journals
   const studentJournals = React.useMemo(() => {
@@ -156,9 +146,9 @@ export function PersonDetailsSlideOver({
             />
             <StatTile
               icon={FileText}
-              label="Form submissions"
-              value={String(userSubs.length)}
-              hint="Across all assigned forms"
+              label="Journals"
+              value={String(studentJournals.length)}
+              hint="Recent entries"
             />
           </div>
         )}
@@ -174,34 +164,6 @@ export function PersonDetailsSlideOver({
                 label="Supervisor"
                 value={studentSupervisor?.name ?? "Unassigned"}
               />
-            </div>
-          </div>
-        )}
-
-        {/* Recent form submissions */}
-        {userSubs.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Recent form submissions
-            </h3>
-            <div className="space-y-1.5">
-              {userSubs.map((sub) => {
-                const form = formDocuments.find((f) => f.id === sub.formId);
-                return (
-                  <div
-                    key={sub.id}
-                    className="flex items-center gap-2 rounded-md border border-border/50 bg-card px-2.5 py-2 text-[12px]"
-                  >
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                      {form?.title ?? "Unknown form"}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {sub.submittedAt ? format(new Date(sub.submittedAt), "MMM d") : "In progress"}
-                    </span>
-                  </div>
-                );
-              })}
             </div>
           </div>
         )}

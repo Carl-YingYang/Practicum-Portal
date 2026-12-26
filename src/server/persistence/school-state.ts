@@ -2,19 +2,13 @@ import type { Prisma } from "@prisma/client";
 import type { PortalData } from "@/domain/portal/snapshot";
 import { withoutCredentials } from "@/domain/portal/snapshot";
 import { HttpError } from "@/server/security";
-import { defaultReportFormat } from "@/domain/reports/model";
 import { DEFAULT_EVALUATION_SHEETS } from "@/domain/evaluations/sheets";
 /** Aggregate JSON boundary. Prisma on PostgreSQL persists the school state;
  * domain snapshots stay JSON inside the PortalSchool aggregate row. */
 export function decodeSchoolState(stateJson: string): PortalData {
   try {
     const data = JSON.parse(stateJson);
-    if (
-      !data ||
-      !Array.isArray(data.students) ||
-      !Array.isArray(data.formDocuments)
-    )
-      throw Error();
+    if (!data || !Array.isArray(data.students)) throw Error();
     // Collections added after the first deployment default to empty so older
     // saved states keep loading without a data migration.
     for (const key of ["placementGroups", "sharedProjects"] as const)
@@ -22,9 +16,15 @@ export function decodeSchoolState(stateJson: string): PortalData {
     // Billing left the MVP; ignore legacy saved keys instead of erroring.
     delete data.subscription;
     delete data.toolsConfig;
-    // States saved before the report format existed load the default one.
-    if (!data.reportFormat)
-      data.reportFormat = defaultReportFormat();
+    // The report builder and block forms were removed; drop their legacy
+    // saved keys so old states load cleanly.
+    for (const legacy of [
+      "formDocuments",
+      "formAssignments",
+      "formSubmissions",
+      "reportFormat",
+    ] as const)
+      delete data[legacy];
     if (!Array.isArray(data.evaluationSheets) || !data.evaluationSheets.length)
       data.evaluationSheets = DEFAULT_EVALUATION_SHEETS;
     return data;

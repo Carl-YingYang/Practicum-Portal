@@ -1,5 +1,4 @@
-import type { ReportRecord } from "@/domain/reports/model";
-export async function reportRequest<T = ReportRecord>(
+export async function reportRequest<T = unknown>(
   url: string,
   method = "GET",
   body?: unknown,
@@ -37,7 +36,4 @@ export async function reportRequest<T = ReportRecord>(
   } finally {
     clearTimeout(timer);
   }
-}
-export function reportAssetUrl(reportId: string, assetId: string) {
-  return `/api/reports/${reportId}/assets/${assetId}`;
 }

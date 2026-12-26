@@ -17,8 +17,7 @@ export function createJournalsActions(
   | "saveEvaluation"
   | "deleteEvaluation"
 > {
-  const { logActivity, genTempPassword, buildDefaultBlock } =
-    createHelpers(uuid);
+  const { logActivity, genTempPassword } = createHelpers(uuid);
   return {
     createJournal: ({ studentId, date, hours, tasks, learnings, submit }) => {
       const id = uuid();

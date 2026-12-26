@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
+import Link from "next/link";
 import { ArrowUpRight, Eye, EyeOff, Moon, Sun } from "lucide-react";
 import { useAppStore } from "@/store/use-app-store";
 import Image from "next/image";
@@ -416,23 +417,36 @@ export function LoginScreen() {
               </Button>
             </form>
             )}
-            <p className="mt-3 text-xs leading-5 text-muted-foreground">
-              Accounts are created by your practicum coordinator. Forgot your
-              password? Ask your coordinator to reset it.
-            </p>
-            <p className="mt-2 text-sm">
-              <span className="text-muted-foreground">New to Practo? </span>
-              <button
-                type="button"
-                className="font-medium text-primary underline-offset-2 hover:underline"
-                onClick={() => {
-                  setMode("activate");
-                  setError("");
-                }}
-              >
-                Activate your invitation
-              </button>
-            </p>
+            <div className="mt-5 rounded-xl border border-border bg-card p-4">
+              <p className="text-sm font-medium">New to the portal?</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Create your student, supervisor or coordinator account with
+                your school code.
+              </p>
+              <Button asChild className="mt-3 h-11 w-full justify-between">
+                <Link href="/register">
+                  Create account
+                  <ArrowUpRight className="size-4" />
+                </Link>
+              </Button>
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                Have an invitation link instead?{" "}
+                <button
+                  type="button"
+                  className="font-medium text-primary underline-offset-2 hover:underline"
+                  onClick={() => {
+                    setMode("activate");
+                    setError("");
+                  }}
+                >
+                  Activate it here
+                </button>
+                . Forgot your password?{" "}
+                <span className="text-muted-foreground">
+                  Ask your coordinator to send you a reset link.
+                </span>
+              </p>
+            </div>
             {serverError && (
               <div role="alert" className="mt-5 text-sm text-destructive">
                 {serverError}

@@ -9,8 +9,7 @@ export function createNavigationActions(
   AppState,
   "logout" | "navigate" | "back" | "canGoBack" | "setNotificationsOpen"
 > {
-  const { logActivity, genTempPassword, buildDefaultBlock } =
-    createHelpers(uuid);
+  const { logActivity, genTempPassword } = createHelpers(uuid);
   return {
     logout: () =>
       set({ currentUser: null, view: "login", viewParams: {}, history: [] }),

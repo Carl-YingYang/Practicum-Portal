@@ -31,19 +31,13 @@ const { startServer } = require("./server-harness.cjs");
     const coordinator = await context("coordinator@demo.test");
     const supervisor = await context("supervisor@demo.test");
 
-    // 0. Demo recovery: fresh seed produced demo accounts, and the report
-    // header logos seeded successfully (SchoolAsset ordering fix).
+    // 0. Demo recovery: fresh seed produced demo accounts.
     const session = await (await anon.get("/api/auth/session")).json();
     assert.ok(
       (session.demoAccounts ?? []).length >= 3,
       "demo accounts recovered on fresh database",
     );
-    const portal = await (await coordinator.get("/api/portal")).json();
-    assert.ok(
-      portal.data.reportFormat.headerLogoLeftAssetId,
-      "demo report header logo seeded (SchoolAsset after school row)",
-    );
-    console.log("PASS fresh-seed demo accounts and report logos recovered");
+    console.log("PASS fresh-seed demo accounts recovered");
 
     // 1. Only coordinators manage the registration link.
     const denied = await supervisor.post("/api/registration-link", {
