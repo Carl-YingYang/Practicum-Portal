@@ -336,6 +336,13 @@ export interface SharedProject {
   createdAt: string;
 }
 export type SupervisorStatus = "active" | "inactive";
+
+/**
+ * Default number of active interns a supervisor can mentor. Raised from 5 to
+ * 30 in the stability phase; existing records are never changed silently —
+ * legacy profiles without a capacity fall back to this value at read time.
+ */
+export const DEFAULT_SUPERVISOR_CAPACITY = 30;
 export interface Supervisor extends AccountCredentials {
   id: string;
   name: string;

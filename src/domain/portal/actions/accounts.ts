@@ -7,6 +7,7 @@ import {
   type Student,
   type Supervisor,
 } from "@/lib/types";
+import { DEFAULT_SUPERVISOR_CAPACITY } from "@/lib/types";
 import type { StoreApi } from "zustand/vanilla";
 import { createHelpers } from "../helpers";
 import type { AppState } from "../types";
@@ -160,7 +161,7 @@ export function createAccountsActions(
         candidate &&
         candidate.status === "active" &&
         candidate.accountStatus !== "disabled" &&
-        load < candidate.capacity &&
+        load < (candidate.capacity ?? DEFAULT_SUPERVISOR_CAPACITY) &&
         (!input.companyId || input.companyId === candidate.companyId)
           ? candidate
           : null;
@@ -244,9 +245,11 @@ export function createAccountsActions(
             s.status === "active" &&
             s.id !== id,
         ).length;
-        if (load >= candidate.capacity)
+        if (load >= (candidate.capacity ?? DEFAULT_SUPERVISOR_CAPACITY))
           throw new DomainError(
-            `${candidate.name} already mentors the maximum of ${candidate.capacity} active students.`,
+            `${candidate.name} already mentors the maximum of ${
+              candidate.capacity ?? DEFAULT_SUPERVISOR_CAPACITY
+            } active students.`,
           );
         const companyId = input.companyId ?? target.companyId;
         if (companyId && companyId !== candidate.companyId)
@@ -282,7 +285,7 @@ export function createAccountsActions(
         status: "active",
         title: input.title ?? "Supervisor",
         department: input.department ?? "Other",
-        capacity: input.capacity ?? 5,
+        capacity: input.capacity ?? DEFAULT_SUPERVISOR_CAPACITY,
         idNumber,
         phone: input.phone,
         salutation: input.salutation,

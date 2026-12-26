@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db } from "@/server/database";
+import { clientIp } from "@/server/rate-limit";
 import { accountSnapshot } from "@/server/portal-service";
 import { accountUsers } from "@/lib/prototype";
 import type { PortalData } from "@/domain/portal/snapshot";
@@ -107,15 +108,27 @@ export async function POST(
         .safeParse(body);
       if (!parsed.success)
         throw new HttpError(400, "Check your email and password.");
-      const email = parsed.data.email.trim().toLowerCase(),
-        key = digest(email);
-      const attempt = await db.portalLoginAttempt.findUnique({
-        where: { key },
-      });
-      if (attempt && attempt.resetAt > new Date() && attempt.count >= 10)
+      const email = parsed.data.email.trim().toLowerCase();
+      // Lockouts are keyed by BOTH the email and the source IP, so an
+      // attacker cannot lock someone else out by knowing only their email,
+      // and a per-IP limit slows password spraying across many accounts.
+      const ip = clientIp(request);
+      const key = digest(`${email}|${ip}`);
+      const ipAttemptKey = digest(`login-ip|${ip}`);
+      const now = new Date();
+      const [attempt, ipAttempt] = await Promise.all([
+        db.portalLoginAttempt.findUnique({ where: { key } }),
+        db.portalLoginAttempt.findUnique({ where: { key: ipAttemptKey } }),
+      ]);
+      if (attempt && attempt.resetAt > now && attempt.count >= 10)
         throw new HttpError(
           429,
           "Too many sign-in attempts. Try again in 15 minutes.",
+        );
+      if (ipAttempt && ipAttempt.resetAt > now && ipAttempt.count >= 30)
+        throw new HttpError(
+          429,
+          "Too many sign-in attempts from this network. Try again in 15 minutes.",
         );
       const account = await db.portalAccount.findUnique({ where: { email } });
       // A fixed valid dummy hash makes unknown-account attempts run scrypt too.
@@ -138,20 +151,29 @@ export async function POST(
             "Your account is awaiting coordinator approval. You will be able to sign in once it is approved.",
           );
         const resetAt = new Date(Date.now() + 15 * 60 * 1000);
-        await db.portalLoginAttempt.upsert({
-          where: { key },
-          create: { key, count: 1, resetAt },
-          update:
-            attempt && attempt.resetAt > new Date()
-              ? { count: { increment: 1 } }
-              : { count: 1, resetAt },
-        });
+        const recordFailed = (where: { key: string }, prior: typeof attempt) =>
+          db.portalLoginAttempt.upsert({
+            where,
+            create: { key: where.key, count: 1, resetAt },
+            update:
+              prior && prior.resetAt > new Date()
+                ? { count: { increment: 1 } }
+                : { count: 1, resetAt },
+          });
+        await Promise.all([
+          recordFailed({ key }, attempt),
+          recordFailed({ key: ipAttemptKey }, ipAttempt),
+        ]);
         throw new HttpError(
           401,
           "Check your email and password, or ask your coordinator for access.",
         );
       }
       await db.portalLoginAttempt.deleteMany({ where: { key } });
+      // A successful sign-in also clears this IP's failed counter only when
+      // no other account is being attacked through it: keep it simple and
+      // leave the per-IP window to expire naturally.
+
       await removeSession();
       await createSession(account.id);
       return Response.json(await accountSnapshot(account));

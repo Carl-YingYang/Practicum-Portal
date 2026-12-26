@@ -2,6 +2,9 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "@/server/database";
 import { hashPassword } from "@/server/security";
 import { HttpError } from "@/server/security";
+import { withSchoolWrite } from "@/server/persistence/write-queue";
+import { decodeSchoolState, writeSchoolState } from "@/server/persistence/school-state";
+import type { PortalData } from "@/domain/portal/snapshot";
 
 export const INVITATION_TTL_DAYS = 14;
 
@@ -97,8 +100,11 @@ export async function validateInvitation(
 }
 
 /** Consume an invitation: set the account's own password, activate it and
- * return the account so the caller can open a session. Single-use enforced
- * by a conditional update on the usedAt column. */
+ * return the account so the caller can open a session. The account row, the
+ * profile inside the school aggregate and the invitation token are updated in
+ * ONE transaction under the school write lock with a revision bump, so the
+ * next command's account sync cannot revert the activation from a stale
+ * profile. Single-use is enforced by a conditional update on usedAt. */
 export async function consumeInvitation(token: string, password: string) {
   const invitation = await validateInvitation(token);
   const account = await db.portalAccount.findUnique({
@@ -110,23 +116,50 @@ export async function consumeInvitation(token: string, password: string) {
       "This account cannot be activated. Contact your coordinator.",
     );
   const passwordHash = await hashPassword(password);
-  const used = await db.portalInvitation.updateMany({
-    where: { tokenHash: hashInvitationToken(token), usedAt: null },
-    data: { usedAt: new Date() },
-  });
-  if (used.count !== 1)
-    throw new HttpError(
-      409,
-      "This invitation was already used. Sign in with your account instead.",
-    );
-  const updated = await db.portalAccount.update({
-    where: { id: account.id },
-    data: { passwordHash, status: "active", mustChangePassword: false },
-  });
-  return updated;
+  return withSchoolWrite(account.schoolId, () =>
+    db.$transaction(
+      async (tx) => {
+        const school = await tx.portalSchool.update({
+          where: { id: account.schoolId },
+          data: { revision: { increment: 1 } },
+        });
+        const used = await tx.portalInvitation.updateMany({
+          where: { tokenHash: hashInvitationToken(token), usedAt: null },
+          data: { usedAt: new Date() },
+        });
+        if (used.count !== 1)
+          throw new HttpError(
+            409,
+            "This invitation was already used. Sign in with your account instead.",
+          );
+        // The profile in the school aggregate must match the account row, or
+        // the very next command would sync the stale "invited" state back.
+        const data: PortalData = decodeSchoolState(school.stateJson);
+        for (const record of [
+          ...data.students,
+          ...data.supervisors,
+          ...data.coordinators,
+        ] as { id?: string; accountStatus?: string; mustChangePassword?: boolean; password?: string }[]) {
+          if (record.id === account.profileId) {
+            record.accountStatus = "active";
+            record.mustChangePassword = false;
+            delete record.password;
+          }
+        }
+        await writeSchoolState(tx, account.schoolId, school.revision, data);
+        return tx.portalAccount.update({
+          where: { id: account.id },
+          data: { passwordHash, status: "active", mustChangePassword: false },
+        });
+      },
+      { maxWait: 10000, timeout: 20000 },
+    ),
+  );
 }
 
-// --- Simple in-memory IP rate limiting for public invitation endpoints. ---
+// --- Legacy in-memory IP rate limiter. Public endpoints now use the
+// database-backed limiter in src/server/rate-limit.ts (survives restarts and
+// serverless instance fan-out); kept until every caller has moved over. ---
 const attempts = new Map<string, { count: number; resetAt: number }>();
 
 export function rateLimit(

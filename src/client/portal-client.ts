@@ -361,14 +361,49 @@ if (typeof window !== "undefined") {
       event.returnValue = "";
     }
   });
+  // Refresh-on-focus is throttled: returning to the tab does not need a full
+  // snapshot more than once every 15 seconds.
+  let lastFocusRefresh = 0;
   window.addEventListener("focus", () => {
+    if (Date.now() - lastFocusRefresh < 15000) return;
+    lastFocusRefresh = Date.now();
     void refreshPortal().catch(() => {});
   });
-  setInterval(() => {
+  // Background polling checks the school revision only (a few bytes) every
+  // 60 seconds while the tab is visible; the full snapshot is fetched just
+  // once when a change is detected. A 401 means the session or the account
+  // is gone (for example the coordinator disabled the account) — sign out.
+  async function pollRevision() {
     if (
-      document.visibilityState === "visible" &&
-      portalStore.getState().currentUser
+      document.visibilityState !== "visible" ||
+      !portalStore.getState().currentUser
     )
-      void refreshPortal().catch(() => {});
-  }, 5000);
+      return;
+    try {
+      const response = await fetch("/api/auth/revision", {
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        if (portalStore.getState().currentUser)
+          await signOut().catch(() => {});
+        toast.info("Signed out", {
+          description: "Your session ended. Please sign in again.",
+        });
+        return;
+      }
+      if (!response.ok) return;
+      const payload = (await response.json()) as { revision?: number };
+      if (
+        typeof payload.revision === "number" &&
+        payload.revision > appliedRevision
+      )
+        await refreshPortal().catch(() => {});
+    } catch {
+      // Network hiccup: the next poll retries; refreshPortal already
+      // surfaces connection errors when it does run.
+    }
+  }
+  setInterval(() => {
+    void pollRevision();
+  }, 60000);
 }

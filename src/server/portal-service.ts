@@ -51,6 +51,10 @@ export async function syncAccounts(
   tx: Transaction,
   data: PortalData,
   schoolId: string,
+  /** Pre-command snapshot of the same school. When provided, an account's
+   * fields are written ONLY if the command actually changed the profile —
+   * a stale or untouched profile can never revert an account row. */
+  prev?: PortalData,
 ) {
   const users = accountUsers(data);
   const accounts = new Map(
@@ -63,6 +67,13 @@ export async function syncAccounts(
       (profile) => [profile.id, profile],
     ),
   );
+  const prevProfiles = new Map(
+    prev
+      ? [...prev.students, ...prev.supervisors, ...prev.coordinators].map(
+          (profile) => [profile.id, profile],
+        )
+      : [],
+  );
   for (const user of users) {
     const profileId = (user.studentId ??
       user.supervisorId ??
@@ -74,6 +85,19 @@ export async function syncAccounts(
       status: user.accountStatus ?? "active",
       mustChangePassword: user.mustChangePassword ?? false,
     };
+    // Skip when this command did not change the profile: comparing against
+    // the pre-command snapshot prevents an untouched (or stale) profile from
+    // overwriting server-managed account state such as an activated password.
+    const before = prevProfiles.get(profileId);
+    if (
+      existing &&
+      before &&
+      before.email.trim().toLowerCase() === fields.email &&
+      (before.accountStatus ?? "active") === fields.status &&
+      (before.mustChangePassword ?? false) === fields.mustChangePassword &&
+      !profile.password
+    )
+      continue;
     if (!existing && !profile.password)
       throw new HttpError(
         400,
@@ -183,7 +207,7 @@ export async function executeSystemCommand(
         // the provisioning temp password), then the registered person's own
         // password replaces it and the profile is aligned so no invitation
         // or forced change remains anywhere.
-        await syncAccounts(tx, next, schoolId);
+        await syncAccounts(tx, next, schoolId, data);
         if (patch) {
           for (const record of [
             ...next.students,
@@ -295,7 +319,7 @@ export async function executeCommand(account: PortalAccount, body: unknown) {
             if (!data.journals.some((j) => j.id === journal.id))
               journal.cadence = data.schoolIdentity.journalCadence ?? "weekly";
         next.students = recalculateHours(next.students, next.timeLogs);
-        await syncAccounts(tx, next, account.schoolId);
+        await syncAccounts(tx, next, account.schoolId, data);
         await writeSchoolState(tx, school.id, school.revision, next);
         await tx.portalReceipt.create({
           data: { accountId: account.id, requestId: command.requestId },

@@ -7,10 +7,8 @@ import {
   failure,
   hashPassword,
 } from "@/server/security";
-import {
-  validateRegistrationToken,
-  registrationRateLimit,
-} from "@/server/registration-link";
+import { validateRegistrationToken } from "@/server/registration-link";
+import { dbRateLimit } from "@/server/rate-limit";
 import { executeSystemCommand } from "@/server/portal-service";
 import { decodeSchoolState } from "@/server/persistence/school-state";
 import { accountUsers } from "@/lib/prototype";
@@ -52,7 +50,7 @@ const schema = z
  * the school name and the directory of company names to affiliate with. */
 export async function GET(request: Request) {
   try {
-    registrationRateLimit(request, "registration-validate", 30, 15 * 60 * 1000);
+    dbRateLimit(request, "registration-validate", 30, 15 * 60 * 1000);
     const token = new URL(request.url).searchParams.get("token") ?? "";
     const parsed = z.string().min(20).max(200).safeParse(token);
     if (!parsed.success)
@@ -109,7 +107,7 @@ function coordinatorActor(data: ReturnType<typeof decodeSchoolState>): User {
 export async function POST(request: Request) {
   try {
     checkOrigin(request);
-    registrationRateLimit(request, "registration", 10, 15 * 60 * 1000);
+    dbRateLimit(request, "registration", 10, 15 * 60 * 1000);
     const body = await jsonBody(request);
     const parsed = schema.safeParse(body);
     if (!parsed.success)

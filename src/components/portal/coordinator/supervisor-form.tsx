@@ -6,6 +6,7 @@ import { flushChanges } from "@/client/portal-client";
 import { useAppStore } from "@/store/use-app-store";
 import { getSupervisor, schoolYearOptions } from "@/lib/selectors";
 import type { ViewParams, Department } from "@/lib/types";
+import { DEFAULT_SUPERVISOR_CAPACITY } from "@/lib/types";
 import { DEPARTMENTS } from "@/lib/types";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
@@ -62,7 +63,9 @@ export function SupervisorForm({
   const [companyName, setCompanyName] = React.useState<string>("");
   const [title, setTitle] = React.useState("");
   const [department, setDepartment] = React.useState<Department | "">("");
-  const [capacity, setCapacity] = React.useState("5");
+  const [capacity, setCapacity] = React.useState(
+    String(DEFAULT_SUPERVISOR_CAPACITY),
+  );
   const [schoolYear, setSchoolYear] = React.useState<string>("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [credsOpen, setCredsOpen] = React.useState(false);

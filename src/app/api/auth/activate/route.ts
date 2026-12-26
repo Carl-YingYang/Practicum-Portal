@@ -8,7 +8,8 @@ import {
   createSession,
   removeSession,
 } from "@/server/security";
-import { consumeInvitation, rateLimit } from "@/server/invitations";
+import { consumeInvitation } from "@/server/invitations";
+import { dbRateLimit } from "@/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -21,7 +22,7 @@ const PASSWORD_RULE =
 export async function POST(request: Request) {
   try {
     checkOrigin(request);
-    rateLimit(request, "activate", 10, 15 * 60 * 1000);
+    await dbRateLimit(request, "activate", 10, 15 * 60 * 1000);
     const body = await jsonBody(request);
     const parsed = z
       .object({

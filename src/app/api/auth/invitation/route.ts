@@ -4,7 +4,8 @@ import {
   checkOrigin,
   failure,
 } from "@/server/security";
-import { validateInvitation, rateLimit } from "@/server/invitations";
+import { validateInvitation } from "@/server/invitations";
+import { dbRateLimit } from "@/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,7 +14,7 @@ export const runtime = "nodejs";
  * the invited person by name/role before they choose a password. */
 export async function GET(request: Request) {
   try {
-    rateLimit(request, "invitation-validate", 30, 15 * 60 * 1000);
+    await dbRateLimit(request, "invitation-validate", 30, 15 * 60 * 1000);
     const token = new URL(request.url).searchParams.get("token") ?? "";
     const parsed = z.string().min(20).max(200).safeParse(token);
     if (!parsed.success)
