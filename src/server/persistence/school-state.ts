@@ -16,15 +16,13 @@ export function decodeSchoolState(stateJson: string): PortalData {
     // Billing left the MVP; ignore legacy saved keys instead of erroring.
     delete data.subscription;
     delete data.toolsConfig;
-    // The report builder and block forms were removed; drop their legacy
-    // saved keys so old states load cleanly.
-    for (const legacy of [
-      "formDocuments",
-      "formAssignments",
-      "formSubmissions",
-      "reportFormat",
-    ] as const)
-      delete data[legacy];
+    // The report builder and practicum templates are gone; their saved keys
+    // are ignored. FORM data is never dropped: existing schools keep their
+    // formDocuments / formAssignments / formSubmissions, and older states
+    // without those keys load with empty collections.
+    delete data.reportFormat;
+    for (const key of ["formDocuments", "formAssignments", "formSubmissions"] as const)
+      if (!Array.isArray(data[key])) data[key] = [];
     if (!Array.isArray(data.evaluationSheets) || !data.evaluationSheets.length)
       data.evaluationSheets = DEFAULT_EVALUATION_SHEETS;
     return data;
