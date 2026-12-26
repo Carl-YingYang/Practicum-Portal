@@ -195,7 +195,7 @@ const { load } = require("./load-ts.cjs");
     const threeWeeksAgo = new Date(Date.now() - 21 * 86400000)
       .toISOString()
       .slice(0, 10);
-    await command(student, "addManualTimeLog", [
+    await command(coordinator, "addManualTimeLog", [
       {
         userId: myId,
         role: "student",

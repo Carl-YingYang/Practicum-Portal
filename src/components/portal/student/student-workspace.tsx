@@ -52,6 +52,17 @@ const StudentConnect = dynamic(
   () => import("./student-connect").then((module) => module.StudentConnect),
   { loading: () => <WorkspaceLoader /> },
 );
+const StudentForms = dynamic(
+  () => import("./student-forms").then((module) => module.StudentForms),
+  { loading: () => <WorkspaceLoader /> },
+);
+const StudentFormWorkspace = dynamic(
+  () =>
+    import("./student-form-workspace").then(
+      (module) => module.StudentFormWorkspace,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
 /**
  * Top-level router for the Student workspace. Reads `view` from the store
  * and renders the matching page component. Default falls back to dashboard.
@@ -70,7 +81,7 @@ export function StudentWorkspace() {
   // "Connect to supervisor" while waiting for placement.
   if (
     !student?.supervisorId &&
-    !["student.profile", "student.connect"].includes(view)
+    !["student.profile", "student.connect", "student.forms", "student.form-view"].includes(view)
   )
     return <StudentDashboard />;
   switch (view) {
@@ -93,6 +104,16 @@ export function StudentWorkspace() {
       return <EvaluationView />;
     case "student.time-clock":
       return <TimeClockView />;
+    case "student.forms":
+      return <StudentForms />;
+    case "student.form-view":
+      return (
+        <StudentFormWorkspace
+          key={`${viewParams.formId}:${viewParams.assignmentId ?? ""}`}
+          formId={viewParams.formId}
+          assignmentId={viewParams.assignmentId}
+        />
+      );
     case "student.connect":
       return <StudentConnect />;
     case "student.profile":

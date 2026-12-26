@@ -49,8 +49,23 @@ const LinkRequests = dynamic(
   () => import("./link-requests").then((module) => module.LinkRequests),
   { loading: () => <WorkspaceLoader /> },
 );
+const SupervisorFormsList = dynamic(
+  () =>
+    import("./supervisor-forms-list").then(
+      (module) => module.SupervisorFormsList,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
+const SupervisorFormWorkspace = dynamic(
+  () =>
+    import("./supervisor-form-workspace").then(
+      (module) => module.SupervisorFormWorkspace,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
 export function SupervisorWorkspace() {
   const view = useAppStore((s) => s.view);
+  const viewParams = useAppStore((s) => s.viewParams);
   switch (view) {
     case "supervisor.dashboard":
       return <SupervisorDashboard />;
@@ -70,6 +85,16 @@ export function SupervisorWorkspace() {
       return <JournalReview />;
     case "supervisor.time-monitor":
       return <InternsList />;
+    case "supervisor.forms":
+      return <SupervisorFormsList />;
+    case "supervisor.form-view":
+      return (
+        <SupervisorFormWorkspace
+          key={`${viewParams.formId}:${viewParams.studentId ?? ""}`}
+          formId={viewParams.formId}
+          studentId={viewParams.studentId}
+        />
+      );
     case "supervisor.requests":
       return <LinkRequests />;
     case "supervisor.profile":

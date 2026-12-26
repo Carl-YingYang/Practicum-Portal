@@ -136,7 +136,7 @@ const { startServer } = require("./server-harness.cjs");
         password: "Sneaky123",
       },
     });
-    assert.equal(escalate.status(), 400, await escalate.text());
+    assert.equal(escalate.status(), 403, await escalate.text());
     console.log("PASS coordinator self-registration blocked");
 
     // 8. A supervisor self-registers under a NEW company; starts pending.

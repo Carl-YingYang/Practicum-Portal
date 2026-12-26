@@ -1,5 +1,9 @@
 "use client";
 
+import type {
+  FormStatus,
+  FormSubmissionStatus,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   CheckCircle2,
@@ -123,6 +127,53 @@ export function EvaluationStatusBadge({
 }
 
 
+
+const formStatusConfig: Record<FormStatus, { tone: Tone; label: string }> = {
+  draft: { tone: "slate", label: "Draft" },
+  published: { tone: "emerald", label: "Published" },
+  archived: { tone: "amber", label: "Archived" },
+};
+
+export function FormStatusBadge({ status }: { status: FormStatus }) {
+  const cfg = formStatusConfig[status];
+  return (
+    <Badge tone={cfg.tone} dot>
+      {cfg.label}
+    </Badge>
+  );
+}
+
+// ---- Form submission status badge ----
+const submissionStatusConfig: Record<
+  FormSubmissionStatus,
+  { tone: Tone; label: string; icon: LucideIcon }
+> = {
+  not_started: { tone: "slate", label: "Not started", icon: FileEdit },
+  in_progress: { tone: "slate", label: "In progress", icon: FileEdit },
+  submitted: { tone: "teal", label: "Submitted", icon: Send },
+  under_review: { tone: "amber", label: "Under review", icon: Clock },
+  approved: { tone: "emerald", label: "Approved", icon: CheckCircle2 },
+  needs_revision: { tone: "red", label: "Needs revision", icon: RotateCcw },
+};
+
+export function SubmissionStatusBadge({
+  status,
+  withIcon,
+}: {
+  status: FormSubmissionStatus;
+  withIcon?: boolean;
+}) {
+  const cfg = submissionStatusConfig[status];
+  return (
+    <Badge
+      tone={cfg.tone}
+      icon={withIcon ? cfg.icon : undefined}
+      dot={!withIcon}
+    >
+      {cfg.label}
+    </Badge>
+  );
+}
 
 export function UnassignedBadge() {
   return (

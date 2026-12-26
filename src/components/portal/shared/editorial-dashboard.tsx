@@ -10,6 +10,8 @@ import {
   activeTimeLog,
   elapsedMs,
   formatTimer,
+  assignedFormsForUser,
+  submissionFor,
 } from "@/lib/selectors";
 import { ROLE_LABELS, type Role, type ViewKey } from "@/lib/types";
 import { SchoolIdentityModal } from "./school-identity-modal";
@@ -22,6 +24,9 @@ export function EditorialDashboard({ role }: { role: Role }) {
     journals,
     evaluations,
     timeLogs,
+    formDocuments,
+    formAssignments,
+    formSubmissions,
     schoolIdentity,
     navigate,
   } = state;
@@ -48,6 +53,14 @@ export function EditorialDashboard({ role }: { role: Role }) {
   const myEvals = evaluations.filter(
     (e) => ids.has(e.studentId) && e.status === "submitted",
   );
+  const assigned = assignedFormsForUser(formDocuments, formAssignments, user);
+  const outstandingForms = assigned.filter(
+    ({ form }) =>
+      !["approved", "submitted", "under_review"].includes(
+        submissionFor(formSubmissions, form.id, user.id)?.status ??
+          "not_started",
+      ),
+  );
   const totalHours = cohort.reduce((sum, s) => sum + s.loggedHours, 0);
   const required = cohort.reduce((sum, s) => sum + s.requiredHours, 0);
   const pct = required
@@ -69,9 +82,9 @@ export function EditorialDashboard({ role }: { role: Role }) {
             detail: "reviewed by your supervisor",
           },
           {
-            label: "Saved drafts",
-            value: `${myJournals.filter((j) => j.status === "draft").length}`,
-            detail: "journal entries you can finish",
+            label: "Forms to complete",
+            value: `${outstandingForms.length}`,
+            detail: "assigned to your account",
           },
         ]
       : [
@@ -108,7 +121,7 @@ export function EditorialDashboard({ role }: { role: Role }) {
     label: string;
     detail: string;
     view: ViewKey;
-    params?: { journalId?: string };
+    params?: { journalId?: string; formId?: string };
   }[] =
     role === "student"
       ? [
@@ -117,6 +130,14 @@ export function EditorialDashboard({ role }: { role: Role }) {
             detail: j.rejectionReason || j.date,
             view: "student.journal-new" as ViewKey,
             params: { journalId: j.id },
+          })),
+          ...outstandingForms.map(({ form, assignment }) => ({
+            label: form.title,
+            detail: assignment.dueDate
+              ? `${Date.parse(assignment.dueDate) < now ? "Overdue" : "Due"} ${assignment.dueDate.slice(0, 10)}`
+              : "Ready to complete",
+            view: "student.form-view" as ViewKey,
+            params: { formId: form.id },
           })),
           ...myJournals
             .filter((j) => j.status === "draft")
@@ -139,6 +160,11 @@ export function EditorialDashboard({ role }: { role: Role }) {
               label: `${cohort.filter((s) => !myEvals.some((e) => e.studentId === s.id)).length} interns need an evaluation`,
               detail: "Review performance and recommendations.",
               view: "supervisor.evaluations",
+            },
+            {
+              label: `${outstandingForms.length} shared forms to complete`,
+              detail: "Open your assigned forms.",
+              view: "supervisor.forms",
             },
           ]
         : [

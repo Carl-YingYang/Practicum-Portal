@@ -1,3 +1,4 @@
+import { ratingResponseErrors, formBlockVisible } from "@/domain/form-templates";
 import { totalMinutes } from "@/domain/attendance/hours";
 import type {
   Coordinator,
@@ -5,6 +6,8 @@ import type {
   Supervisor,
   TimeLog,
   User,
+  FormDocument,
+  FormFieldValue,
 } from "./types";
 import { mockUsers } from "./mock-data";
 
@@ -130,3 +133,20 @@ export function validateTimeEntry(
   return null;
 }
 
+export function responseErrors(
+  form: FormDocument,
+  values: Record<string, FormFieldValue>,
+): string[] {
+  return form.blocks.flatMap((b) => {
+    if(!formBlockVisible(b,values))return [];
+    const value = values[b.id];
+    if (
+      ["fill-in", "signature"].includes(b.type) &&
+      (b.required ?? b.type === "fill-in") &&
+      !(typeof value === "string" && value.trim())
+    )
+      return [`Complete ${b.label ?? b.caption ?? "the required field"}.`];
+    if (b.type === "rating-table") return ratingResponseErrors(b, value);
+    return [];
+  });
+}

@@ -80,6 +80,14 @@ const CoordinatorForm = dynamic(
   () => import("./coordinator-form").then((module) => module.CoordinatorForm),
   { loading: () => <WorkspaceLoader /> },
 );
+const FormsHub = dynamic(
+  () => import("./forms-hub").then((module) => module.FormsHub),
+  { loading: () => <WorkspaceLoader /> },
+);
+const FormEditor = dynamic(
+  () => import("./form-editor").then((module) => module.FormEditor),
+  { loading: () => <WorkspaceLoader /> },
+);
 const WhoIsWithWhom = dynamic(
   () =>
     import("./who-is-with-whom").then((module) => module.WhoIsWithWhom),
@@ -124,6 +132,12 @@ export function CoordinatorWorkspace() {
       return <BulkCreateUsers />;
     case "coordinator.coordinator-new":
       return <CoordinatorForm coordinatorId={viewParams.coordinatorId} />;
+    case "coordinator.forms":
+      return <FormsHub />;
+    case "coordinator.form-editor":
+      return (
+        <FormEditor key={viewParams.formId} formId={viewParams.formId} />
+      );
     case "coordinator.who":
       return <WhoIsWithWhom />;
     case "coordinator.settings-school":

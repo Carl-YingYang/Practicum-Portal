@@ -9,6 +9,7 @@ import {
   FileText,
   type LucideIcon,
 } from "lucide-react";
+import { assignmentAppliesTo } from "@/lib/selectors";
 import { useAppStore } from "@/store/use-app-store";
 import type { ViewKey, ViewParams } from "@/lib/types";
 
@@ -135,6 +136,72 @@ export function useNotifications(): NotificationItem[] {
           },
         });
     }
+    for (const a of state.formAssignments.filter((a) =>
+      assignmentAppliesTo(a, actor),
+    )) {
+      const form = state.formDocuments.find((f) => f.id === a.formId);
+      if (form?.status === "published")
+        items.push({
+          id: `assignment:${a.id}`,
+          category: "info",
+          icon: FileText,
+          title: "New form assignment",
+          description: `${form.title}${a.dueDate ? ` · Due ${a.dueDate}` : ""}`,
+          timestamp: a.createdAt,
+          action: {
+            label: "Open form",
+            view:
+              actor.role === "student"
+                ? "student.form-view"
+                : "supervisor.form-view",
+            params: { formId: a.formId },
+          },
+        });
+    }
+    for (const sub of state.formSubmissions) {
+      if (
+        actor.role === "coordinator" &&
+        ["submitted", "under_review"].includes(sub.status) &&
+        sub.submittedAt
+      )
+        items.push({
+          id: `form:${sub.id}:submitted:${sub.submittedAt}`,
+          category: "approval",
+          icon: FileText,
+          title: "Form response ready for review",
+          description: sub.formSnapshot?.title ?? "Assigned form",
+          timestamp: sub.submittedAt,
+          action: {
+            label: "Review responses",
+            view: "coordinator.forms",
+          },
+        });
+      if (
+        sub.userId === actor.id &&
+        sub.reviewedAt &&
+        ["approved", "needs_revision"].includes(sub.status)
+      )
+        items.push({
+          id: `form:${sub.id}:${sub.status}:${sub.reviewedAt}`,
+          category: sub.status === "approved" ? "success" : "urgent",
+          icon: ClipboardList,
+          title:
+            sub.status === "approved"
+              ? "Form response approved"
+              : "Form response needs revision",
+          description:
+            sub.reviewNote ?? sub.formSnapshot?.title ?? "Review your response",
+          timestamp: sub.reviewedAt,
+          action: {
+            label: "Open form",
+            view:
+              actor.role === "student"
+                ? "student.form-view"
+                : "supervisor.form-view",
+            params: { formId: sub.formId },
+          },
+        });
+    }
     if (actor.role === "student")
       for (const e of state.evaluations.filter(
         (e) =>
@@ -189,6 +256,9 @@ export function useNotifications(): NotificationItem[] {
     state.currentUser,
     state.students,
     state.journals,
+    state.formAssignments,
+    state.formDocuments,
+    state.formSubmissions,
     state.evaluations,
     state.timeLogs,
   ]);

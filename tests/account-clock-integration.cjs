@@ -87,7 +87,7 @@ const { startServer } = require("./server-harness.cjs");
       );
       await login(ctx, c.email, c.password);
     }
-    const created = await command(student, "addManualTimeLog", [
+    const created = await command(coordinator, "addManualTimeLog", [
       {
         userId: actor.studentId,
         role: "student",

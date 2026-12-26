@@ -1,5 +1,8 @@
 import { defaultTermDates } from "./academic-term";
 import type {
+  FormAssignment,
+  FormDocument,
+  FormSubmission,
   ActivityLog,
   Company,
   Coordinator,
@@ -1496,6 +1499,698 @@ export const avatarPalette = [
 // (Journal + Performance Evaluation + OJT Sheet + Program Eval).
 // ============================================================
 
+const defaultScale = [
+  "Poor (1)",
+  "Fair (2)",
+  "Good (3)",
+  "Very Good (4)",
+  "Excellent (5)",
+];
+
+export const formDocuments: FormDocument[] = [
+  {
+    id: "form-1",
+    title: "Practicum Weekly Journal",
+    description:
+      "Standard weekly journal template students fill out and supervisors sign off on.",
+    category: "journal",
+    status: "published",
+    version: 2,
+    createdBy: "u-coord",
+    createdAt: "2025-05-01T08:00:00.000Z",
+    updatedAt: "2025-06-15T10:00:00.000Z",
+    publishedAt: "2025-06-15T10:00:00.000Z",
+    blocks: [
+      {
+        id: "b1",
+        type: "heading",
+        level: 1,
+        text: "Practicum Journal",
+      },
+      {
+        id: "b2",
+        type: "info-field",
+        label: "Week #",
+        placeholder: "e.g. Week 5",
+      },
+      {
+        id: "b3",
+        type: "info-field",
+        label: "Date",
+        placeholder: "MM / DD / YYYY",
+      },
+      {
+        id: "b4",
+        type: "heading",
+        level: 2,
+        text: "I. Task Assigned",
+      },
+      {
+        id: "b5",
+        type: "fill-in",
+        label: "Tasks",
+        multiline: true,
+        placeholder: "Describe the tasks assigned this week...",
+      },
+      {
+        id: "b6",
+        type: "heading",
+        level: 2,
+        text: "II. Learnings",
+      },
+      {
+        id: "b7",
+        type: "fill-in",
+        label: "Learnings",
+        multiline: true,
+        placeholder: "What did you learn this week?",
+      },
+      {
+        id: "b8",
+        type: "info-field",
+        label: "Cumulative No. of Hours",
+        placeholder: "0",
+      },
+      {
+        id: "b9",
+        type: "divider",
+      },
+      {
+        id: "b10",
+        type: "paragraph",
+        text: "Prepared by: ____________________   Noted by: ____________________",
+      },
+      {
+        id: "b11",
+        type: "paragraph",
+        text: "Name of Student                              Supervisor",
+      },
+    ],
+  },
+  {
+    id: "form-2",
+    title: "Performance Evaluation for Practicum Students",
+    description:
+      "Comprehensive 13-criteria performance evaluation with a 5-point rating scale. Filled out by company supervisors at the end of the practicum.",
+    category: "evaluation",
+    status: "published",
+    version: 1,
+    createdBy: "u-coord",
+    createdAt: "2025-05-10T08:00:00.000Z",
+    updatedAt: "2025-05-12T08:00:00.000Z",
+    publishedAt: "2025-05-12T08:00:00.000Z",
+    blocks: [
+      { id: "b1", type: "heading", level: 1, text: "Performance Evaluation for Practicum Students" },
+      { id: "b2", type: "info-field", label: "Name of Trainee", placeholder: "Full name" },
+      { id: "b3", type: "info-field", label: "Job Assignment", placeholder: "Role / position" },
+      { id: "b4", type: "info-field", label: "Name of Department", placeholder: "Department" },
+      {
+        id: "b5",
+        type: "instruction",
+        text: "TO THE RATER: This form has been developed to monitor the performance of each Practicum Student not only for grading purposes but also to provide a basis for identifying his/her strengths and weaknesses. Kindly rate each item by placing a cross (X) on the box that corresponds to the item. Thank you very much for your time and support for the practicum program.",
+      },
+      {
+        id: "b6",
+        type: "rating-table",
+        scaleLabels: defaultScale,
+        criteria: [
+          { id: "q1", label: "1. QUALITY OF WORK" },
+          { id: "q1a", label: "a. Is his/her work accurate and thorough?" },
+          { id: "q1b", label: "b. Is his/her work presentable and acceptable?" },
+          { id: "q1c", label: "c. Can he/she detect errors and correct them?" },
+          { id: "q1d", label: "d. Is he/she efficient in doing his/her job?" },
+          { id: "q2", label: "2. JOB KNOWLEDGE" },
+          { id: "q2a", label: "a. How much has he/she learned about his/her job?" },
+          { id: "q2b", label: "b. Does he/she know the function, requirements and responsibilities involved?" },
+          { id: "q3", label: "3. QUANTITY OF WORK" },
+          { id: "q3a", label: "a. How rapidly does she perform his/her task?" },
+          { id: "q3b", label: "b. How consistently does he/she maintain such rate of work?" },
+          { id: "q4", label: "4. DEPENDABILITY" },
+          { id: "q4a", label: "a. Can he/she be depended upon to finish assigned tasks on time and follow instructions?" },
+          { id: "q4b", label: "b. Does he/she possess sense of responsibility?" },
+          { id: "q4c", label: "c. Does he/she have the ability to work with others?" },
+          { id: "q5", label: "5. DILIGENCE" },
+          { id: "q5a", label: "a. Does he/she work hard and concentrate on the work at hand?" },
+          { id: "q6", label: "6. JUDGMENT" },
+          { id: "q6a", label: "a. Does he/she grasp situations and draw correct conclusions?" },
+          { id: "q6b", label: "b. Does his/her judgment be depended upon, even under stress?" },
+          { id: "q7", label: "7. INITIATIVE" },
+          { id: "q7a", label: "a. Does he/she assume responsibilities willingly and voluntarily?" },
+          { id: "q7b", label: "b. Is he/she enterprising and resourceful?" },
+          { id: "q8", label: "8. COOPERATION" },
+          { id: "q8a", label: "a. Does he/she manifest sufficient willingness and capacity to work harmoniously with superiors and co-workers?" },
+          { id: "q9", label: "9. HUMAN RELATIONS" },
+          { id: "q9a", label: "a. Can he/she maintain good and effective public relations with people within and outside of unit?" },
+          { id: "q9b", label: "b. Does he/she show courtesy and respect for others?" },
+          { id: "q10", label: "10. PUNCTUALITY & ATTENDANCE" },
+          { id: "q10a", label: "a. Is he/she regular and punctual in his/her attendance?" },
+          { id: "q10b", label: "b. Does he/she take time out for trivial matters?" },
+          { id: "q10c", label: "c. Does he/she properly observe break periods?" },
+          { id: "q11", label: "11. WORK ATTITUDE" },
+          { id: "q11a", label: "a. Does he/she have positive attitude towards constructive criticism?" },
+          { id: "q11b", label: "b. Is he/she willing to learn?" },
+          { id: "q12", label: "12. PERSONAL GROOMING" },
+          { id: "q12a", label: "a. Does he/she have proper grooming?" },
+          { id: "q12b", label: "b. Does he/she have self-confidence?" },
+          { id: "q12c", label: "c. Does he/she have emotional stability?" },
+          { id: "q13", label: "13. PERSONAL VALUES" },
+          { id: "q13a", label: "a. Can he/she be trusted with confidential matters?" },
+          { id: "q13b", label: "b. Does he/she respect others as well as the resources of the company?" },
+          { id: "q13c", label: "c. Does he/she know when to use company property judiciously?" },
+          { id: "q13d", label: "d. Is he/she aware of her duties and accountability?" },
+          { id: "q13e", label: "e. Does he/she display affection?" },
+          { id: "q13f", label: "f. Does he/she readily accept corrections/advice?" },
+        ],
+      },
+      { id: "b7", type: "heading", level: 2, text: "Comments / Recommendations" },
+      { id: "b8", type: "fill-in", label: "Comments", multiline: true, placeholder: "Write your comments and recommendations..." },
+      { id: "b9", type: "divider" },
+      { id: "b10", type: "signature", caption: "Evaluated by — Signature over Printed Name" },
+    ],
+  },
+  {
+    id: "form-3",
+    title: "OJT Performance Evaluation Sheet",
+    description:
+      "Two-part OJT sheet: Part I filled by the trainee, Part II by the company representative with weighted ratings.",
+    category: "ojt",
+    status: "published",
+    version: 1,
+    createdBy: "u-coord",
+    createdAt: "2025-05-15T08:00:00.000Z",
+    updatedAt: "2025-05-15T08:00:00.000Z",
+    publishedAt: "2025-05-15T08:00:00.000Z",
+    blocks: [
+      { id: "b1", type: "heading", level: 1, text: "On-The-Job Training Performance Evaluation Sheet" },
+      { id: "b2", type: "heading", level: 2, text: "PART I — To be filled up by Trainee" },
+      { id: "b3", type: "info-field", label: "Name", placeholder: "Full name" },
+      { id: "b4", type: "info-field", label: "Age", placeholder: "" },
+      { id: "b5", type: "info-field", label: "Course", placeholder: "e.g. BSIT" },
+      { id: "b6", type: "info-field", label: "Gender", placeholder: "" },
+      { id: "b7", type: "info-field", label: "School", placeholder: "Immaculate Conception I - College of Arts and Technology" },
+      { id: "b8", type: "info-field", label: "Address", placeholder: "A. Bonifacio St. Sta. Maria, Bulacan" },
+      { id: "b9", type: "signature", caption: "Signature of Trainee" },
+      { id: "b10", type: "divider" },
+      { id: "b11", type: "heading", level: 2, text: "PART II — To be filled up by Company Representative" },
+      { id: "b12", type: "info-field", label: "Division Assigned", placeholder: "" },
+      { id: "b13", type: "info-field", label: "Field Training Given", placeholder: "" },
+      {
+        id: "b14",
+        type: "rating-table",
+        scoreMode: true,
+        scaleLabels: ["Poor (1)", "Fair (2)", "Good (3)", "Very Good (4)", "Excellent (5)"],
+        criteria: [
+          { id: "j1", label: "1. Quality of Work (thoroughness, accuracy, neatness & effectiveness)", max: "20%" },
+          { id: "j2", label: "2. Quantity of Work (able to complete work in allotted time)", max: "20%" },
+          { id: "j3", label: "3. Dependability, Reliability & Resourcefulness (ability to work with minimum amount of supervision)", max: "15%" },
+          { id: "j4", label: "4. Attendance (regularity and punctuality in office attendance and proper observation of break time periods)", max: "15%" },
+          { id: "j5", label: "5. Cooperation (works well with everyone; good team worker)", max: "10%" },
+          { id: "j6", label: "6. Judgment (sound decisions; ability to identify & evaluate factors)", max: "10%" },
+          { id: "j7", label: "7. Personality (personal grooming and pleasant disposition)", max: "10%" },
+        ],
+      },
+      { id: "b15", type: "info-field", label: "Total Rating", placeholder: "Sum of all ratings (max 100%)" },
+      { id: "b16", type: "signature", caption: "Evaluated by — Name & Signature / Designation" },
+    ],
+  },
+  {
+    id: "form-4",
+    title: "Practicum Program Evaluation",
+    description:
+      "End-of-program evaluation completed by the trainee to assess the effectiveness of the practicum program itself — its objectives, the coordinator, and the practicum site.",
+    category: "program",
+    status: "published",
+    version: 1,
+    createdBy: "u-coord",
+    createdAt: "2025-06-20T08:00:00.000Z",
+    updatedAt: "2025-06-20T08:00:00.000Z",
+    publishedAt: "2025-06-20T08:00:00.000Z",
+    blocks: [
+      { id: "b1", type: "heading", level: 1, text: "Practicum Program Evaluation" },
+      { id: "b2", type: "info-field", label: "Name of Trainee", placeholder: "" },
+      { id: "b3", type: "info-field", label: "Course", placeholder: "" },
+      { id: "b4", type: "info-field", label: "Date", placeholder: "MM / DD / YYYY" },
+      {
+        id: "b5",
+        type: "instruction",
+        text: "TO THE RATER: This form has been developed to evaluate the effectiveness of the Practicum program by identifying its strengths and weaknesses and soliciting suggestions for improvements. Kindly rate each item by placing a cross (X) on the box that corresponds to the item. Thank you very much for your time and support for the practicum program.",
+      },
+      { id: "b6", type: "heading", level: 2, text: "I. Objectives of the Practicum" },
+      {
+        id: "b7",
+        type: "rating-table",
+        scaleLabels: defaultScale,
+        criteria: [
+          { id: "o1g", role: "heading", label: "1. MARKET ONESELF EFFECTIVELY" },
+          { id: "o1a", label: "a. Learn the actual job-application process" },
+          { id: "o1b", label: "b. Learn to prepare effective resume" },
+          { id: "o1c", label: "c. Learn to dress in proper business attire" },
+          { id: "o1d", label: "d. Learn to prepare for a successful job interview" },
+          { id: "o1e", label: "e. Learn how to pass job-application exams" },
+          { id: "o2g", role: "heading", label: "2. WORK WITH OTHERS EFFECTIVELY" },
+          { id: "o2a", label: "a. Understand the proper way of communications" },
+          { id: "o2b", label: "b. Know the DOs and DON'Ts in the workplace" },
+          { id: "o2c", label: "c. Know the common workplace issues and concerns" },
+          { id: "o2d", label: "d. Understand the different functions and roles of people and persons in the practicum site/department/company" },
+          { id: "o3g", role: "heading", label: "3. BE USEFUL AND ACTIVE PLAYER OF THE COMPANY AND ACQUIRE ACTUAL EXPERIENCE" },
+          { id: "o3a", label: "a. Contribute to the operations of the practicum site/department/company" },
+          { id: "o3b", label: "b. Analyze the practicum site/department/company processes and procedures" },
+          { id: "o3c", label: "c. Design alternatives or improvements of the processes and procedures of the practicum site/department/company based on careful and justifiable analysis and come up with recommended course of actions" },
+          { id: "o3d", label: "d. Communicate and propose properly and effectively the proposal to the right person" },
+          { id: "o4", label: "4. Understand the basic issues and concerns that the practicum site/department/company faces such as salary increase, unions, employee benefits and the like." },
+          { id: "o5", label: "5. Establish contacts and network of friends within the practicum site/department/company for future job placement." },
+          { id: "o6", label: "6. Establish good communications and relations between practicum supervisor and practicum coordinator." },
+          { id: "o7", label: "7. Share effectively the experiences both positive and negative to the practicum class." },
+          { id: "o8", label: "8. Prepare a comprehensive and professional PRACTICUM REPORT." },
+        ],
+      },
+      { id: "b8", type: "heading", level: 2, text: "II. Practicum Coordinator" },
+      {
+        id: "b9",
+        type: "rating-table",
+        scaleLabels: defaultScale,
+        criteria: [
+          { id: "c1", label: "1. Orient the student on the nature and objectives of the practicum, accredited practicum sites and some other important topics such as company policies and regulations, preparation for an interview, proper dress code and behavior." },
+          { id: "c2", label: "2. Assist the students in their practicum application and provide the necessary practicum documents." },
+          { id: "c3", label: "3. Serve as a liaison and resource person both for the students and the practicum site supervisor in assisting students and monitoring their performance." },
+          { id: "c4", label: "4. Create and maintain an electronic group or e-mail and other communication means to maximize the use of the information and communication technology for posting announcements, updates and communications to the students and the practicum site supervisors." },
+          { id: "c5", label: "5. Monitor the activities of the students through visits and consultation with the practicum site supervisor and conduct regular meetings for feedbacks, sharing or experience and discussion of the other important topics." },
+          { id: "c6", label: "6. Evaluate the performance of the students in consultation with the practicum site supervisor." },
+        ],
+      },
+      { id: "b10", type: "heading", level: 2, text: "III. Practicum Site" },
+      {
+        id: "b11",
+        type: "rating-table",
+        scaleLabels: defaultScale,
+        criteria: [
+          { id: "s1", label: "1. Capacity to provide substantive learning experiences in information and communication technology (ICT)." },
+          { id: "s2", label: "2. Ability to develop the student's ability to function in a team environment, gain organization and communication skills, understand professional and ethical responsibilities, promote initiative, innovation and excellence, and to foster life-long learning." },
+          { id: "s3", label: "3. Possible employment and career opportunities." },
+          { id: "s4", label: "4. Proximity of site / Convenience of site." },
+          { id: "s5", label: "5. Availability of the practicum supervisor for supervision and performance evaluation." },
+          { id: "s6", label: "6. Availability of practicum benefits such as transportation allowance, meal allowance, etc." },
+        ],
+      },
+      { id: "b12", type: "heading", level: 2, text: "Comments & Suggestions" },
+      { id: "b13", type: "fill-in", label: "Strengths of the program", multiline: true, placeholder: "What worked well..." },
+      { id: "b14", type: "fill-in", label: "Areas for improvement", multiline: true, placeholder: "What could be improved..." },
+      { id: "b15", type: "signature", caption: "Evaluated by — Name & Signature of Trainee" },
+    ],
+  },
+  {
+    id: "form-5",
+    title: "Practicum Site Evaluation Form",
+    description:
+      "Student's reflective evaluation of the practicum site — recommendation, expectations met, obstacles, and unique contributions.",
+    category: "program",
+    status: "published",
+    version: 1,
+    createdBy: "u-coord",
+    createdAt: "2025-06-22T08:00:00.000Z",
+    updatedAt: "2025-06-22T08:00:00.000Z",
+    publishedAt: "2025-06-22T08:00:00.000Z",
+    blocks: [
+      { id: "b1", type: "heading", level: 1, text: "Practicum Site Evaluation Form" },
+      { id: "b2", type: "info-field", label: "Student's Name", placeholder: "" },
+      { id: "b3", type: "info-field", label: "Date", placeholder: "MM / DD / YYYY" },
+      { id: "b4", type: "info-field", label: "Practicum Site", placeholder: "Company / department" },
+      { id: "b5", type: "info-field", label: "Practicum Supervisor", placeholder: "" },
+      { id: "b6", type: "info-field", label: "Contact #", placeholder: "" },
+      { id: "b7", type: "divider" },
+      {
+        id: "b8",
+        type: "fill-in",
+        label: "1. Would you recommend this company to others for their practicum? Why?",
+        multiline: true,
+        placeholder: "Share your recommendation and reasoning...",
+      },
+      {
+        id: "b9",
+        type: "fill-in",
+        label: "2. Please describe how your experiences did or did not meet the expectations you had when you began the practicum.",
+        multiline: true,
+        placeholder: "Compare expectations vs. actual experience...",
+      },
+      {
+        id: "b10",
+        type: "fill-in",
+        label: "3. Describe any obstacles you faced in carrying out your practicum.",
+        multiline: true,
+        placeholder: "Describe the obstacles and how you handled them...",
+      },
+      {
+        id: "b11",
+        type: "fill-in",
+        label: "4. Did you feel that you made a unique contribution to the organization through your practicum activities? If so, how? If not, why?",
+        multiline: true,
+        placeholder: "Describe your unique contribution (or why not)...",
+      },
+      { id: "b12", type: "signature", caption: "Signature of Student" },
+    ],
+  },
+];
+
+// ============================================================
+// Portal users — flat lookup of every account (coordinators +
+// supervisors + students) so form submission submitters can be
+// resolved by userId. Demo accounts (mockUsers) take precedence;
+// the rest are derived with stable ids like `u-sup-sup2`.
+// ============================================================
+
+const PORTAL_AVATAR_PALETTE = [
+  "#0f766e",
+  "#d97706",
+  "#475569",
+  "#059669",
+  "#dc2626",
+  "#0891b2",
+  "#c2410c",
+  "#7c3aed",
+];
+
+function pickAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return PORTAL_AVATAR_PALETTE[Math.abs(hash) % PORTAL_AVATAR_PALETTE.length];
+}
+
+export const portalUsers: User[] = [
+  // Demo accounts first (real login ids: u-student / u-supervisor / u-coord)
+  ...mockUsers,
+  // Every other supervisor not already in mockUsers
+  ...supervisors
+    .filter((s) => !mockUsers.some((u) => u.supervisorId === s.id))
+    .map<User>((s) => ({
+      id: `u-sup-${s.id}`,
+      name: s.name,
+      email: s.email,
+      role: "supervisor",
+      supervisorId: s.id,
+      idNumber: s.idNumber,
+      avatarColor: pickAvatarColor(s.name),
+    })),
+  // Every other student not already in mockUsers
+  ...students
+    .filter((s) => !mockUsers.some((u) => u.studentId === s.id))
+    .map<User>((s) => ({
+      id: `u-stu-${s.id}`,
+      name: s.name,
+      email: s.email,
+      role: "student",
+      studentId: s.id,
+      idNumber: s.studentNumber,
+      avatarColor: pickAvatarColor(s.name),
+    })),
+  // Every other coordinator not already in mockUsers
+  ...coordinators
+    .filter((c) => !mockUsers.some((u) => u.coordinatorId === c.id))
+    .map<User>((c) => ({
+      id: `u-coord-${c.id}`,
+      name: c.name,
+      email: c.email,
+      role: "coordinator",
+      coordinatorId: c.id,
+      idNumber: c.idNumber ?? "",
+      avatarColor: c.avatarColor ?? pickAvatarColor(c.name),
+    })),
+];
+
+// ============================================================
+// Form assignments — which published form goes to which audience.
+// Mirrors a coordinator having assigned each seeded form.
+// ============================================================
+
+export const formAssignments: FormAssignment[] = [
+  {
+    id: "asg-1",
+    formId: "form-1",
+    target: "all_students",
+    targetUserIds: [],
+    dueDate: "2025-12-15",
+    createdBy: "u-coord",
+    createdAt: "2025-05-12T08:00:00.000Z",
+  },
+  {
+    id: "asg-2",
+    formId: "form-2",
+    target: "all_supervisors",
+    targetUserIds: [],
+    dueDate: "2025-12-15",
+    createdBy: "u-coord",
+    createdAt: "2025-05-12T08:00:00.000Z",
+  },
+  {
+    id: "asg-3",
+    formId: "form-3",
+    target: "all_supervisors",
+    targetUserIds: [],
+    dueDate: "2025-12-15",
+    createdBy: "u-coord",
+    createdAt: "2025-05-15T08:00:00.000Z",
+  },
+  {
+    id: "asg-4",
+    formId: "form-4",
+    target: "all_students",
+    targetUserIds: [],
+    dueDate: "2025-12-15",
+    createdBy: "u-coord",
+    createdAt: "2025-06-20T08:00:00.000Z",
+  },
+  {
+    id: "asg-5",
+    formId: "form-5",
+    target: "all_students",
+    targetUserIds: [],
+    dueDate: "2025-12-15",
+    createdBy: "u-coord",
+    createdAt: "2025-06-22T08:00:00.000Z",
+  },
+];
+
+// ============================================================
+// Form submissions — seeded responses so the coordinator review
+// queue and the supervisor/student inboxes have real data.
+// ============================================================
+
+export const formSubmissions: FormSubmission[] = [
+  // 1. APPROVED Performance Evaluation — Maria Santos → Juan Dela Cruz (s1)
+  {
+    id: "sub-1",
+    formId: "form-2",
+    userId: "u-supervisor",
+    targetStudentId: "s1",
+    values: {
+      b2: "Juan Dela Cruz",
+      b3: "Frontend Developer Intern",
+      b4: "Acme Corp — Engineering",
+      b6: {
+        q1a: "Very Good (4)", q1b: "Very Good (4)", q1c: "Good (3)", q1d: "Very Good (4)",
+        q2a: "Very Good (4)", q2b: "Good (3)",
+        q3a: "Good (3)", q3b: "Good (3)",
+        q4a: "Excellent (5)", q4b: "Very Good (4)", q4c: "Excellent (5)",
+        q5a: "Very Good (4)",
+        q6a: "Very Good (4)", q6b: "Good (3)",
+        q7a: "Very Good (4)", q7b: "Good (3)",
+        q8a: "Good (3)",
+        q9a: "Very Good (4)", q9b: "Excellent (5)",
+        q10a: "Excellent (5)", q10b: "Very Good (4)", q10c: "Excellent (5)",
+        q11a: "Very Good (4)", q11b: "Excellent (5)",
+        q12a: "Good (3)", q12b: "Very Good (4)", q12c: "Good (3)",
+        q13a: "Excellent (5)", q13b: "Excellent (5)", q13c: "Very Good (4)",
+        q13d: "Good (3)", q13e: "Good (3)", q13f: "Very Good (4)",
+      },
+      b8: "Juan is a dependable frontend intern. He picked up the React codebase quickly, communicates well with the team, and ships clean UI work. Could improve on testing his own changes before handoff and asking for help earlier when blocked.",
+      b10: "Maria Santos",
+    },
+    status: "approved",
+    startedAt: "2025-06-24T09:00:00.000Z",
+    submittedAt: "2025-06-25T14:30:00.000Z",
+    reviewedAt: "2025-06-26T10:15:00.000Z",
+    reviewNote: "Approved — thank you, Maria. Detailed and fair assessment.",
+    createdAt: "2025-06-24T09:00:00.000Z",
+    updatedAt: "2025-06-26T10:15:00.000Z",
+  },
+  // 2. SUBMITTED Performance Evaluation — Maria Santos → Diego Ramos (s5)
+  {
+    id: "sub-2",
+    formId: "form-2",
+    userId: "u-supervisor",
+    targetStudentId: "s5",
+    values: {
+      b2: "Diego Ramos",
+      b3: "Mobile Developer Intern",
+      b4: "Acme Corp — Engineering",
+      b6: {
+        q1a: "Good (3)", q1b: "Good (3)", q1c: "Fair (2)", q1d: "Good (3)",
+        q2a: "Good (3)", q2b: "Fair (2)",
+        q3a: "Good (3)", q3b: "Fair (2)",
+        q4a: "Very Good (4)", q4b: "Good (3)", q4c: "Very Good (4)",
+        q5a: "Good (3)",
+        q6a: "Good (3)", q6b: "Fair (2)",
+        q7a: "Good (3)", q7b: "Fair (2)",
+        q8a: "Fair (2)",
+        q9a: "Good (3)", q9b: "Good (3)",
+        q10a: "Very Good (4)", q10b: "Good (3)", q10c: "Very Good (4)",
+        q11a: "Good (3)", q11b: "Good (3)",
+        q12a: "Fair (2)", q12b: "Good (3)", q12c: "Fair (2)",
+        q13a: "Good (3)", q13b: "Good (3)", q13c: "Fair (2)",
+        q13d: "Fair (2)", q13e: "Good (3)", q13f: "Good (3)",
+      },
+      b8: "Diego shows potential on mobile but needs to strengthen fundamentals. Attendance and punctuality are excellent. Recommend more pair-programming sessions to accelerate growth.",
+      b10: "Maria Santos",
+    },
+    status: "submitted",
+    startedAt: "2025-06-28T09:00:00.000Z",
+    submittedAt: "2025-06-30T16:45:00.000Z",
+    reviewedAt: null,
+    reviewNote: null,
+    createdAt: "2025-06-28T09:00:00.000Z",
+    updatedAt: "2025-06-30T16:45:00.000Z",
+  },
+  // 3. IN-PROGRESS OJT sheet — Maria Santos → Diego Ramos (s5)
+  {
+    id: "sub-3",
+    formId: "form-3",
+    userId: "u-supervisor",
+    targetStudentId: "s5",
+    values: {
+      b3: "Diego Ramos",
+      b4: "20",
+      b5: "BSIT",
+      b6: "Male",
+      b7: "Immaculate Conception I - College of Arts and Technology",
+      b8: "A. Bonifacio St. Sta. Maria, Bulacan",
+      b9: "Diego Ramos",
+      b12: "Engineering",
+      b13: "Mobile app development & QA support",
+      b14: { j1: "16", j2: "14", j3: "12" },
+    },
+    status: "in_progress",
+    startedAt: "2025-07-01T09:00:00.000Z",
+    submittedAt: null,
+    reviewedAt: null,
+    reviewNote: null,
+    createdAt: "2025-07-01T09:00:00.000Z",
+    updatedAt: "2025-07-01T11:20:00.000Z",
+  },
+  // 4. SUBMITTED Performance Evaluation — James Cruz → Ana Santos (s2)
+  {
+    id: "sub-4",
+    formId: "form-2",
+    userId: "u-sup-sup2",
+    targetStudentId: "s2",
+    values: {
+      b2: "Ana Santos",
+      b3: "QA Tester Intern",
+      b4: "Globex Solutions — QA",
+      b6: {
+        q1a: "Very Good (4)", q1b: "Excellent (5)", q1c: "Very Good (4)", q1d: "Very Good (4)",
+        q2a: "Very Good (4)", q2b: "Good (3)",
+        q3a: "Very Good (4)", q3b: "Very Good (4)",
+        q4a: "Excellent (5)", q4b: "Excellent (5)", q4c: "Excellent (5)",
+        q5a: "Very Good (4)",
+        q6a: "Very Good (4)", q6b: "Very Good (4)",
+        q7a: "Excellent (5)", q7b: "Very Good (4)",
+        q8a: "Very Good (4)",
+        q9a: "Excellent (5)", q9b: "Excellent (5)",
+        q10a: "Excellent (5)", q10b: "Excellent (5)", q10c: "Excellent (5)",
+        q11a: "Very Good (4)", q11b: "Excellent (5)",
+        q12a: "Very Good (4)", q12b: "Excellent (5)", q12c: "Very Good (4)",
+        q13a: "Excellent (5)", q13b: "Excellent (5)", q13c: "Very Good (4)",
+        q13d: "Very Good (4)", q13e: "Good (3)", q13f: "Very Good (4)",
+      },
+      b8: "Ana is an exceptional QA intern — thorough, organized, and proactive. She found several critical bugs before release. A natural fit for a full-time QA role.",
+      b10: "James Cruz",
+    },
+    status: "submitted",
+    startedAt: "2025-06-29T09:00:00.000Z",
+    submittedAt: "2025-07-01T10:00:00.000Z",
+    reviewedAt: null,
+    reviewNote: null,
+    createdAt: "2025-06-29T09:00:00.000Z",
+    updatedAt: "2025-07-01T10:00:00.000Z",
+  },
+  // 5. SUBMITTED Practicum Program Evaluation — Juan Dela Cruz (student)
+  {
+    id: "sub-5",
+    formId: "form-4",
+    userId: "u-student",
+    values: {
+      b2: "Juan Dela Cruz",
+      b3: "BSIT",
+      b4: "2025-07-01",
+      b7: {
+        o1a: "Very Good (4)", o1b: "Very Good (4)", o1c: "Good (3)", o1d: "Very Good (4)", o1e: "Good (3)",
+        o2a: "Very Good (4)", o2b: "Very Good (4)", o2c: "Good (3)", o2d: "Very Good (4)",
+        o3a: "Very Good (4)", o3b: "Good (3)", o3c: "Good (3)", o3d: "Good (3)",
+        o4: "Good (3)", o5: "Very Good (4)", o6: "Very Good (4)", o7: "Good (3)", o8: "Very Good (4)",
+      },
+      b9: {
+        c1: "Very Good (4)", c2: "Very Good (4)", c3: "Good (3)",
+        c4: "Good (3)", c5: "Very Good (4)", c6: "Very Good (4)",
+      },
+      b11: {
+        s1: "Very Good (4)", s2: "Very Good (4)", s3: "Good (3)",
+        s4: "Good (3)", s5: "Very Good (4)", s6: "Fair (2)",
+      },
+      b13: "The program gave me real-world frontend experience and a supportive mentor. The onboarding was smooth and I learned the actual job-application process.",
+      b14: "More coordinator site visits and a mid-term check-in would help catch issues earlier. Transportation allowance would also ease the commute.",
+      b15: "Juan Dela Cruz",
+    },
+    status: "submitted",
+    startedAt: "2025-06-30T09:00:00.000Z",
+    submittedAt: "2025-07-01T13:00:00.000Z",
+    reviewedAt: null,
+    reviewNote: null,
+    createdAt: "2025-06-30T09:00:00.000Z",
+    updatedAt: "2025-07-01T13:00:00.000Z",
+  },
+  // 6. APPROVED Practicum Site Evaluation — Juan Dela Cruz (student)
+  {
+    id: "sub-6",
+    formId: "form-5",
+    userId: "u-student",
+    values: {
+      b2: "Juan Dela Cruz",
+      b3: "2025-07-02",
+      b4: "Acme Corp",
+      b5: "Maria Santos",
+      b6: "(02) 8123-4567",
+      b8: "Yes, I would strongly recommend Acme Corp. The engineering team is welcoming, the work is meaningful, and interns get to ship real features — not just busywork.",
+      b9: "My expectations were largely met. I hoped to build production UI and I did. The only gap was less mentorship time than I expected during the first two weeks.",
+      b10: "The main obstacle was the commute during the rainy season, plus ramping up on a large codebase with limited documentation. Pairing with a senior dev resolved the second issue.",
+      b11: "Yes — I built and shipped the customer feedback widget end-to-end, which is now live. I also improved the internal component library's form validation examples.",
+      b12: "Juan Dela Cruz",
+    },
+    status: "approved",
+    startedAt: "2025-07-02T09:00:00.000Z",
+    submittedAt: "2025-07-02T11:00:00.000Z",
+    reviewedAt: "2025-07-02T15:30:00.000Z",
+    reviewNote: "Thank you for the thoughtful, specific feedback, Juan!",
+    createdAt: "2025-07-02T09:00:00.000Z",
+    updatedAt: "2025-07-02T15:30:00.000Z",
+  },
+];
+
+// ============================================================
+// v5 — Free-first tool integration (Phase 1)
+// ============================================================
+
+
+// ============================================================
+// Cohort enrichment — stamp section / schoolYear onto students
+// and phone / salutation / schoolYear onto supervisors so the
+// new coordinator filters (section, batch year, status) and CSV
+// exports have realistic, varied data. Applied as a post-export
+// mutation so the seed arrays above stay readable.
+// ============================================================
+
+// Map student id → { section, schoolYear }. Mix of BSCS 3-1 / 3-2
+// sections and 2024-2025 Summer / 2025-2026 2nd Semester batches
+// (including an archived/inactive 2024 batch) so every filter path
+// is exercised.
 const STUDENT_COHORT: Record<string, { section: string; schoolYear: string }> = {
   s1: { section: "BSCS 3-1", schoolYear: "2025-2026 2nd Semester" },
   s2: { section: "BSCS 3-1", schoolYear: "2025-2026 2nd Semester" },
