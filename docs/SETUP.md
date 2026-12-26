@@ -77,3 +77,25 @@ then create student and supervisor accounts from the portal.
 - **Password errors when connecting** — database passwords must be
   URL-safe (letters, digits, `-`, `_`); change it in Supabase → Database if
   it contains special characters.
+
+
+## Full database backup and restore (pg_dump)
+
+Backup everything (run this on a machine that can reach the database; the
+connection string is the DATABASE_URL value, never stored in git):
+
+    pg_dump --format=custom --file=practicum-backup.dump "$DATABASE_URL"
+
+Restore into a fresh database (creates tables and data exactly as they were):
+
+    createdb "$RESTORE_DATABASE_URL" || true
+    pg_restore --clean --if-exists --dbname="$RESTORE_DATABASE_URL" practicum-backup.dump
+
+Notes:
+- `--format=custom` keeps the dump compressed and restorable in one command.
+- Do NOT run `npm run db:reset:test` against anything but a local test
+  database; it deletes records.
+- After restoring, run `npx prisma generate` locally if you switched
+  versions, and `npm run db:migrate` to confirm the schema is current.
+- In Supabase, the same dump works against the session pooler URL; keep the
+  service-role key out of the dump command line.

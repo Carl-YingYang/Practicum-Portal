@@ -160,6 +160,15 @@ export function authorizeCommand(
           : actor.role);
     if (action === "deleteTimeLog" && !coordinator && log?.corrections?.length)
       deny("Sessions with correction requests are retained for review.");
+    // Students never add or delete time rows directly — they clock in/out and
+    // request corrections; supervisors and the coordinator manage the rest.
+    if (
+      ["addManualTimeLog", "deleteTimeLog"].includes(action) &&
+      actor.role === "student"
+    )
+      deny(
+        "Attendance rows are managed by your supervisor and coordinator. Use Fix my time to request a change.",
+      );
     if (!coordinator && (target !== profileId || targetRole !== actor.role))
       deny();
     if (
@@ -366,7 +375,13 @@ export function scopedData(data: PortalData, actor: User): PortalData {
         students.some((s) => s.companyId === c.id) ||
         supervisors.some((s) => s.companyId === c.id),
     ),
-    journals: data.journals.filter((j) => ids.has(j.studentId)),
+    // Draft journals belong to the student alone until submitted —
+    // supervisors and coordinators never receive them from the server.
+    journals: data.journals.filter(
+      (j) =>
+        ids.has(j.studentId) &&
+        (actor.role === "student" || j.status !== "draft"),
+    ),
     evaluations: data.evaluations.filter(
       (e) =>
         ids.has(e.studentId) &&
