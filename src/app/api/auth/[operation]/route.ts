@@ -264,7 +264,7 @@ export async function POST(
           },
         });
         await tx.portalSession.deleteMany({ where: { accountId: account.id } });
-      });
+      }, { maxWait: 2000, timeout: 10000 });
       await createSession(account.id);
       return Response.json(
         await accountSnapshot({

@@ -159,7 +159,7 @@ export async function POST(request: Request) {
           },
         });
         return { workspaceName };
-      });
+      }, { maxWait: 2000, timeout: 10000 });
     } catch (error) {
       // Simultaneous sign-ups with the same email: the unique index decides.
       if (

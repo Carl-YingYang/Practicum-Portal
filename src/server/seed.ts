@@ -461,8 +461,8 @@ export async function seedPortal(
           id: "u-coord-isolated-coord",
         });
       }
-    },
-    { timeout: 20000 },
+    }, { maxWait: 5000, timeout: 60000 },
+    { maxWait: 5000, timeout: 60000 },
   );
 
   return credentials;
