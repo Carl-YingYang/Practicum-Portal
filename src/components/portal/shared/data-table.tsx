@@ -191,7 +191,49 @@ export function DataTable<T>({
         );
       })}
     </div>
-  ) : null;
+  ) : (
+    // Generic stacked-card fallback so EVERY DataTable becomes readable
+    // cards on phones even without a custom mobileCard renderer.
+    <div className="space-y-2.5 md:hidden" data-slot="generic-card-list">
+      {pageRows.map((row, index) => (
+        <div
+          key={getRowId(row)}
+          role={onRowClick ? "button" : undefined}
+          tabIndex={onRowClick ? 0 : undefined}
+          onClick={() => onRowClick?.(row)}
+          onKeyDown={(e) => {
+            if (!onRowClick || e.target !== e.currentTarget) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onRowClick(row);
+            }
+          }}
+          className={cn(
+            "relative block w-full rounded-2xl border border-border/70 bg-card p-4 text-left",
+            onRowClick && "cursor-pointer hover:bg-muted/30",
+          )}
+        >
+          {columns
+            .filter((c) => !c.hideOnMobile)
+            .map((c) => (
+              <div
+                key={c.key}
+                className="flex items-baseline justify-between gap-3 border-b border-border/40 py-2 first:pt-0 last:border-b-0 last:pb-0"
+              >
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {typeof c.header === "string" ? c.header : ""}
+                </span>
+                <span className="min-w-0 max-w-[62%] truncate text-right text-sm">
+                  {c.cell
+                    ? c.cell(row)
+                    : String((row as Record<string, unknown>)[c.key] ?? "")}
+                </span>
+              </div>
+            ))}
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -200,7 +242,7 @@ export function DataTable<T>({
       <div
         className={cn(
           "overflow-x-auto scroll-area-custom",
-          mobileCard && "hidden md:block",
+          "hidden md:block",
           className
         )}
         style={{ WebkitOverflowScrolling: "touch" }}

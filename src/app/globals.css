@@ -1087,3 +1087,17 @@
   }
   body:has(.pdf-preview, .form-print-preview) { overflow: visible !important; }
 }
+
+/* ---- Part 2: works on any screen size ---- */
+/* Inputs at 16px so iOS Safari does not zoom the page on focus. */
+input, select, textarea, [contenteditable] { font-size: 16px; }
+/* Touch targets: 44px minimum on touch devices. */
+@media (pointer: coarse) {
+  button, [role="button"], a[role="button"] { min-height: 44px; }
+  button[size="icon"], .size-8 { min-height: 44px; min-width: 44px; }
+}
+/* Wide data grids scroll inside their container instead of the page. */
+.jibble-grid-scroll, .scroll-area-custom { overscroll-behavior-x: contain; }
+/* Safe areas: keep interactive chrome clear of notches/home bars. */
+.pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+body { min-height: 100dvh; }
