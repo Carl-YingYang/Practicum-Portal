@@ -29,9 +29,8 @@ async function POSTInner(request: Request) {
   try {
     checkOrigin(request);
     const account = await requireAccount();
-    return Response.json(
-      await executeCommand(account, await jsonBody(request)),
-    );
+    const payload = await executeCommand(account, await jsonBody(request));
+    return Response.json(payload);
   } catch (error) {
     return failure(error);
   }

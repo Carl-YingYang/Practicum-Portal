@@ -34,8 +34,16 @@ const { startServer } = require("./server-harness.cjs");
   async function command(ctx, action, args, expected = 200) {
     const payload = body(action, args);
     const response = await ctx.post("/api/portal", { data: payload });
-    assert.equal(response.status(), expected, await response.text());
-    return { response, payload, result: await response.json() };
+    const text = await response.text();
+    assert.equal(response.status(), expected, text);
+    if (!text)
+      console.log(
+        "EMPTY BODY:",
+        response.status(),
+        response.headers(),
+        action,
+      );
+    return { response, payload, result: text ? JSON.parse(text) : null };
   }
   try {
     const anonymous = await context();

@@ -36,7 +36,10 @@ export function withTiming(
         "Server-Timing",
         `app;dur=${ms},db;desc="q=${queries}"`,
       );
-      return new Response(response.body, {
+      // Buffer the body: re-streaming another Response's stream can hand
+      // Next.js an already-consumed stream (empty 200s on fast routes).
+      const body = await response.arrayBuffer();
+      return new Response(body, {
         status: response.status,
         statusText: response.statusText,
         headers,
