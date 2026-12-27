@@ -1,4 +1,5 @@
 "use client";
+import { fetchLinkRequests } from "@/client/link-requests-cache";
 
 import * as React from "react";
 import { toast } from "sonner";
@@ -37,10 +38,8 @@ export function StudentConnect() {
 
   const load = React.useCallback(async () => {
     try {
-      const response = await fetch("/api/link-requests", { cache: "no-store" });
-      if (!response.ok) return;
-      const payload = (await response.json()) as { requests?: RequestRow[] };
-      setRequests(payload.requests ?? []);
+      const requests = await fetchLinkRequests<RequestRow[]>();
+      setRequests(requests);
     } catch {
       // The page still works without the request list.
     }

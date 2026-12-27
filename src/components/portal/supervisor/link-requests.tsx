@@ -1,4 +1,5 @@
 "use client";
+import { fetchLinkRequests, invalidateLinkRequests } from "@/client/link-requests-cache";
 
 import * as React from "react";
 import { toast } from "sonner";
@@ -23,10 +24,8 @@ export function LinkRequests() {
 
   const load = React.useCallback(async () => {
     try {
-      const response = await fetch("/api/link-requests", { cache: "no-store" });
-      if (!response.ok) return;
-      const payload = (await response.json()) as { requests?: RequestRow[] };
-      setRows(payload.requests ?? []);
+      const requests = await fetchLinkRequests<RequestRow[]>();
+      setRows(requests);
     } catch {
       // Keep the previous list on a network hiccup.
     } finally {
@@ -48,6 +47,7 @@ export function LinkRequests() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error ?? "Could not save the decision.");
+      invalidateLinkRequests();
       toast.success(payload.message ?? "Done.");
       void load();
     } catch (e) {
@@ -96,7 +96,7 @@ export function LinkRequests() {
                     className="h-10"
                   >
                     <Check className="size-4" />
-                    Accept
+                    {busyId === r.id ? "Saving…" : "Accept"}
                   </Button>
                   <Button
                     disabled={busyId === r.id}
@@ -105,7 +105,7 @@ export function LinkRequests() {
                     className="h-10"
                   >
                     <X className="size-4" />
-                    Decline
+                    {busyId === r.id ? "Saving…" : "Decline"}
                   </Button>
                 </div>
               </li>
