@@ -307,68 +307,45 @@ export async function decideSupervisorLink(
   const account = await db.portalAccount.findUnique({ where: { id: accountId } });
   if (!account || account.status !== "active")
     throw new HttpError(403, "Your account cannot review requests right now.");
-  const data = await db.portalSchool.findUnique({
-    where: { id: schoolId },
-    select: { stateJson: true, revision: true },
-  });
-  if (!data) throw new HttpError(503, "School records are unavailable.");
-  const parsed = JSON.parse(data.stateJson) as {
-    students: { id: string; supervisorId: string | null; name: string }[];
-    supervisors: { id: string; capacity?: number }[];
-    activity: { id: string; type: string; message: string; actorId: string; timestamp: string }[];
-  };
-  const load = parsed.students.filter(
-    (s) => s.supervisorId === supervisorProfileId,
-  ).length;
-  const capacity =
-    parsed.supervisors.find((s) => s.id === supervisorProfileId)?.capacity ?? 30;
-  if (decision === "accept" && load >= capacity)
-    throw new HttpError(
-      409,
-      "Your intern list is full. Decline pending requests or ask the coordinator to raise your capacity.",
-    );
   // Everything below succeeds or fails together: the request status, the
   // student's supervisor link + company, the revision bump and the activity
   // entry all live in ONE transaction guarded by the school write lock.
   // withSchoolWrite serializes school writes in-process; the transaction
-  // gets a short, explicit budget so a burst of accepts never trips the
-  // default window, and residual Prisma timeout errors come back as a
-  // plain "please try again".
+  // gets the same generous budget as portal-service (maxWait 10000 /
+  // timeout 20000) so a slow database connection never trips the default
+  // window, and residual Prisma timeout errors come back as a plain
+  // "please try again". The state is read ONCE inside the transaction —
+  // it serves the capacity check, the mutation and the revision guard.
   try {
     return await withSchoolWrite(
       schoolId,
       () =>
         db.$transaction(
           async (tx) => {
-    const result = await tx.portalLinkRequest.updateMany({
-      where: { id: requestId, status: "pending" },
-      data: {
-        status: decision === "accept" ? "accepted" : "declined",
-        decidedAt: new Date(),
-      },
-    });
-    if (result.count !== 1)
-      throw new HttpError(409, "That request was already handled.");
-    if (decision !== "accept") return tx.portalLinkRequest.findUnique({ where: { id: requestId } });
-    // Re-read the revision INSIDE the transaction — the pre-transaction
-    // read is stale the moment another accept commits (that race surfaced
-    // as Prisma P2025 and killed whole-class accept bursts).
-    const current = await tx.portalSchool.findUnique({
-      where: { id: schoolId },
-      select: { revision: true },
-    });
-    if (!current)
-      throw new HttpError(409, "School records changed while saving. Please try again in a moment.");
-    const bumped = await tx.portalSchool.update({
-      where: { id: schoolId, revision: current.revision },
-      data: { revision: { increment: 1 } },
-      select: { stateJson: true, revision: true },
-    });
-    const fresh = JSON.parse(bumped.stateJson) as {
-      students: { id: string; supervisorId: string | null; name: string; companyId: string }[];
-      supervisors: { id: string; companyId?: string; capacity?: number }[];
-      activity: { id: string; type: string; message: string; actorId: string; timestamp: string }[];
-    };
+            const result = await tx.portalLinkRequest.updateMany({
+              where: { id: requestId, status: "pending" },
+              data: {
+                status: decision === "accept" ? "accepted" : "declined",
+                decidedAt: new Date(),
+              },
+            });
+            if (result.count !== 1)
+              throw new HttpError(409, "That request was already handled.");
+            if (decision !== "accept") return { status: "declined" as const };
+            const school = await tx.portalSchool.findUnique({
+              where: { id: schoolId },
+              select: { stateJson: true, revision: true },
+            });
+            if (!school)
+              throw new HttpError(
+                409,
+                "School records changed while saving. Please try again in a moment.",
+              );
+            const fresh = JSON.parse(school.stateJson) as {
+              students: { id: string; supervisorId: string | null; name: string; companyId: string }[];
+              supervisors: { id: string; companyId?: string; capacity?: number }[];
+              activity: { id: string; type: string; message: string; actorId: string; timestamp: string }[];
+            };
     const student = fresh.students.find((s) => s.id === row.studentId);
     if (!student)
       throw new HttpError(404, "The student record is not available.");
@@ -399,13 +376,16 @@ export async function decideSupervisorLink(
       actorId: account.id,
       timestamp: new Date().toISOString(),
     });
-    await tx.portalSchool.update({
-      where: { id: schoolId, revision: bumped.revision },
-      data: { stateJson: JSON.stringify(fresh) },
-    });
-            return tx.portalLinkRequest.findUnique({ where: { id: requestId } });
+            // ONE write: bump the revision and save the state. The where
+            // clause on the freshly read revision detects a concurrent
+            // writer (Prisma P2025) which surfaces below as a retry.
+            await tx.portalSchool.update({
+              where: { id: schoolId, revision: school.revision },
+              data: { revision: { increment: 1 }, stateJson: JSON.stringify(fresh) },
+            });
+            return { status: "accepted" as const };
           },
-          { maxWait: 2000, timeout: 5000 },
+          { maxWait: 10000, timeout: 20000 },
         ),
     );
   } catch (error) {
