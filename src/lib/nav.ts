@@ -237,7 +237,6 @@ export const viewTitles: Record<ViewKey, string> = {
   "student.journal-view": "Journal",
   "student.evaluations": "My Evaluations",
   "student.evaluation-view": "Evaluation Report",
-    "student.reports": "Reports & PDFs",
   "student.time-clock": "Time Clock",
       "student.profile": "My Profile",
   "student.forms": "Forms",
@@ -419,13 +418,6 @@ export const secondaryNavItems: Record<Role, NavItem[]> = {
       shortLabel: "Evals",
       view: "student.evaluations",
       icon: "evaluations",
-    },
-    {
-      key: "reports",
-      label: "Reports & PDFs",
-      shortLabel: "Reports",
-      view: "student.reports",
-      icon: "reports",
     },
   ],
   supervisor: [

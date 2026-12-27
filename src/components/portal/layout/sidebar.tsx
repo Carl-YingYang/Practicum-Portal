@@ -364,6 +364,13 @@ export function MobileSidebar({
     onOpenChange(false);
   };
 
+  // The drawer must ALWAYS close when the page changes, even if a click
+  // handler was interrupted by a re-render.
+  React.useEffect(() => {
+    onOpenChange(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
   const goProfile = () => {
     if (role === "student") handleNavigate("student.profile");
     else if (role === "supervisor") handleNavigate("supervisor.profile");

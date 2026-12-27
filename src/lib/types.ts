@@ -570,7 +570,6 @@ export type ViewKey =
   | "student.journal-view"
   | "student.evaluations"
   | "student.evaluation-view"
-  | "student.reports"
   | "student.time-clock"
   | "student.profile"
   | "student.connect"
