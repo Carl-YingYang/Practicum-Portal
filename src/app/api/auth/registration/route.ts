@@ -55,7 +55,7 @@ const schema = z
  * the school name and the directory of company names to affiliate with. */
 export async function GET(request: Request) {
   try {
-    dbRateLimit(request, "registration-validate", 30, 15 * 60 * 1000);
+    await dbRateLimit(request, "registration-validate", 30, 15 * 60 * 1000);
     const params = new URL(request.url).searchParams;
     const token = params.get("token") ?? "";
     const code = params.get("code") ?? "";
@@ -130,7 +130,7 @@ function coordinatorActor(data: ReturnType<typeof decodeSchoolState>): User {
 export async function POST(request: Request) {
   try {
     checkOrigin(request);
-    dbRateLimit(request, "registration", 10, 15 * 60 * 1000);
+    await dbRateLimit(request, "registration", 10, 15 * 60 * 1000);
     const body = await jsonBody(request);
     const parsed = schema.safeParse(body);
     if (!parsed.success)
