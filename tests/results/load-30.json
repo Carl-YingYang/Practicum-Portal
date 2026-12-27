@@ -1,36 +1,36 @@
 {
   "users": 30,
   "rounds": 3,
-  "simulatedDbLatencyMs": 300,
-  "wallSeconds": 494,
+  "simulatedDbLatencyMs": 15,
+  "wallSeconds": 5,
   "endpoints": {
     "clock in": {
-      "p50": 53899,
-      "p95": 53933,
+      "p50": 412,
+      "p95": 675,
       "errorRate": 0,
       "n": 90
     },
     "clock out": {
-      "p50": 54514,
-      "p95": 54561,
+      "p50": 386,
+      "p95": 454,
       "errorRate": 0,
       "n": 90
     },
     "dashboard": {
-      "p50": 608,
-      "p95": 612,
+      "p50": 9,
+      "p95": 103,
       "errorRate": 0,
       "n": 90
     },
     "journal save": {
-      "p50": 54525,
-      "p95": 54548,
+      "p50": 416,
+      "p95": 497,
       "errorRate": 0,
       "n": 90
     },
     "login": {
-      "p50": 1872,
-      "p95": 2159,
+      "p50": 703,
+      "p95": 1120,
       "errorRate": 0,
       "n": 30
     }

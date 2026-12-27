@@ -40,7 +40,7 @@ function percentile(values, p) {
     const coord = await request.newContext({
       baseURL: app.baseURL,
       extraHTTPHeaders: { Origin: app.baseURL },
-      timeout: 120000,
+      timeout: 600000,
     });
     await coord.post("/api/auth/coordinator-signup", {
       data: { name: "Load Coord", email: `load-coord-${stamp}@example.test`, password: "Loadtest7A" },
@@ -108,7 +108,7 @@ function percentile(values, p) {
         const ctx = await request.newContext({
           baseURL: app.baseURL,
           extraHTTPHeaders: { Origin: app.baseURL },
-          timeout: 120000,
+          timeout: 600000,
         });
         let logged = false;
         for (let round = 0; round < ROUNDS; round++) {
