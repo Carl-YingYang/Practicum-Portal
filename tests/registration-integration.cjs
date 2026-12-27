@@ -209,7 +209,7 @@ const { startServer } = require("./server-harness.cjs");
         password: "Superv123",
         supervisor: {
           companyName: "demo law office",
-          companyAddress: "Sample City, Philippines",
+          companyAddress: "18 Rizal Street, Poblacion, Makati City, Metro Manila",
         },
       },
     });
@@ -220,6 +220,62 @@ const { startServer } = require("./server-harness.cjs");
     );
     assert.equal(lawOffices.length, 1, "existing company matched, not duplicated");
     console.log("PASS existing company affiliation matched case-insensitively");
+
+    // 11b. SIMULTANEOUS duplicate email: exactly one wins, plain message.
+    {
+      const email = "race-email@demo.test";
+      const attempt = (suffix) =>
+        anon.post("/api/auth/registration", {
+          data: {
+            token: tokenA,
+            role: "student",
+            name: `Race One ${suffix}`,
+            email,
+            password: "Student7x",
+            student: {
+              studentNumber: `RACE-${suffix}`,
+              course: "BSIT",
+            },
+          },
+        });
+      const results = await Promise.all([attempt(1), attempt(2)]);
+      const statuses = results.map((r) => r.status()).sort();
+      assert.deepEqual(statuses, [200, 409], "one 200, one 409 for same email");
+      const loserText = await results.find((r) => r.status() !== 200).text();
+      assert.ok(
+        loserText.includes("already"),
+        "plain duplicate-email message: " + loserText.slice(0, 120),
+      );
+      console.log("PASS simultaneous duplicate email decided once (plain message)");
+    }
+
+    // 11c. SIMULTANEOUS duplicate student number: one wins, the loser gets
+    // the plain student-number message.
+    {
+      const attempt = (n) =>
+        anon.post("/api/auth/registration", {
+          data: {
+            token: tokenA,
+            role: "student",
+            name: `Race Two ${n}`,
+            email: `race-number-${n}@demo.test`,
+            password: "Student7x",
+            student: {
+              studentNumber: "RACE-SHARED-1",
+              course: "BSIT",
+            },
+          },
+        });
+      const results = await Promise.all([attempt(1), attempt(2)]);
+      const statuses = results.map((r) => r.status()).sort();
+      assert.deepEqual(statuses, [200, 409], "one 200, one 409 for same number");
+      const loserText = await results.find((r) => r.status() !== 200).text();
+      assert.ok(
+        loserText.includes("already"),
+        "plain duplicate-number message: " + loserText.slice(0, 120),
+      );
+      console.log("PASS simultaneous duplicate student number decided once");
+    }
 
     // 12. Rotating the link invalidates the previous token.
     const rotated2 = await coordinator.post("/api/registration-link", {

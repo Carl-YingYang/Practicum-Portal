@@ -255,6 +255,7 @@ export interface AppState {
    */
   upsertCompany: (input: {
     name: string;
+    address?: string;
     addressLine?: string;
     barangay?: string;
     city?: string;

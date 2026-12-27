@@ -164,6 +164,18 @@ export function createAccountsActions(
         (!input.companyId || input.companyId === candidate.companyId)
           ? candidate
           : null;
+      // One student number = one student. Blocked here on the server so
+      // manual provisioning and self-registration cannot create duplicates
+      // (simultaneous submits also fail the write-lock retry with this check).
+      const normalizedNumber = input.studentNumber.trim().toLowerCase();
+      if (
+        get().students.some(
+          (st) => st.studentNumber.trim().toLowerCase() === normalizedNumber,
+        )
+      )
+        throw new DomainError(
+          "That student number is already registered. Check the number and try again.",
+        );
       const id = uuid();
       const now = new Date().toISOString();
       const tempPassword = genTempPassword();
@@ -328,6 +340,38 @@ export function createAccountsActions(
     upsertCompany: (input) => {
       const name = input.name.trim();
       if (!name) return "";
+      // When an address is supplied (self-registration), the same company is
+      // matched by name AND address — a different address is a different
+      // workplace, never an overwrite.
+      const address = input.address?.trim();
+      if (address) {
+        const matched = get().companies.find(
+          (c) =>
+            c.name.trim().toLowerCase() === name.toLowerCase() &&
+            (c.address ?? "").trim().toLowerCase() ===
+              address.toLowerCase(),
+        );
+        if (matched) return matched.id;
+        const nameOnly = get().companies.find(
+          (c) => c.name.trim().toLowerCase() === name.toLowerCase(),
+        );
+        if (!nameOnly) {
+          // fall through to creation below with the address attached
+        } else {
+          const id = uuid();
+          set((s) => ({
+            companies: [
+              ...s.companies,
+              {
+                id,
+                name,
+                address,
+              } as import("@/lib/types").Company,
+            ],
+          }));
+          return id;
+        }
+      }
       const existing = get().companies.find(
         (c) => c.name.trim().toLowerCase() === name.toLowerCase(),
       );

@@ -102,6 +102,55 @@ function normalizeCompany(name: string) {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+/** Loose-but-deterministic address key: lowercase, punctuation stripped so
+ * "18 Rizal St., Makati" and "18 rizal st makati" match the same record. */
+function normalizeAddress(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function companyAddressKeys(company: {
+  address?: string;
+  addressLine?: string;
+  barangay?: string;
+  city?: string;
+  province?: string;
+}) {
+  const composed = [company.addressLine, company.barangay, company.city, company.province]
+    .filter((part) => part && part.trim())
+    .join(", ");
+  return [company.address ?? "", composed]
+    .filter(Boolean)
+    .map(normalizeAddress);
+}
+
+/** Run a registration command; simultaneous sign-ups with the same email
+ * are decided by the database's unique index — reported in plain words. */
+async function registrationCommand(
+  schoolId: string,
+  actor: User,
+  command: Parameters<typeof executeSystemCommand>[2],
+  patch?: Parameters<typeof executeSystemCommand>[3],
+) {
+  try {
+    return await executeSystemCommand(schoolId, actor, command, patch);
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      (error as { code?: string }).code === "P2002"
+    )
+      throw new HttpError(
+        409,
+        "An account with this email already exists. Sign in instead or ask your coordinator for help.",
+      );
+    throw error;
+  }
+}
+
 /** Build the server-side actor for registration commands: the school's own
  * coordinator. Client input can never choose a different school or role. */
 function coordinatorActor(data: ReturnType<typeof decodeSchoolState>): User {
@@ -178,7 +227,7 @@ export async function POST(request: Request) {
       // never client input.
       const schoolYear = data.schoolIdentity.defaultSchoolYear || "";
       const requiredHours = data.schoolIdentity.defaultRequiredHours || 500;
-      await executeSystemCommand(
+      await registrationCommand(
         schoolId,
         actor,
         {
@@ -220,14 +269,15 @@ export async function POST(request: Request) {
     const companyAddress = input.supervisor.companyAddress.trim();
     // Same company + same address reuses the existing record; a different
     // address is a different workplace.
+    const typedAddress = normalizeAddress(companyAddress);
     const existing = data.companies.find(
       (c) =>
         normalizeCompany(c.name) === normalizeCompany(companyName) &&
-        normalizeCompany(c.address ?? "") === normalizeCompany(companyAddress),
+        companyAddressKeys(c).includes(typedAddress),
     );
     let companyId = existing?.id;
     if (!companyId) {
-      await executeSystemCommand(schoolId, actor, {
+      await registrationCommand(schoolId, actor, {
         action: "upsertCompany",
         args: [{ name: companyName, address: companyAddress }],
         ids: Array.from({ length: 8 }, () => crypto.randomUUID()),
@@ -239,7 +289,9 @@ export async function POST(request: Request) {
       if (!refreshed)
         throw new HttpError(500, "Registration could not be completed.");
       companyId = decodeSchoolState(refreshed.stateJson).companies.find(
-        (c) => normalizeCompany(c.name) === normalizeCompany(companyName),
+        (c) =>
+          normalizeCompany(c.name) === normalizeCompany(companyName) &&
+          companyAddressKeys(c).includes(typedAddress),
       )?.id;
       if (!companyId)
         throw new HttpError(500, "Registration could not be completed.");
