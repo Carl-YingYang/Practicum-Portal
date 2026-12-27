@@ -63,31 +63,41 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const schoolIdentity = useAppStore((s) => s.schoolIdentity);
   const hasLogo = !!schoolIdentity.logoDataUrl;
 
-  if (!role || !currentUser) return null;
-
-  const items = navConfig[role];
-  const grouped = groupBySection(items);
-
   // Supervisors: live count of student join requests waiting for them.
   const [pendingLinkRequests, setPendingLinkRequests] = React.useState(0);
+
   React.useEffect(() => {
     if (role !== "supervisor") return;
+
     let alive = true;
+
     void (async () => {
       try {
-        const response = await fetch("/api/link-requests", { cache: "no-store" });
+        const response = await fetch("/api/link-requests", {
+          cache: "no-store",
+        });
+
         if (!response.ok) return;
+
         const payload = await response.json();
-        if (alive)
+
+        if (alive) {
           setPendingLinkRequests((payload.requests ?? []).length);
+        }
       } catch {
         // The badge simply stays at 0.
       }
     })();
+
     return () => {
       alive = false;
     };
   }, [role, view]);
+
+  if (!role || !currentUser) return null;
+
+  const items = navConfig[role];
+  const grouped = groupBySection(items);
 
   const badgeFor = (badgeKey?: string): number | undefined => {
     if (!badgeKey) return undefined;
@@ -320,6 +330,12 @@ export function MobileSidebar({
   const evaluations = useAppStore((s) => s.evaluations);
   const journals = useAppStore((s) => s.journals);
   const schoolIdentity = useAppStore((s) => s.schoolIdentity);
+
+  // The drawer must always close when the page changes.
+  React.useEffect(() => {
+    onOpenChange(false);
+  }, [view]);
+
   if (!role || !currentUser) return null;
 
   const allItems = navConfig[role];
@@ -363,13 +379,6 @@ export function MobileSidebar({
     navigate(target);
     onOpenChange(false);
   };
-
-  // The drawer must ALWAYS close when the page changes, even if a click
-  // handler was interrupted by a re-render.
-  React.useEffect(() => {
-    onOpenChange(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view]);
 
   const goProfile = () => {
     if (role === "student") handleNavigate("student.profile");
