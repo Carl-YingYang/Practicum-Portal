@@ -5,26 +5,7 @@ import { HttpError } from "@/server/security";
 import { DEFAULT_EVALUATION_SHEETS } from "@/domain/evaluations/sheets";
 /** Aggregate JSON boundary. Prisma on PostgreSQL persists the school state;
  * domain snapshots stay JSON inside the PortalSchool aggregate row. */
-/** Decode cache: the aggregate JSON is megabytes at class scale, and every
- * request used to re-parse it (pure CPU, one Node process). Concurrent
- * requests within one revision share the parsed object; a write bumps the
- * revision and produces a new string, so staleness is impossible. */
-const decodeCache = new Map<string, PortalData>();
-const DECODE_CACHE_MAX = 6;
-
 export function decodeSchoolState(stateJson: string): PortalData {
-  const cached = decodeCache.get(stateJson);
-  if (cached) return cached;
-  const decoded = decodeSchoolStateUncached(stateJson);
-  decodeCache.set(stateJson, decoded);
-  if (decodeCache.size > DECODE_CACHE_MAX) {
-    const oldest = decodeCache.keys().next().value;
-    if (oldest !== undefined) decodeCache.delete(oldest);
-  }
-  return decoded;
-}
-
-function decodeSchoolStateUncached(stateJson: string): PortalData {
   try {
     const data = JSON.parse(stateJson);
     if (!data || !Array.isArray(data.students)) throw Error();
