@@ -28,6 +28,8 @@ export async function GET(request: Request) {
       code,
       url,
       qr: await QRCode.toDataURL(url, { margin: 1, width: 320 }),
+      // Warn when the link only works on this machine.
+      linkHostIsLocal: /localhost|127\.0\.0\.1/.test(url),
     });
   } catch (error) {
     return failure(error);

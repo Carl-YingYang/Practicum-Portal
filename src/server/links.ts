@@ -222,14 +222,19 @@ export async function requestSupervisorLink(
       404,
       "That supervisor code is not valid. Check the letters with your coordinator or supervisor.",
     );
+  // Accounts use prefixed ids ("u-stu-<profileId>"); callers may pass the
+  // profile id, so resolve the student account by profile id.
   const [student, supervisor] = await Promise.all([
-    db.portalAccount.findUnique({ where: { id: accountId } }),
+    db.portalAccount.findFirst({
+      where: { profileId: studentProfileId, schoolId, role: "student" },
+    }),
     db.portalAccount.findUnique({ where: { id: row.supervisorId } }),
   ]);
   if (!student || student.status !== "active")
     throw new HttpError(403, "Your account cannot request a link right now.");
   if (!supervisor || supervisor.status !== "active")
     throw new HttpError(403, "That supervisor is not available right now.");
+  const supervisorProfileId = supervisor.profileId ?? supervisor.id;
   const open = await db.portalLinkRequest.findFirst({
     where: { studentId: studentProfileId, status: "pending" },
     select: { id: true },
@@ -255,11 +260,13 @@ export async function requestSupervisorLink(
       409,
       "You already have a supervisor. Ask your coordinator to move you.",
     );
+  // Students and capacity key on the supervisor's PROFILE id.
   const load = parsed.students.filter(
-    (s) => s.supervisorId === row.supervisorId,
+    (s) => s.supervisorId === supervisorProfileId,
   ).length;
   const capacity =
-    parsed.supervisors.find((s) => s.id === row.supervisorId)?.capacity ?? 30;
+    parsed.supervisors.find((s) => s.id === supervisorProfileId)?.capacity ??
+    30;
   if (load >= capacity)
     throw new HttpError(
       409,
@@ -317,50 +324,68 @@ export async function decideSupervisorLink(
       409,
       "Your intern list is full. Decline pending requests or ask the coordinator to raise your capacity.",
     );
-  // Conditional update guards against two supervisors accepting duplicates
-  // and against the student being moved meanwhile.
-  const result = await db.portalLinkRequest.updateMany({
-    where: { id: requestId, status: "pending" },
-    data: { status: decision === "accept" ? "accepted" : "declined", decidedAt: new Date() },
-  });
-  if (result.count !== 1)
-    throw new HttpError(409, "That request was already handled.");
-  if (decision === "accept") {
-    // Revision-guarded write: nothing else can race a coordinator command.
-    const bumped = await db.portalSchool.updateMany({
+  // Everything below succeeds or fails together: the request status, the
+  // student's supervisor link + company, the revision bump and the activity
+  // entry all live in ONE transaction guarded by the school write lock.
+  return db.$transaction(async (tx) => {
+    const result = await tx.portalLinkRequest.updateMany({
+      where: { id: requestId, status: "pending" },
+      data: {
+        status: decision === "accept" ? "accepted" : "declined",
+        decidedAt: new Date(),
+      },
+    });
+    if (result.count !== 1)
+      throw new HttpError(409, "That request was already handled.");
+    if (decision !== "accept") return tx.portalLinkRequest.findUnique({ where: { id: requestId } });
+    // Row lock: the revision bump serializes against coordinator commands,
+    // and returns the FRESH state so nothing written meanwhile is lost.
+    const bumped = await tx.portalSchool.update({
       where: { id: schoolId, revision: data.revision },
       data: { revision: { increment: 1 } },
+      select: { stateJson: true, revision: true },
     });
-    if (bumped.count !== 1)
-      throw new HttpError(
-        409,
-        "School records changed. Please try again in a moment.",
-      );
-    const student = parsed.students.find((s) => s.id === row.studentId);
+    const fresh = JSON.parse(bumped.stateJson) as {
+      students: { id: string; supervisorId: string | null; name: string; companyId: string }[];
+      supervisors: { id: string; companyId?: string; capacity?: number }[];
+      activity: { id: string; type: string; message: string; actorId: string; timestamp: string }[];
+    };
+    const student = fresh.students.find((s) => s.id === row.studentId);
     if (!student)
       throw new HttpError(404, "The student record is not available.");
-    if (student.supervisorId) {
-      // The coordinator moved the student meanwhile; keep the request declined
-      // and surface a clear error.
+    if (student.supervisorId)
       throw new HttpError(
         409,
         "The student already has a supervisor. No change was made.",
       );
-    }
+    const load = fresh.students.filter(
+      (s) => s.supervisorId === supervisorProfileId,
+    ).length;
+    const supervisorProfile = fresh.supervisors.find(
+      (s) => s.id === supervisorProfileId,
+    );
+    const capacity = supervisorProfile?.capacity ?? 30;
+    if (load >= capacity)
+      throw new HttpError(
+        409,
+        "Your intern list is full. Decline pending requests or ask the coordinator to raise your capacity.",
+      );
     student.supervisorId = supervisorProfileId;
-    parsed.activity?.unshift?.({
+    // Same company the coordinator assignment would set.
+    student.companyId = supervisorProfile?.companyId ?? student.companyId;
+    fresh.activity?.unshift?.({
       id: randomUUID(),
-      type: "supervisor-linked",
-      message: `${student.name} joined your intern list.`,
+      type: "supervisor_linked",
+      message: `${student.name} joined ${supervisorProfileId === account.profileId ? "your" : "the"} intern list.`,
       actorId: account.id,
       timestamp: new Date().toISOString(),
     });
-    await db.portalSchool.update({
-      where: { id: schoolId, revision: data.revision + 1 },
-      data: { stateJson: JSON.stringify(parsed) },
+    await tx.portalSchool.update({
+      where: { id: schoolId, revision: bumped.revision },
+      data: { stateJson: JSON.stringify(fresh) },
     });
-  }
-  return db.portalLinkRequest.findUnique({ where: { id: requestId } });
+    return tx.portalLinkRequest.findUnique({ where: { id: requestId } });
+  });
 }
 
 /** Coordinator creates a single-use password reset link for any account. */

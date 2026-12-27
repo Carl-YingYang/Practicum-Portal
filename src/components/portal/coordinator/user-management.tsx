@@ -210,6 +210,7 @@ export function UserManagement() {
     joinUrl: string;
     joinQr: string;
     joinCode: string;
+    linkHostIsLocal?: boolean;
   } | null>(null);
   const [regUrl, setRegUrl] = React.useState("");
   const [regBusy, setRegBusy] = React.useState(false);
@@ -238,6 +239,7 @@ export function UserManagement() {
             joinUrl: payload.joinUrl,
             joinQr: payload.joinQr,
             joinCode: payload.joinCode,
+            linkHostIsLocal: Boolean(payload.linkHostIsLocal),
           });
       } catch {
         // The dialog still shows the rotate option on failure.
@@ -1049,6 +1051,13 @@ export function UserManagement() {
                       {inviteInfo.joinCode}
                     </span>
                   </p>
+                  {inviteInfo.linkHostIsLocal && (
+                    <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                      Warning: this link points to this machine (localhost).
+                      Set APP_ORIGIN to your school&apos;s address so students
+                      can open it.
+                    </p>
+                  )}
                 </div>
               </div>
             )}

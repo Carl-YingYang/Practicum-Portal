@@ -46,8 +46,9 @@ export async function GET(request: Request) {
       where: { schoolId: account.schoolId, role: "supervisor" },
       select: { id: true, email: true, profileId: true, status: true },
     });
-    const emailByProfile = new Map(
-      supervisors.map((s) => [s.profileId ?? s.id, s.email]),
+    // Code rows are keyed by ACCOUNT id, so map emails by account id.
+    const emailByAccount = new Map(
+      supervisors.map((s) => [s.id, s.email]),
     );
     const links: {
       supervisorId: string;
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
       const url = `${origin}/register?supervisor=${encodeURIComponent(c.code)}`;
       links.push({
         supervisorId: c.supervisorId,
-        email: emailByProfile.get(c.supervisorId) ?? "",
+        email: emailByAccount.get(c.supervisorId) ?? "",
         code: c.code,
         url,
         qr: await QRCode.toDataURL(url, { margin: 1, width: 240 }),
@@ -70,6 +71,8 @@ export async function GET(request: Request) {
       joinCode,
       joinUrl,
       joinQr: await QRCode.toDataURL(joinUrl, { margin: 1, width: 320 }),
+      // Warn when the invite only works on this machine.
+      linkHostIsLocal: /localhost|127\.0\.0\.1/.test(joinUrl),
       supervisorCodes: links,
       coordinatorSignupEnabled: Boolean(process.env.COORDINATOR_SIGNUP_CODE),
     });

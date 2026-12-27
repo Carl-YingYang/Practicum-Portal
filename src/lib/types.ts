@@ -548,7 +548,8 @@ export type ActivityType =
   | "time_clock_in"
   | "time_clock_out"
   | "time_correction_requested"
-  | "time_correction_reviewed";
+  | "time_correction_reviewed"
+  | "supervisor_linked";
 export interface ActivityLog {
   id: string;
   type: ActivityType;
@@ -622,7 +623,7 @@ export interface NavItem {
   view: ViewKey;
   icon: string; // lucide icon name
   /** optional dynamic badge selector key */
-  badgeKey?: "pendingEvaluations" | "pendingJournals" | "unassignedStudents";
+  badgeKey?: "pendingEvaluations" | "pendingJournals" | "unassignedStudents" | "pendingLinkRequests";
   /** Optional section label for grouping in the sidebar (e.g. "Overview", "People"). */
   section?: string;
 }

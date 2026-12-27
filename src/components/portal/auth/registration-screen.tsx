@@ -20,6 +20,12 @@ type Stage =
   | { kind: "student"; token: string; viaCode: boolean; schoolName: string; config: RegConfig; supervisorName?: string; supervisorCode?: string }
   | { kind: "supervisor"; token: string; viaCode: boolean; schoolName: string; config: RegConfig }
   | { kind: "coordinator-signup" }
+  | {
+      kind: "join-confirm";
+      supervisorName: string;
+      supervisorCode: string;
+      schoolName: string;
+    }
   | { kind: "done"; title: string; message: string };
 
 const PASSWORD_HINT =
@@ -79,15 +85,32 @@ export function RegistrationScreen() {
     }
     void (async () => {
       try {
-        const query = code
-          ? `code=${encodeURIComponent(code)}`
-          : token
-            ? `token=${encodeURIComponent(token)}`
-            : `code=${encodeURIComponent(supervisorCode)}`;
+        const query = supervisorCode
+          ? `supervisor=${encodeURIComponent(supervisorCode)}`
+          : code
+            ? `code=${encodeURIComponent(code)}`
+            : `token=${encodeURIComponent(token)}`;
         const response = await fetch(`/api/auth/registration?${query}`);
         const payload = await response.json();
         if (!response.ok)
           throw new Error(payload?.error ?? "This registration link is not valid.");
+        // A signed-in student gets a one-tap "Join <name>?" screen.
+        if (supervisorCode && payload.viewer?.signedIn) {
+          if (payload.viewer.role !== "student") {
+            setStage({
+              kind: "invalid",
+              message: `You are signed in as a ${payload.viewer.role}. Only student accounts join a supervisor's intern list — sign in with the student's account instead.`,
+            });
+            return;
+          }
+          setStage({
+            kind: "join-confirm",
+            supervisorName: payload.supervisorName ?? "your supervisor",
+            supervisorCode,
+            schoolName: payload.schoolName,
+          });
+          return;
+        }
         setStage({
           kind: supervisorCode ? "student" : "choose",
           token: code || token || supervisorCode,
@@ -200,6 +223,31 @@ export function RegistrationScreen() {
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Registration failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendJoinRequest(code: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/link-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "join", code }),
+      });
+      const payload = await response.json();
+      if (!response.ok)
+        throw new Error(payload?.error ?? "The join request failed.");
+      setStage({
+        kind: "done",
+        title: "Request sent!",
+        message: `${(stage as { supervisorName?: string }).supervisorName ?? "Your supervisor"} will confirm it soon. You can sign in any time.`,
+      });
+    } catch (e) {
+      // A failed request is shown as a failure, never as success.
+      setError(e instanceof Error ? e.message : "The join request failed.");
     } finally {
       setBusy(false);
     }
@@ -318,6 +366,35 @@ export function RegistrationScreen() {
                 </span>
               </button>
             </div>
+          </div>
+        )}
+        {stage.kind === "join-confirm" && (
+          <div className="rounded-xl border border-border bg-card p-6 text-center">
+            <CheckCircle2 className="mx-auto size-10 text-primary" />
+            <h1 className="mt-3 text-xl font-semibold">
+              Join {stage.supervisorName}?
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Send a request to join {stage.supervisorName}&apos;s intern list at{" "}
+              {stage.schoolName}. They will confirm it from their Student
+              Requests page.
+            </p>
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button
+              disabled={busy}
+              className="mt-5 h-12 w-full justify-between text-base"
+              onClick={() => void sendJoinRequest(stage.supervisorCode)}
+            >
+              {busy ? "Sending…" : "Send my join request"}{" "}
+              <ArrowUpRight className="size-4" />
+            </Button>
+            <Button asChild variant="ghost" className="mt-3 w-full">
+              <Link href="/">Go to sign in</Link>
+            </Button>
           </div>
         )}
         {stage.kind === "coordinator-signup" && (
@@ -454,6 +531,30 @@ export function RegistrationScreen() {
                 ? "Student registration"
                 : "Company supervisor registration"}
             </h1>
+            {stage.kind === "student" && stage.supervisorCode && (
+              <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+                <span className="font-medium">
+                  Already registered?{" "}
+                </span>
+                <button
+                  type="button"
+                  className="font-medium text-primary underline-offset-2 hover:underline"
+                  onClick={() => {
+                    sessionStorage.setItem(
+                      "portalJoinCode",
+                      stage.supervisorCode ?? "",
+                    );
+                    window.location.href = "/";
+                  }}
+                >
+                  Sign in to join {stage.supervisorName}
+                </button>
+                <span className="block text-xs text-muted-foreground">
+                  New here? Register below — your join request is sent
+                  automatically.
+                </span>
+              </div>
+            )}
             <p className="text-sm leading-6 text-muted-foreground">
               {stage.kind === "student"
                 ? stage.supervisorName

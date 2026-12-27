@@ -68,8 +68,30 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const items = navConfig[role];
   const grouped = groupBySection(items);
 
+  // Supervisors: live count of student join requests waiting for them.
+  const [pendingLinkRequests, setPendingLinkRequests] = React.useState(0);
+  React.useEffect(() => {
+    if (role !== "supervisor") return;
+    let alive = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/link-requests", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (alive)
+          setPendingLinkRequests((payload.requests ?? []).length);
+      } catch {
+        // The badge simply stays at 0.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [role, view]);
+
   const badgeFor = (badgeKey?: string): number | undefined => {
     if (!badgeKey) return undefined;
+    if (badgeKey === "pendingLinkRequests") return pendingLinkRequests;
     if (badgeKey === "pendingEvaluations") {
       return students
         .filter((s) => s.supervisorId === currentUser.supervisorId)

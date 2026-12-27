@@ -14,6 +14,7 @@ function InviteMyStudentsCard() {
     code: string;
     url: string;
     qr: string;
+    linkHostIsLocal?: boolean;
   } | null>(null);
   const [error, setError] = React.useState("");
 
@@ -71,6 +72,12 @@ function InviteMyStudentsCard() {
               Print QR
             </Button>
           </div>
+          {invite.linkHostIsLocal && (
+            <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+              Warning: this link points to this machine (localhost). Set
+              APP_ORIGIN to your school&apos;s address so students can open it.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             Short code for students who prefer typing:{" "}
             <span className="inline-flex items-center gap-1 font-mono font-semibold text-foreground">

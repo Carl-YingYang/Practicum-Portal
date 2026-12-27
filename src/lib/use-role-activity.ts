@@ -53,6 +53,8 @@ function activityIcon(type: ActivityLog["type"]): { icon: LucideIcon; tone: stri
       return { icon: UserPlus, tone: "text-muted-foreground bg-muted" };
     case "time_clock_out":
       return { icon: LogOut, tone: "text-slate-600 bg-slate-100 dark:bg-slate-800" };
+    case "supervisor_linked":
+      return { icon: UserSquare2, tone: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50" };
   }
 }
 

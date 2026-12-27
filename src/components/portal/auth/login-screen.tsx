@@ -71,6 +71,13 @@ export function LoginScreen() {
     setError("");
     try {
       await signIn(email, password);
+      // A supervisor invite kept through sign-in resumes the one-tap join.
+      const joinCode = sessionStorage.getItem("portalJoinCode");
+      if (joinCode) {
+        sessionStorage.removeItem("portalJoinCode");
+        window.location.href = `/register?supervisor=${encodeURIComponent(joinCode)}`;
+        return;
+      }
     } catch (error) {
       setError(error instanceof Error ? error.message : "Sign-in failed.");
     } finally {

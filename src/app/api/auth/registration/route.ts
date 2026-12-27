@@ -52,6 +52,19 @@ const schema = z
 
 /** Public: validate a registration link. Returns only what the form needs:
  * the school name and the directory of company names to affiliate with. */
+/** Who is looking at this public page? Lets the invite screen offer a
+ * one-tap join to signed-in students. */
+async function viewerInfo(): Promise<{ signedIn: boolean; role: string | null }> {
+  try {
+    const { sessionAccount } = await import("@/server/security");
+    const account = await sessionAccount();
+    if (account) return { signedIn: true, role: account.role };
+  } catch {
+    // Anonymous visitor.
+  }
+  return { signedIn: false, role: null };
+}
+
 export async function GET(request: Request) {
   try {
     await dbRateLimit(request, "registration-validate", 30, 15 * 60 * 1000);
@@ -75,6 +88,7 @@ export async function GET(request: Request) {
         schoolName,
         supervisorName: link.supervisorName,
         viaSupervisor: true,
+        viewer: await viewerInfo(),
         courses: data.schoolIdentity.courses ?? [],
         sections: data.schoolIdentity.sections ?? [],
         defaultSchoolYear: data.schoolIdentity.defaultSchoolYear ?? "",
@@ -289,6 +303,8 @@ export async function POST(request: Request) {
       let joined = "";
       if (input.supervisorCode) {
         try {
+          // requestSupervisorLink resolves the student's ACCOUNT from their
+          // profile id (account ids are prefixed "u-stu-<profileId>").
           await requestSupervisorLink(
             schoolId,
             result.studentId,
@@ -298,10 +314,12 @@ export async function POST(request: Request) {
           );
           joined = " A request to join your supervisor was sent — they will accept it soon.";
         } catch (e) {
-          joined =
-            e instanceof HttpError && e.status === 409
-              ? " Your supervisor join request is already waiting."
-              : " Your coordinator will place you with a supervisor.";
+          // Never dress up a failure as success.
+          const reason =
+            e instanceof HttpError
+              ? e.message
+              : "Something went wrong on our side.";
+          joined = ` Your account is ready, but the join request FAILED: ${reason} Sign in and try again from the Connect page.`;
         }
       }
       return Response.json({

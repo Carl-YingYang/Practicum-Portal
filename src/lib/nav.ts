@@ -148,6 +148,7 @@ export const navConfig: Record<Role, NavItem[]> = {
       shortLabel: "Requests",
       view: "supervisor.requests",
       icon: "students",
+      badgeKey: "pendingLinkRequests",
       section: "Workflow",
     },
     {

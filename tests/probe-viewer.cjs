@@ -1,0 +1,31 @@
+const { request } = require("playwright");
+const { randomUUID } = require("node:crypto");
+const { startServer } = require("./server-harness.cjs");
+(async () => {
+  const app = await startServer(3203);
+  const ctx = await request.newContext({ baseURL: app.baseURL, extraHTTPHeaders: { Origin: app.baseURL } });
+  const stamp = Date.now();
+  await ctx.post("/api/auth/coordinator-signup", { data: { name: "V Coord", email: `v-coord-${stamp}@example.test`, password: "Vprobetest7" } });
+  const link = await (await ctx.post("/api/registration-link", { data: { action: "rotate" } })).json();
+  const token = decodeURIComponent(link.url.split("token=")[1]);
+  const supEmail = `v-sup-${stamp}@example.test`;
+  await ctx.post("/api/auth/registration", { data: { token, role: "supervisor", name: "V Sup", email: supEmail, password: "Vprobetest7", supervisor: { companyName: "V Corp", companyAddress: "1 V St, Sample City" } } });
+  const portal = await (await ctx.get("/api/portal")).json();
+  const supProfile = portal.data.supervisors.find((s) => s.email === supEmail);
+  await ctx.post("/api/portal", { data: { action: "setAccountStatus", args: ["supervisor", supProfile.id, "active"], ids: Array.from({ length: 8 }, () => randomUUID()), requestId: randomUUID() } });
+  await ctx.post("/api/auth/login", { data: { email: supEmail, password: "Vprobetest7" } });
+  const invite = await (await ctx.get("/api/supervisor-invite")).json();
+  const code = new URL(invite.url).searchParams.get("supervisor");
+  const studentCtx = await request.newContext({ baseURL: app.baseURL, extraHTTPHeaders: { Origin: app.baseURL } });
+  const stEmail = `v-student-${stamp}@example.test`;
+  await studentCtx.post("/api/auth/login", { data: { email: stEmail, password: "Vprobetest7" } }).catch(() => {});
+  // Make a real student session: register via API with a code, then login.
+  await studentCtx.post("/api/auth/registration", { data: { token, role: "student", name: "V Student", email: stEmail, password: "Vprobetest7", student: { studentNumber: "V-1", course: "GEN" } } });
+  const login = await studentCtx.post("/api/auth/login", { data: { email: stEmail, password: "Vprobetest7" } });
+  console.log("STUDENT LOGIN", login.status());
+  const check = await studentCtx.get(`/api/auth/registration?supervisor=${code}`);
+  const body = await check.json();
+  console.log("VIEWER", JSON.stringify(body.viewer ?? null), "sup", body.supervisorName);
+  await app.stop();
+  process.exit(0);
+})().catch((e) => { console.error("ERR", e.message); process.exit(1); });
