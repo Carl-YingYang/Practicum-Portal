@@ -178,7 +178,7 @@ export const navConfig: Record<Role, NavItem[]> = {
     },
     {
       key: "who",
-      label: "Who is with whom",
+      label: "Students & Supervisors",
       shortLabel: "Placements",
       view: "coordinator.who",
       icon: "roster",
@@ -258,7 +258,7 @@ export const viewTitles: Record<ViewKey, string> = {
   "supervisor.profile": "My Profile",
   "coordinator.dashboard": "Dashboard",
   "coordinator.students": "Students",
-  "coordinator.who": "Who is with whom",
+  "coordinator.who": "Students & Supervisors",
   "coordinator.forms": "Forms",
   "coordinator.form-editor": "Edit Form",
   "coordinator.student-new": "Add Student",

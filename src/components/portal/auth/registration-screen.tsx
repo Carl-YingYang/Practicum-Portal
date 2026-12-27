@@ -17,7 +17,7 @@ type Stage =
   | { kind: "loading" }
   | { kind: "invalid"; message: string }
   | { kind: "choose"; token: string; viaCode: boolean; schoolName: string; config: RegConfig }
-  | { kind: "student"; token: string; viaCode: boolean; schoolName: string; config: RegConfig }
+  | { kind: "student"; token: string; viaCode: boolean; schoolName: string; config: RegConfig; supervisorName?: string; supervisorCode?: string }
   | { kind: "supervisor"; token: string; viaCode: boolean; schoolName: string; config: RegConfig }
   | { kind: "coordinator-signup" }
   | { kind: "done"; title: string; message: string };
@@ -89,10 +89,12 @@ export function RegistrationScreen() {
         if (!response.ok)
           throw new Error(payload?.error ?? "This registration link is not valid.");
         setStage({
-          kind: supervisorCode ? "supervisor" : "choose",
+          kind: supervisorCode ? "student" : "choose",
           token: code || token || supervisorCode,
           viaCode: !token,
           schoolName: payload.schoolName,
+          supervisorName: payload.supervisorName,
+          supervisorCode: supervisorCode || undefined,
           config: {
             courses: payload.courses ?? [],
             sections: payload.sections ?? [],
@@ -152,7 +154,9 @@ export function RegistrationScreen() {
         email: base.email.trim(),
         password: base.password,
       };
-      if (current.viaCode) body.code = current.token;
+      if (current.kind === "student" && current.supervisorCode) {
+        body.supervisorCode = current.supervisorCode;
+      } else if (current.viaCode) body.code = current.token;
       else body.token = current.token;
       if (role === "student") {
         body.student = {
@@ -452,7 +456,9 @@ export function RegistrationScreen() {
             </h1>
             <p className="text-sm leading-6 text-muted-foreground">
               {stage.kind === "student"
-                ? `Register for ${stage.schoolName}. After submitting, you can sign in right away — your coordinator will place you with a company and supervisor.`
+                ? stage.supervisorName
+                  ? `${stage.supervisorName} invited you to register for ${stage.schoolName}. After submitting, a request to join their intern list is sent automatically — you can sign in right away.`
+                  : `Register for ${stage.schoolName}. After submitting, you can sign in right away — your coordinator will place you with a company and supervisor.`
                 : `Register for ${stage.schoolName}. After submitting, your practicum coordinator reviews and approves your account before it becomes active.`}
             </p>
             <div className="space-y-2">

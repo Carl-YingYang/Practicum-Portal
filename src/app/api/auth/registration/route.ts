@@ -8,7 +8,7 @@ import {
   hashPassword,
 } from "@/server/security";
 import { validateRegistrationToken } from "@/server/registration-link";
-import { validateSchoolJoinCode } from "@/server/links";
+import { validateSchoolJoinCode, validateSupervisorCode, requestSupervisorLink } from "@/server/links";
 import { dbRateLimit } from "@/server/rate-limit";
 import { executeSystemCommand } from "@/server/portal-service";
 import { decodeSchoolState } from "@/server/persistence/school-state";
@@ -26,6 +26,8 @@ const schema = z
     token: z.string().min(20).max(200).optional(),
     /** Short school join code — the printed/poster variant of the link. */
     code: z.string().min(6).max(24).optional(),
+    /** Personal supervisor invite code (SUP-…). Students only. */
+    supervisorCode: z.string().min(6).max(24).optional(),
     role: z.enum(["student", "supervisor"]),
     name: z.string().min(2).max(120),
     email: z.email().max(254),
@@ -56,8 +58,29 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const token = params.get("token") ?? "";
     const code = params.get("code") ?? "";
+    const supervisorCode = params.get("supervisor") ?? "";
     let schoolId: string;
     let schoolName: string;
+    if (supervisorCode) {
+      const link = await validateSupervisorCode(supervisorCode);
+      schoolId = link.schoolId;
+      schoolName = link.schoolName;
+      const school = await db.portalSchool.findUnique({
+        where: { id: schoolId },
+      });
+      if (!school)
+        throw new HttpError(403, "This invite link is not valid.");
+      const data = decodeSchoolState(school.stateJson);
+      return Response.json({
+        schoolName,
+        supervisorName: link.supervisorName,
+        viaSupervisor: true,
+        courses: data.schoolIdentity.courses ?? [],
+        sections: data.schoolIdentity.sections ?? [],
+        defaultSchoolYear: data.schoolIdentity.defaultSchoolYear ?? "",
+        defaultRequiredHours: data.schoolIdentity.defaultRequiredHours ?? 500,
+      });
+    }
     if (code) {
       const parsed = z.string().min(6).max(24).safeParse(code);
       if (!parsed.success)
@@ -185,9 +208,18 @@ export async function POST(request: Request) {
     if (!parsed.success)
       throw new HttpError(400, "Check the highlighted fields and try again.");
     const input = parsed.data;
-    // Resolve the school from the long link token or the short join code.
+    // Resolve the school from the supervisor invite, the long link token, or
+    // the short join code — never from client-declared ids.
     let schoolId: string;
-    if (input.code) {
+    if (input.supervisorCode) {
+      if (input.role !== "student")
+        throw new HttpError(
+          400,
+          "Supervisor invite links are for student registration.",
+        );
+      const link = await validateSupervisorCode(input.supervisorCode);
+      schoolId = link.schoolId;
+    } else if (input.code) {
       const link = await validateSchoolJoinCode(input.code);
       schoolId = link.schoolId;
     } else if (input.token) {
@@ -227,7 +259,7 @@ export async function POST(request: Request) {
       // never client input.
       const schoolYear = data.schoolIdentity.defaultSchoolYear || "";
       const requiredHours = data.schoolIdentity.defaultRequiredHours || 500;
-      await registrationCommand(
+      const result = (await registrationCommand(
         schoolId,
         actor,
         {
@@ -251,13 +283,33 @@ export async function POST(request: Request) {
           requestId: crypto.randomUUID(),
         },
         patch,
-      );
+      )) as { studentId: string };
+      // Arrived via a supervisor's personal invite? Send the join request
+      // automatically — the supervisor just taps Accept.
+      let joined = "";
+      if (input.supervisorCode) {
+        try {
+          await requestSupervisorLink(
+            schoolId,
+            result.studentId,
+            result.studentId,
+            input.supervisorCode,
+            request,
+          );
+          joined = " A request to join your supervisor was sent — they will accept it soon.";
+        } catch (e) {
+          joined =
+            e instanceof HttpError && e.status === 409
+              ? " Your supervisor join request is already waiting."
+              : " Your coordinator will place you with a supervisor.";
+        }
+      }
       return Response.json({
         ok: true,
         role: "student",
         status: "active",
         message:
-          "Your student account is ready. You can sign in right away — your coordinator will place you with a company supervisor.",
+          "Your student account is ready. You can sign in right away." + joined,
       });
     }
 

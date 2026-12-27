@@ -22,6 +22,7 @@ import { Avatar } from "@/components/portal/shared/avatar";
 import { AccountStatusBadge, Badge } from "@/components/portal/shared/badges";
 import { MobileListCard } from "@/components/portal/shared/mobile-list-card";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -57,6 +58,8 @@ import {
   RotateCcw,
   Mail,
   Link2,
+  Copy,
+  Printer,
 } from "lucide-react";
 import {
   Dialog,
@@ -114,6 +117,8 @@ interface UnifiedUser {
   idNumber: string;
   companyId: string;
   companyName: string;
+  /** Visible to the coordinator when approving supervisors. */
+  companyAddress: string;
   status: UserStatus;
   /** Account lifecycle (Invited / Active / Disabled). */
   accountStatus: AccountStatus;
@@ -127,6 +132,17 @@ function buildUserList(
   coordinators: Coordinator[],
   companies: Company[],
 ): UnifiedUser[] {
+  const addressOf = (company: Company | undefined) =>
+    company
+      ? [
+          company.address,
+          [company.addressLine, company.barangay, company.city, company.province]
+            .filter((part) => part && part.trim())
+            .join(", "),
+        ]
+        .filter(Boolean)
+        .join(" · ") || "—"
+      : "—";
   const studentRows: UnifiedUser[] = students.map((s) => {
     const company = getCompany(companies, s.companyId);
     return {
@@ -138,6 +154,7 @@ function buildUserList(
       idNumber: s.studentNumber,
       companyId: s.companyId,
       companyName: company?.name ?? "—",
+      companyAddress: addressOf(company),
       status: s.status,
       accountStatus: accountStatusOf(s),
       tempPassword: effectivePasswordOf(s),
@@ -155,27 +172,16 @@ function buildUserList(
       idNumber: sup.idNumber ?? "",
       companyId: sup.companyId,
       companyName: company?.name ?? "—",
+      companyAddress: addressOf(company),
       status: sup.status,
       accountStatus: accountStatusOf(sup),
       tempPassword: effectivePasswordOf(sup),
       createdAt: sup.createdAt,
     };
   });
-  const coordinatorRows: UnifiedUser[] = coordinators.map((c) => ({
-    id: `coordinator:${c.id}`,
-    recordId: c.id,
-    role: "coordinator" as const,
-    name: c.name,
-    email: c.email,
-    idNumber: c.idNumber ?? "",
-    companyId: "",
-    companyName: c.department,
-    status: c.status,
-    accountStatus: accountStatusOf(c),
-    tempPassword: effectivePasswordOf(c),
-    createdAt: c.createdAt,
-  }));
-  return [...coordinatorRows, ...supervisorRows, ...studentRows];
+  // Students and supervisors only — coordinator accounts live with the
+  // workspace itself, not in this directory.
+  return [...supervisorRows, ...studentRows];
 }
 export function UserManagement() {
   const navigate = useAppStore((s) => s.navigate);
@@ -200,6 +206,11 @@ export function UserManagement() {
     rotatedAt: string | null;
   } | null | undefined>(undefined);
   const [regOpen, setRegOpen] = React.useState(false);
+  const [inviteInfo, setInviteInfo] = React.useState<{
+    joinUrl: string;
+    joinQr: string;
+    joinCode: string;
+  } | null>(null);
   const [regUrl, setRegUrl] = React.useState("");
   const [regBusy, setRegBusy] = React.useState(false);
   const [regError, setRegError] = React.useState("");
@@ -216,6 +227,23 @@ export function UserManagement() {
       }
     })();
   }, [regLink]);
+  React.useEffect(() => {
+    if (!regOpen || inviteInfo) return;
+    void (async () => {
+      try {
+        const response = await fetch("/api/school-links", { cache: "no-store" });
+        const payload = await response.json();
+        if (response.ok)
+          setInviteInfo({
+            joinUrl: payload.joinUrl,
+            joinQr: payload.joinQr,
+            joinCode: payload.joinCode,
+          });
+      } catch {
+        // The dialog still shows the rotate option on failure.
+      }
+    })();
+  }, [regOpen, inviteInfo]);
   async function registrationAction(action: "rotate" | "enable" | "disable") {
     setRegBusy(true);
     setRegError("");
@@ -305,7 +333,9 @@ export function UserManagement() {
   const currentUserId = useAppStore((s) => s.currentUser?.id);
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState<string>("all");
-  const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [tab, setTab] = React.useState<"active" | "pending" | "disabled">(
+    "active",
+  );
   const [statusTarget, setStatusTarget] = React.useState<UnifiedUser | null>(
     null,
   );
@@ -319,12 +349,10 @@ export function UserManagement() {
     role: Role;
     tempPassword: string;
   } | null>(null);
-  const filtersActive =
-    !!search || roleFilter !== "all" || statusFilter !== "all";
+  const filtersActive = !!search || roleFilter !== "all";
   const clearFilters = () => {
     setSearch("");
     setRoleFilter("all");
-    setStatusFilter("all");
   };
   const allRows = React.useMemo(
     () => buildUserList(students, supervisors, coordinators, companies),
@@ -344,21 +372,34 @@ export function UserManagement() {
         }
       }
       if (roleFilter !== "all" && r.role !== roleFilter) return false;
-      if (statusFilter !== "all" && r.accountStatus !== statusFilter)
+      // Tab buckets: Active = active + invited (provisioned, first login
+      // pending); Waiting = self-registered supervisors awaiting approval.
+      if (tab === "pending" && r.accountStatus !== "pending") return false;
+      if (
+        tab === "disabled" &&
+        r.accountStatus !== "disabled" &&
+        r.status !== "inactive"
+      )
+        return false;
+      if (
+        tab === "active" &&
+        (r.accountStatus === "pending" ||
+          r.accountStatus === "disabled" ||
+          r.status === "inactive")
+      )
         return false;
       return true;
     });
-  }, [allRows, search, roleFilter, statusFilter]);
+  }, [allRows, search, roleFilter, tab]);
   const totalUsers = allRows.length;
-  const activeCount = allRows.filter(
-    (r) => r.accountStatus === "active",
-  ).length;
-  const invitedCount = allRows.filter(
-    (r) => r.accountStatus === "invited",
+  const pendingCount = allRows.filter(
+    (r) => r.accountStatus === "pending",
   ).length;
   const disabledCount = allRows.filter(
-    (r) => r.accountStatus === "disabled",
+    (r) =>
+      r.accountStatus === "disabled" || r.status === "inactive",
   ).length;
+  const activeCount = totalUsers - pendingCount - disabledCount;
   const handleView = (r: UnifiedUser) => {
     if (r.role === "student") {
       navigate("coordinator.student-view", { studentId: r.recordId });
@@ -503,7 +544,16 @@ export function UserManagement() {
       sortValue: (r) => r.companyName,
       hideOnMobile: true,
       cell: (r) => (
-        <span className="text-sm text-muted-foreground">{r.companyName}</span>
+        <div className="min-w-0">
+          <div className="truncate text-sm text-foreground">
+            {r.companyName}
+          </div>
+          {r.role === "supervisor" && r.companyAddress !== "—" && (
+            <div className="truncate text-xs text-muted-foreground">
+              {r.companyAddress}
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -528,7 +578,55 @@ export function UserManagement() {
       header: "",
       align: "right",
       cell: (r) => (
-        <DropdownMenu>
+        <div className="flex items-center justify-end gap-1.5">
+          {r.accountStatus === "pending" && (
+            <>
+              <Button
+                size="sm"
+                className="h-8"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAccountStatus(r.role, r.recordId, "active");
+                  void (async () => {
+                    try {
+                      await flushChanges();
+                      toast.success("Account approved", {
+                        description: `${r.name} can now sign in with the password they chose.`,
+                      });
+                    } catch {
+                      toast.error("Approval could not be saved.");
+                    }
+                  })();
+                }}
+              >
+                <UserCheck className="h-4 w-4" />
+                Approve
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-destructive hover:text-destructive"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAccountStatus(r.role, r.recordId, "disabled");
+                  void (async () => {
+                    try {
+                      await flushChanges();
+                      toast.success("Registration rejected", {
+                        description: `${r.name}'s account was disabled. Their records are preserved.`,
+                      });
+                    } catch {
+                      toast.error("The rejection could not be saved.");
+                    }
+                  })();
+                }}
+              >
+                <UserX className="h-4 w-4" />
+                Reject
+              </Button>
+            </>
+          )}
+          <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
@@ -615,6 +713,7 @@ export function UserManagement() {
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       ),
     },
   ];
@@ -632,18 +731,11 @@ export function UserManagement() {
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Button
-              variant="outline"
               onClick={() => setRegOpen(true)}
-              className="w-full sm:w-auto"
+              className="h-11 w-full sm:w-auto"
             >
               <Link2 className="h-4 w-4" />
-              Registration link
-              {regLink && (
-                <span
-                  aria-hidden="true"
-                  className={`size-2 rounded-full ${regLink.active ? "bg-emerald-500" : "bg-muted-foreground/40"}`}
-                />
-              )}
+              Invite people
             </Button>
             <Button
               variant="outline"
@@ -745,17 +837,6 @@ export function UserManagement() {
                 <SelectItem value="supervisor">Supervisors</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-11 w-full lg:w-[140px]" size="sm">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="invited">Invited</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="disabled">Disabled</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
           {filtersActive && (
             <div className="lg:flex lg:shrink-0">
@@ -772,30 +853,28 @@ export function UserManagement() {
           )}
         </div>
 
-        {/* Status summary strip */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/60 px-4 py-2.5 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
-              aria-hidden
-            />
-            {activeCount} active
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="h-1.5 w-1.5 rounded-full bg-amber-500"
-              aria-hidden
-            />
-            {invitedCount} invited
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden />
-            {disabledCount} disabled
-          </span>
-          <span className="ml-auto hidden sm:inline">
-            No public sign-up — all accounts are provisioned here
-          </span>
-        </div>
+        {/* Account tabs: Active / Waiting for approval / Disabled */}
+        <Tabs
+          value={tab}
+          onValueChange={(value) =>
+            setTab(value as "active" | "pending" | "disabled")
+          }
+        >
+          <div className="border-b border-border/60 px-4 pt-3">
+            <TabsList className="w-full sm:w-auto">
+              <TabsTrigger value="active" className="flex-1 sm:flex-none">
+                Active
+              </TabsTrigger>
+              <TabsTrigger value="pending" className="flex-1 sm:flex-none">
+                Waiting for approval
+                {pendingCount > 0 ? ` (${pendingCount})` : ""}
+              </TabsTrigger>
+              <TabsTrigger value="disabled" className="flex-1 sm:flex-none">
+                Disabled
+              </TabsTrigger>
+            </TabsList>
+          </div>
+        </Tabs>
 
         <DataTable
           columns={columns}
@@ -903,12 +982,12 @@ export function UserManagement() {
       <Dialog open={regOpen} onOpenChange={setRegOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Registration link</DialogTitle>
+            <DialogTitle>Invite people</DialogTitle>
             <DialogDescription>
-              One shared link for both account types. Students register and
-              start right away; company supervisors register as pending until
-              you approve them. People with the link can only choose Student or
-              Company Supervisor — never coordinator.
+              Share this link (or the QR) with students and company
+              supervisors. Students sign in right away; supervisors start as
+              pending until you approve them. Nobody can become a coordinator
+              from this link.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -933,6 +1012,46 @@ export function UserManagement() {
                       : "Registration access: Disabled"}
               </span>
             </div>
+            {inviteInfo && (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                <img
+                  src={inviteInfo.joinQr}
+                  alt="QR code for your invite link"
+                  className="size-36 shrink-0 rounded-lg border border-border bg-white p-2"
+                />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="break-all rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs">
+                    {inviteInfo.joinUrl}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      className="h-10"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(inviteInfo.joinUrl);
+                        toast.success("Invite link copied");
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                      Copy link
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-10"
+                      onClick={() => window.print()}
+                    >
+                      <Printer className="h-4 w-4" />
+                      Print QR
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Short code for typing by hand:{" "}
+                    <span className="font-mono font-semibold text-foreground">
+                      {inviteInfo.joinCode}
+                    </span>
+                  </p>
+                </div>
+              </div>
+            )}
             {regUrl && (
               <div className="space-y-2">
                 <div className="break-all rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs">

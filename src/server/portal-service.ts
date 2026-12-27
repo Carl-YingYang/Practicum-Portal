@@ -158,6 +158,7 @@ export async function executeSystemCommand(
   const parsed = commandSchema.safeParse(body);
   if (!parsed.success) throw new HttpError(400, "Invalid portal command.");
   const command = parsed.data;
+  let outcome: unknown = undefined;
   await withSchoolWrite(schoolId, () =>
     db.$transaction(
       async (tx) => {
@@ -186,7 +187,7 @@ export async function executeSystemCommand(
           ...args: unknown[]
         ) => unknown;
         try {
-          action(...command.args);
+          outcome = action(...command.args);
         } catch (error) {
           if (error instanceof HttpError) throw error;
           if (error instanceof DomainError)
@@ -239,6 +240,7 @@ export async function executeSystemCommand(
       { maxWait: 10000, timeout: 20000 },
     ),
   );
+  return outcome;
 }
 
 export async function executeCommand(account: PortalAccount, body: unknown) {

@@ -70,19 +70,23 @@ export async function validateSchoolJoinCode(code: string) {
 /** Every approved (active) supervisor gets a personal code; missing rows are
  * created lazily so the coordinator page always shows a complete list. */
 export async function ensureSupervisorCodes(schoolId: string) {
+  // Codes are keyed by the ACCOUNT id (PortalSupervisorCode.supervisorId is
+  // a foreign key to PortalAccount). Link REQUESTS store the profile id.
   const supervisors = await db.portalAccount.findMany({
     where: { schoolId, role: "supervisor", status: "active" },
-    select: { id: true, email: true },
+    select: { id: true, profileId: true, email: true },
   });
+  const keys = supervisors.map((s) => s.id);
   const rows = await db.portalSupervisorCode.findMany({
-    where: { schoolId, supervisorId: { in: supervisors.map((s) => s.id) } },
+    where: { schoolId, supervisorId: { in: keys } },
   });
   const known = new Map(rows.map((r) => [r.supervisorId, r]));
   const out: { supervisorId: string; code: string }[] = [];
   for (const supervisor of supervisors) {
-    const row = known.get(supervisor.id);
+    const key = supervisor.id;
+    const row = known.get(key);
     if (row?.active) {
-      out.push({ supervisorId: supervisor.id, code: row.code });
+      out.push({ supervisorId: key, code: row.code });
       continue;
     }
     let created: string | null = null;
@@ -95,9 +99,9 @@ export async function ensureSupervisorCodes(schoolId: string) {
       if (taken) continue;
       try {
         const saved = await db.portalSupervisorCode.upsert({
-          where: { supervisorId: supervisor.id },
+          where: { supervisorId: key },
           create: {
-            supervisorId: supervisor.id,
+            supervisorId: key,
             schoolId,
             code,
           },
@@ -113,15 +117,70 @@ export async function ensureSupervisorCodes(schoolId: string) {
         500,
         "Could not create a supervisor code right now. Please try again.",
       );
-    out.push({ supervisorId: supervisor.id, code: created });
+    out.push({ supervisorId: key, code: created });
   }
   return out;
+}
+
+/** Validate a supervisor invite code for public pages: returns the school and
+ * supervisor names only — never ids, emails, or the company directory. */
+export async function validateSupervisorCode(code: string) {
+  const normalized = code.trim().toUpperCase().replace(/\s+/g, "");
+  const row = await db.portalSupervisorCode.findUnique({
+    where: { code: normalized },
+    include: { school: { select: { name: true } } },
+  });
+  if (!row || !row.active)
+    throw new HttpError(
+      403,
+      "That supervisor invite link is not valid. Ask your supervisor for the current link.",
+    );
+  const supervisor = await db.portalAccount.findUnique({
+    where: { id: row.supervisorId },
+    include: { school: { select: { name: true, stateJson: true } } },
+  });
+  if (!supervisor || supervisor.status !== "active")
+    throw new HttpError(403, "That supervisor is not available right now.");
+  let supervisorName = "your supervisor";
+  try {
+    const data = JSON.parse(supervisor.school.stateJson) as {
+      supervisors: { id: string; name: string }[];
+    };
+    supervisorName =
+      data.supervisors.find((s) => s.id === supervisor.profileId)?.name ??
+      supervisorName;
+  } catch {
+    // Keep the placeholder name.
+  }
+  return {
+    schoolId: row.schoolId,
+    schoolName: supervisor.school.name,
+    supervisorName,
+  };
+}
+
+/** Ensure exactly one active invite code for ONE supervisor account.
+ * Returns the code plus the supervisor's PROFILE id (used for link
+ * requests and placements). */
+export async function ensureSupervisorCode(schoolId: string, accountId: string) {
+  const account = await db.portalAccount.findUnique({
+    where: { id: accountId },
+    select: { profileId: true },
+  });
+  const profileId = account?.profileId ?? accountId;
+  const rows = await db.portalSupervisorCode.findMany({
+    where: { schoolId, supervisorId: accountId },
+  });
+  const row = rows.find((r) => r.active);
+  if (row) return { code: row.code, profileId };
+  const code = await regenerateSupervisorCode(schoolId, accountId);
+  return { code, profileId };
 }
 
 export async function regenerateSupervisorCode(schoolId: string, supervisorId: string) {
   const supervisor = await db.portalAccount.findFirst({
     where: { id: supervisorId, schoolId, role: "supervisor", status: "active" },
-    select: { id: true },
+    select: { id: true, profileId: true },
   });
   if (!supervisor)
     throw new HttpError(404, "No active supervisor with that account exists.");
@@ -133,8 +192,8 @@ export async function regenerateSupervisorCode(schoolId: string, supervisorId: s
     });
     if (taken) continue;
     const saved = await db.portalSupervisorCode.upsert({
-      where: { supervisorId },
-      create: { supervisorId, schoolId, code },
+      where: { supervisorId: supervisor.id },
+      create: { supervisorId: supervisor.id, schoolId, code },
       update: { code, active: true, rotatedAt: new Date() },
     });
     return saved.code;
@@ -211,7 +270,9 @@ export async function requestSupervisorLink(
       id: randomUUID(),
       schoolId,
       studentId: studentProfileId,
-      supervisorId: row.supervisorId,
+      // The supervisor's PROFILE id — placements, capacity and the
+      // supervisor's own request list all key on profile ids.
+      supervisorId: supervisor.profileId ?? supervisor.id,
       status: "pending",
     },
   });

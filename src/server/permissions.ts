@@ -403,6 +403,10 @@ export function authorizeCommand(
       "heroImage",
       "visibleCards",
       "journalCadence",
+      "courses",
+      "sections",
+      "defaultSchoolYear",
+      "defaultRequiredHours",
     ]);
     if (
       input.journalCadence &&

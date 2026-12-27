@@ -20,10 +20,14 @@ interface RequestRow {
 /** Student page: connect to a supervisor with their personal code. Works
  * whether or not the student already has a supervisor (one at a time). */
 export function StudentConnect() {
+  // Opening the supervisor's invite link pre-fills their personal code.
+  const [inviteCode] = React.useState(
+    () => new URLSearchParams(window.location.search).get("supervisor") ?? "",
+  );
   const currentUser = useAppStore((s) => s.currentUser);
   const students = useAppStore((s) => s.students);
   const supervisors = useAppStore((s) => s.supervisors);
-  const [code, setCode] = React.useState("");
+  const [code, setCode] = React.useState(inviteCode);
   const [busy, setBusy] = React.useState(false);
   const [requests, setRequests] = React.useState<RequestRow[]>([]);
   const [error, setError] = React.useState("");

@@ -87,12 +87,16 @@ export async function removeSession() {
 }
 export function checkOrigin(request: Request) {
   const origin = request.headers.get("origin");
+  // Browser navigations and same-origin GETs carry no Origin header — only
+  // REJECT requests that PRESENT a mismatched Origin (cross-site). State
+  // changing endpoints are additionally protected by SameSite=strict cookies.
+  if (!origin) return;
   const protocol =
     request.headers.get("x-forwarded-proto") ??
     new URL(request.url).protocol.replace(":", "");
   const expected =
     process.env.APP_ORIGIN ?? `${protocol}://${request.headers.get("host")}`;
-  if (!origin || origin !== expected)
+  if (origin !== expected)
     throw new HttpError(403, "This request must come from the portal.");
 }
 export async function jsonBody(request: Request) {
