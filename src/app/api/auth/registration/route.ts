@@ -218,7 +218,7 @@ export async function POST(request: Request) {
     checkOrigin(request);
     // A whole class registers together from one school network — allow a
     // class-size burst, not just a handful per IP.
-    await dbRateLimit(request, "registration", 120, 15 * 60 * 1000);
+    await dbRateLimit(request, "registration", 1000, 15 * 60 * 1000);
     const body = await jsonBody(request);
     const parsed = schema.safeParse(body);
     if (!parsed.success)

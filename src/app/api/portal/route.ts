@@ -1,4 +1,5 @@
 import { accountSnapshot, executeCommand } from "@/server/portal-service";
+import { withTiming } from "@/server/timing";
 import {
   requireAccount,
   checkOrigin,
@@ -7,7 +8,7 @@ import {
 } from "@/server/security";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export async function GET() {
+async function GETInner() {
   try {
     return Response.json(await accountSnapshot(await requireAccount()), {
       headers: { "Cache-Control": "no-store" },
@@ -16,7 +17,15 @@ export async function GET() {
     return failure(error);
   }
 }
-export async function POST(request: Request) {
+
+export async function GET(...args: Parameters<typeof GETInner>) {
+  return withTiming(
+    "/api/portal GET",
+    () => GETInner(...args),
+  );
+}
+
+async function POSTInner(request: Request) {
   try {
     checkOrigin(request);
     const account = await requireAccount();
@@ -27,3 +36,11 @@ export async function POST(request: Request) {
     return failure(error);
   }
 }
+
+export async function POST(...args: Parameters<typeof POSTInner>) {
+  return withTiming(
+    "/api/portal POST",
+    () => POSTInner(...args),
+  );
+}
+

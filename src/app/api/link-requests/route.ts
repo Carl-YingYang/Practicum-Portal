@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db } from "@/server/database";
+import { withTiming } from "@/server/timing";
 import {
   checkOrigin,
   failure,
@@ -14,7 +15,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Student: send a join request; Supervisor: see pending requests. */
-export async function GET(request: Request) {
+async function GETInner(request: Request) {
   try {
     checkOrigin(request);
     const account = await requireAccount();
@@ -63,9 +64,17 @@ export async function GET(request: Request) {
   }
 }
 
+export async function GET(...args: Parameters<typeof GETInner>) {
+  return withTiming(
+    "/api/link-requests GET",
+    () => GETInner(...args),
+  );
+}
+
+
 /** Actions: student "join" with a supervisor code; supervisor
  * "accept"/"decline" on a pending request. All checks are server-side. */
-export async function POST(request: Request) {
+async function POSTInner(request: Request) {
   try {
     checkOrigin(request);
     const account = await requireAccount();
@@ -122,3 +131,11 @@ export async function POST(request: Request) {
     return failure(error);
   }
 }
+
+export async function POST(...args: Parameters<typeof POSTInner>) {
+  return withTiming(
+    "/api/link-requests POST",
+    () => POSTInner(...args),
+  );
+}
+

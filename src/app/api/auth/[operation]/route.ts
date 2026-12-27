@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withTiming } from "@/server/timing";
 import { db } from "@/server/database";
 import { clientIp } from "@/server/rate-limit";
 import { accountSnapshot } from "@/server/portal-service";
@@ -21,7 +22,7 @@ import {
 } from "@/server/security";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export async function GET(
+async function GETInner(
   _request: Request,
   context: { params: Promise<{ operation: string }> },
 ) {
@@ -86,7 +87,14 @@ export async function GET(
     return failure(error);
   }
 }
-export async function POST(
+export async function GET(...args: Parameters<typeof GETInner>) {
+  return withTiming(
+    "/api/auth/[operation] GET",
+    () => GETInner(...args),
+  );
+}
+
+async function POSTInner(
   request: Request,
   context: { params: Promise<{ operation: string }> },
 ) {
@@ -278,4 +286,11 @@ export async function POST(
   } catch (error) {
     return failure(error);
   }
+}
+
+export async function POST(...args: Parameters<typeof POSTInner>) {
+  return withTiming(
+    "/api/auth/[operation] POST",
+    () => POSTInner(...args),
+  );
 }
