@@ -8,6 +8,9 @@ import { responseForm } from "@/domain/forms/response-form";
 import { sampleFormValues } from "@/domain/forms/sample";
 import { assignmentAppliesTo } from "@/lib/selectors";
 import { HttpError } from "@/server/security";
+import { buildFormAutoFillContext, resolveAutoFillForBlock } from "@/lib/selectors";
+import type { PortalData } from "@/domain/portal/snapshot";
+import { getCompany, getSupervisor } from "@/lib/selectors";
 import { canReadSupervisorResponse } from "@/domain/forms/response-access";
 export async function exportFormWord(
   account: PortalAccount,
@@ -63,12 +66,24 @@ export async function exportFormWord(
       400,
       "Save your answers before exporting this response.",
     );
+  // Identity the system already knows — blank downloads are pre-filled so
+  // only real answers are left blank.
+  const identityCtx = buildFormAutoFillContext(identityFor(data, actor));
   const values =
     mode === "sample"
       ? sampleFormValues(form)
       : mode === "answered"
         ? sub!.values
-        : {};
+        : Object.fromEntries(
+            (form.blocks ?? [])
+              .filter(
+                (b) =>
+                  b.type === "info-field" ||
+                  b.type === "fill-in",
+              )
+              .map((b) => [b.id, resolveAutoFillForBlock(b, identityCtx)])
+              .filter(([, v]) => v),
+          );
   const bytes = await Packer.toBuffer(
     new Document({
       styles: {
@@ -114,4 +129,69 @@ export async function exportFormWord(
     bytes,
     name: `${form.title.replace(/[^\p{L}\p{N} _-]/gu, "_").slice(0, 90)}-v${form.version}-${mode}.docx`,
   };
+}
+
+/** The identity fields the signed-in person already gave the school. */
+function identityFor(
+  data: PortalData,
+  actor: { role: string; studentId?: string; supervisorId?: string },
+): Parameters<typeof buildFormAutoFillContext>[0] {
+  const companies = (data.companies ?? []) as {
+    id: string; name: string; address?: string; addressLine?: string;
+    barangay?: string; city?: string; province?: string;
+  }[];
+  const addressOf = (c?: (typeof companies)[number]) =>
+    c
+      ? [c.address, [c.addressLine, c.barangay, c.city, c.province].filter((p) => p && String(p).trim()).join(", ")]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
+  if (actor.role === "student" && actor.studentId) {
+    const student = (data.students as unknown as Record<string, unknown>[]).find(
+      (st) => st.id === actor.studentId,
+    ) as
+      | {
+          name: string; studentNumber: string; course: string; section?: string;
+          schoolYear?: string; companyId: string; supervisorId?: string | null;
+          requiredHours: number;
+        }
+      | undefined;
+    if (!student) return { };
+    const company = getCompany(companies as never, student.companyId) as never as
+      | { name: string }
+      | undefined;
+    const supervisor = student.supervisorId
+      ? (getSupervisor((data.supervisors ?? []) as never, student.supervisorId) as never as {
+          name: string; title?: string;
+        } | undefined)
+      : undefined;
+    return {
+      studentName: student.name,
+      studentNumber: student.studentNumber,
+      course: student.course,
+      section: student.section,
+      schoolYear: student.schoolYear,
+      companyName: company?.name,
+      companyAddress: addressOf(company as never),
+      supervisorName: supervisor?.name,
+      supervisorTitle: supervisor?.title,
+      requiredHours: student.requiredHours,
+    };
+  }
+  if (actor.role === "supervisor" && actor.supervisorId) {
+    const supervisor = (data.supervisors as unknown as Record<string, unknown>[]).find(
+      (sp) => sp.id === actor.supervisorId,
+    ) as { name: string; title?: string; companyId: string } | undefined;
+    if (!supervisor) return { };
+    const company = getCompany(companies as never, supervisor.companyId) as never as
+      | { name: string }
+      | undefined;
+    return {
+      supervisorName: supervisor.name,
+      supervisorTitle: supervisor.title,
+      companyName: company?.name,
+      companyAddress: addressOf(company as never),
+    };
+  }
+  return { };
 }

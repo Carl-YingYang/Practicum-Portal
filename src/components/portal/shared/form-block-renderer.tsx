@@ -110,6 +110,7 @@ export function FormBlockRenderer({
           value={(typeof value === "string" ? value : "") || ""}
           onChange={(v) => onValueChange?.(block.id, v)}
           autoFill={autoFill}
+          autoFillKey={block.autoFill}
           onAutoFill={(v) => onValueChange?.(block.id, v)}
           className={className}
         />
@@ -124,6 +125,9 @@ export function FormBlockRenderer({
           interactive={interactive}
           value={(typeof value === "string" ? value : "") || ""}
           onChange={(v) => onValueChange?.(block.id, v)}
+          autoFill={autoFill}
+          autoFillKey={block.autoFill}
+          onAutoFill={(v) => onValueChange?.(block.id, v)}
           className={className}
         />
       );
@@ -179,6 +183,7 @@ function InfoField({
   value,
   onChange,
   autoFill,
+  autoFillKey,
   onAutoFill,
   className,
 }: {
@@ -188,6 +193,8 @@ function InfoField({
   value: string;
   onChange: (v: string) => void;
   autoFill?: Record<string, string>;
+  /** Explicit "Fill automatically with:" key from the builder (wins). */
+  autoFillKey?: string;
   /** One-shot push of the auto-fill value into the form's values state. */
   onAutoFill?: (v: string) => void;
   className?: string;
@@ -197,8 +204,9 @@ function InfoField({
   const auto = React.useMemo(() => {
     if (!interactive || !autoFill) return "";
     if (value && value.trim()) return "";
+    if (autoFillKey) return autoFill[autoFillKey] ?? "";
     return resolveAutoFillValue(label, autoFill);
-  }, [interactive, autoFill, value, label]);
+  }, [interactive, autoFill, value, label, autoFillKey]);
 
   // On mount (or when auto becomes available), push it once into the form
   // state so it persists on submit.
@@ -248,6 +256,9 @@ function FillIn({
   interactive,
   value,
   onChange,
+  autoFill,
+  autoFillKey,
+  onAutoFill,
   className,
 }: {
   label: string;
@@ -256,8 +267,23 @@ function FillIn({
   interactive: boolean;
   value: string;
   onChange: (v: string) => void;
+  autoFill?: Record<string, string>;
+  autoFillKey?: string;
+  /** One-shot push of the auto-fill value into the form's values state. */
+  onAutoFill?: (v: string) => void;
   className?: string;
 }) {
+  // Identity pre-fill applies to fill-in fields too when the builder set a
+  // key (label matching is NOT applied to answers — those stay blank).
+  const auto = React.useMemo(() => {
+    if (!interactive || !autoFill || !autoFillKey) return "";
+    if (value && value.trim()) return "";
+    return autoFill[autoFillKey] ?? "";
+  }, [interactive, autoFill, autoFillKey, value]);
+  React.useEffect(() => {
+    if (auto && onAutoFill) onAutoFill(auto);
+  }, [auto]);
+  const effective = value || auto;
   if (!interactive) {
     return (
       <div className={cn("space-y-1", className)}>
@@ -294,7 +320,7 @@ function FillIn({
       {multiline ? (
         <textarea
           aria-label={label}
-          value={value}
+          value={effective}
           placeholder={placeholder}
           rows={3}
           onChange={(e) => onChange(e.target.value)}
@@ -304,7 +330,7 @@ function FillIn({
         <input
           type="text"
           aria-label={label}
-          value={value}
+          value={effective}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           className="w-full border-b border-dashed border-border bg-transparent pb-0.5 text-[13px] text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none"

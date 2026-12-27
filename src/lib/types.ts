@@ -662,6 +662,21 @@ export interface FormRatingCriterion {
    */
   max?: string;
 }
+/** Identity values the system already knows — a block may point at one so
+ * users never re-type it. */
+export type FormAutoFillKey =
+  | "studentName"
+  | "studentNumber"
+  | "course"
+  | "section"
+  | "schoolYear"
+  | "companyName"
+  | "companyAddress"
+  | "supervisorName"
+  | "supervisorTitle"
+  | "requiredHours"
+  | "date";
+
 export interface FormBlock {
   showIf?: { blockId: string; equals: string } | null;
   required?: boolean;
@@ -677,6 +692,8 @@ export interface FormBlock {
   placeholder?: string;
   /** fill-in: render as multi-line textarea instead of single-line input */
   multiline?: boolean;
+  /** Fill automatically with this identity value (builder dropdown). */
+  autoFill?: FormAutoFillKey;
   /** rating-table: column header labels (e.g. ["Poor (1)", "Fair (2)", ...]) */
   scaleLabels?: string[];
   /** rating-table: row criteria */

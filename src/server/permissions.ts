@@ -422,6 +422,7 @@ export function authorizeCommand(
     safePatch(a[2], [
       "text",
       "level",
+      "autoFill",
       "label",
       "placeholder",
       "multiline",

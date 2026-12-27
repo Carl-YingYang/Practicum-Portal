@@ -103,6 +103,23 @@ const blockPatch = z
     level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
     label: optionalText,
     placeholder: optionalText,
+    autoFill: z
+      .enum([
+        "studentName",
+        "studentNumber",
+        "course",
+        "section",
+        "schoolYear",
+        "companyName",
+        "companyAddress",
+        "supervisorName",
+        "supervisorTitle",
+        "requiredHours",
+        "date",
+      ])
+      .nullable()
+      .transform((value) => value ?? undefined)
+      .optional(),
     multiline: z.boolean().optional(),
     required: z.boolean().optional(),
     scaleLabels: z.array(text).max(10).optional(),

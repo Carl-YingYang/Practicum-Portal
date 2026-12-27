@@ -752,8 +752,10 @@ export function buildFormAutoFillContext(ctx: {
   section?: string;
   schoolYear?: string;
   companyName?: string;
+  companyAddress?: string;
   supervisorName?: string;
   supervisorTitle?: string;
+  requiredHours?: number;
   term?: string;
   today?: string; // pre-formatted date string
 }): Record<string, string> {
@@ -854,7 +856,21 @@ export function buildFormAutoFillContext(ctx: {
   for (const m of map) {
     if (m.value) out[m.key] = m.value;
   }
+  if (ctx.companyAddress) out.companyAddress = ctx.companyAddress;
+  if (ctx.requiredHours) out.requiredHours = String(ctx.requiredHours);
   return out;
+}
+
+/**
+ * Resolve what a block should pre-fill with. An explicit autoFill key from
+ * the builder wins; label matching stays as the fallback for old forms.
+ */
+export function resolveAutoFillForBlock(
+  block: { label?: string; autoFill?: string },
+  ctx: Record<string, string>,
+): string {
+  if (block.autoFill) return ctx[block.autoFill] ?? "";
+  return block.label ? resolveAutoFillValue(block.label, ctx) : "";
 }
 
 /**

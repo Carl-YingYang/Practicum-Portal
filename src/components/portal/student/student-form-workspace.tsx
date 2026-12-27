@@ -108,6 +108,16 @@ export function StudentFormWorkspace({
       section: student?.section,
       schoolYear: student?.schoolYear,
       companyName: company?.name,
+      companyAddress: company
+        ? [
+            company.address,
+            [company.addressLine, company.barangay, company.city, company.province]
+              .filter((part) => part && String(part).trim())
+              .join(", "),
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        : undefined,
       supervisorName: supervisor?.name,
       supervisorTitle: supervisor?.title,
       term: context?.cycle || currentAcademicTerm(),

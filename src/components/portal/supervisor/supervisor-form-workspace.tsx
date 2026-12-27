@@ -159,6 +159,21 @@ export function SupervisorFormWorkspace({
       section: student?.section,
       schoolYear: student?.schoolYear,
       companyName: studentCompany?.name ?? supervisorCompany?.name,
+      companyAddress: (studentCompany ?? supervisorCompany)
+        ? [
+            (studentCompany ?? supervisorCompany)?.address,
+            [
+              (studentCompany ?? supervisorCompany)?.addressLine,
+              (studentCompany ?? supervisorCompany)?.barangay,
+              (studentCompany ?? supervisorCompany)?.city,
+              (studentCompany ?? supervisorCompany)?.province,
+            ]
+              .filter((part) => part && String(part).trim())
+              .join(", "),
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        : undefined,
       supervisorName: supervisor?.name,
       supervisorTitle: supervisor?.title,
       term: context?.cycle || currentAcademicTerm(),
