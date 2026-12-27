@@ -15,14 +15,6 @@ import {
 } from "@/domain/portal/snapshot";
 import { accountUsers, recalculateHours } from "@/lib/prototype";
 import { authorizeCommand, commandSchema, scopedData } from "./permissions";
-import {
-  loadJournals,
-  loadTimeLogs,
-  overlayJournals,
-  overlayTimeLogs,
-  persistJournalDiff,
-  persistTimeLogDiff,
-} from "./persistence/time-journal-rows";
 import { randomUUID } from "node:crypto";
 import type { User } from "@/lib/types";
 type Transaction = Prisma.TransactionClient;
@@ -41,169 +33,6 @@ export function actorFor(data: PortalData, account: PortalAccount): User {
     accountStatus: account.status as User["accountStatus"],
   };
 }
-
-/** Actions whose records live in their own tables (PART 4): they run
- * WITHOUT the school-wide JSON lock. */
-const TIME_JOURNAL_ACTIONS = new Set([
-  "clockIn",
-  "clockOut",
-  "deleteTimeLog",
-  "requestTimeCorrection",
-  "reviewTimeCorrection",
-  "createJournal",
-  "updateJournalDraft",
-  "submitJournal",
-  "approveJournal",
-  "rejectJournal",
-]);
-
-/** Per-user write lock: same as withSchoolWrite but keyed by the actor's
- * profile id, so a double clock-in serializes for THAT user only while
- * other students keep saving in parallel. */
-const userWrites = new Map<string, Promise<void>>();
-async function withUserWrite<T>(key: string, work: () => Promise<T>): Promise<T> {
-  const previous = userWrites.get(key) ?? Promise.resolve();
-  let release!: () => void;
-  const tail = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  userWrites.set(key, tail);
-  await previous;
-  try {
-    return await work();
-  } finally {
-    release();
-    if (userWrites.get(key) === tail) userWrites.delete(key);
-  }
-}
-
-/** Lock-free write path for time logs and journals: validate, run the
- * domain action on the merged state, persist only the changed rows. */
-async function withTimeJournalWrite(
-  account: PortalAccount,
-  command: {
-    action: string;
-    args: unknown[];
-    ids: string[];
-    requestId: string;
-  },
-) {
-  const keyAccount = account;
-  try {
-    return await withTimeJournalWriteInner(keyAccount, command);
-  } catch (error) {
-    if (!(error instanceof HttpError))
-      console.error(
-        "[FastPath] failed:",
-        error instanceof Error ? error.stack : error,
-      );
-    throw error;
-  }
-}
-
-async function withTimeJournalWriteInner(
-  account: PortalAccount,
-  command: {
-    action: string;
-    args: unknown[];
-    ids: string[];
-    requestId: string;
-  },
-) {
-  const liveAccount = await db.portalAccount.findUnique({
-    where: { id: account.id },
-  });
-  if (
-    !liveAccount ||
-    liveAccount.status === "disabled" ||
-    liveAccount.mustChangePassword
-  )
-    throw new HttpError(403, "This account cannot change records.");
-  if (
-    await db.portalReceipt.findUnique({
-      where: {
-        accountId_requestId: {
-          accountId: account.id,
-          requestId: command.requestId,
-        },
-      },
-    })
-  ) {
-    // Same request already saved — the caller retried; do not double-write.
-    return snapshotOrForbidden(liveAccount);
-  }
-  const school = await db.portalSchool.findUnique({
-    where: { id: account.schoolId },
-  });
-  if (!school)
-    throw new HttpError(503, "Run database setup before opening the portal.");
-  const data = decodeSchoolState(school.stateJson);
-  const [tableLogs, tableJournals] = await Promise.all([
-    loadTimeLogs(account.schoolId),
-    loadJournals(account.schoolId),
-  ]);
-  data.timeLogs = overlayTimeLogs(data.timeLogs ?? [], tableLogs);
-  data.journals = overlayJournals(data.journals ?? [], tableJournals);
-  const actor = actorFor(data, account);
-  // Server-side permissions stay authoritative on the fast path too.
-  authorizeCommand(
-    command as unknown as Parameters<typeof authorizeCommand>[0],
-    data,
-    actor,
-  );
-  return withUserWrite(
-    `${account.schoolId}:${actor.studentId ?? actor.supervisorId ?? actor.coordinatorId}`,
-    async () => {
-  // Re-read the tables inside the per-user lock so two rapid actions by the
-  // SAME user (a double clock-in click) stay idempotent.
-  const [lockedLogs, lockedJournals] = await Promise.all([
-    loadTimeLogs(account.schoolId),
-    loadJournals(account.schoolId),
-  ]);
-  data.timeLogs = overlayTimeLogs(data.timeLogs ?? [], lockedLogs);
-  data.journals = overlayJournals(data.journals ?? [], lockedJournals);
-  const beforeLogs = new Map(data.timeLogs.map((row) => [row.id, row]));
-  const beforeJournals = new Map(data.journals.map((row) => [row.id, row]));
-  let idIndex = 0;
-  const store = createPortalStore(() => command.ids[idIndex++] ?? randomUUID());
-  store.setState({ ...data, currentUser: actor });
-  const action = store.getState()[command.action] as (
-    ...args: unknown[]
-  ) => unknown;
-  try {
-    action(...command.args);
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
-    if (error instanceof DomainError) throw new HttpError(409, error.message);
-    throw error;
-  }
-  const next = snapshot(store.getState());
-  // A cadence is captured at creation, same as the aggregate path.
-  if (command.action === "createJournal")
-    for (const journal of next.journals)
-      if (!data.journals.some((j) => j.id === journal.id))
-        journal.cadence = data.schoolIdentity.journalCadence ?? "weekly";
-  await persistTimeLogDiff(account.schoolId, beforeLogs, next.timeLogs);
-  await persistJournalDiff(account.schoolId, beforeJournals, next.journals);
-  await db.portalReceipt.create({
-    data: { accountId: account.id, requestId: command.requestId },
-  });
-  return snapshotOrForbidden(
-    await db.portalAccount.findUnique({ where: { id: account.id } }),
-  );
-    },
-  );
-}
-
-
-async function snapshotOrForbidden(
-  account: PortalAccount | null,
-): Promise<ReturnType<typeof accountSnapshot>> {
-  if (!account)
-    throw new HttpError(403, "This account cannot change records.");
-  return accountSnapshot(account);
-}
-
 export async function accountSnapshot(account: PortalAccount) {
   const school = await db.portalSchool.findUnique({
     where: { id: account.schoolId },
@@ -212,17 +41,6 @@ export async function accountSnapshot(account: PortalAccount) {
     throw new HttpError(503, "Run database setup before opening the portal.");
   const data = withoutCredentials(decodeSchoolState(school.stateJson)),
     actor = actorFor(data, account);
-  // PART 4: time logs and journals live in their own tables; overlay the
-  // table rows (authoritative for new writes) on the JSON history and
-  // recalculate internship hours so dashboards stay correct without a
-  // school-wide JSON write on every clock-in.
-  const [tableLogs, tableJournals] = await Promise.all([
-    loadTimeLogs(account.schoolId),
-    loadJournals(account.schoolId),
-  ]);
-  data.timeLogs = overlayTimeLogs(data.timeLogs ?? [], tableLogs);
-  data.journals = overlayJournals(data.journals ?? [], tableJournals);
-  data.students = recalculateHours(data.students, data.timeLogs);
   return {
     data: scopedData(data, actor),
     currentUser: actor,
@@ -429,12 +247,6 @@ export async function executeCommand(account: PortalAccount, body: unknown) {
   const parsed = commandSchema.safeParse(body);
   if (!parsed.success) throw new HttpError(400, "Invalid portal command.");
   const command = parsed.data;
-  // PART 4 fast path: time logs and journals live in their own indexed
-  // tables, so these actions never take the school-wide JSON lock — two
-  // students clocking in or saving never wait for each other. Every other
-  // command keeps the serialized aggregate path below.
-  if (TIME_JOURNAL_ACTIONS.has(command.action))
-    return withTimeJournalWrite(account, command);
   await withSchoolWrite(account.schoolId, () =>
     db.$transaction(
       async (tx) => {
