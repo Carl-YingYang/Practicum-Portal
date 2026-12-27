@@ -358,7 +358,10 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
   updateStudent: z.tuple([
     id,
     z
-      .object({ ...studentFields, status: z.enum(["active", "inactive"]) })
+      .object({
+        ...studentFields,
+        status: z.enum(["active", "completed", "withdrawn", "inactive"]),
+      })
       .partial()
       .strict(),
   ]),
@@ -381,7 +384,7 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
   setAccountStatus: z.tuple([
     role,
     id,
-    z.enum(["active", "invited", "disabled"]),
+    z.enum(["active", "invited", "disabled", "completed", "withdrawn"]),
   ]),
   resetAccountCredentials: z.tuple([role, id]),
   createJournal: z.tuple([

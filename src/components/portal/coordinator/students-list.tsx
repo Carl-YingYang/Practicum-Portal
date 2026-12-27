@@ -83,6 +83,7 @@ export function StudentsList() {
   const [course, setCourse] = React.useState<string>("all");
   const [sectionFilter, setSectionFilter] = React.useState<string>("all");
   const [schoolYearFilter, setSchoolYearFilter] = React.useState<string>("all");
+  const [internshipFilter, setInternshipFilter] = React.useState<string>("all");
   const [companyId, setCompanyId] = React.useState<string>("all");
   const [supervisorFilter, setSupervisorFilter] = React.useState<string>("all");
   const [status, setStatus] = React.useState<string>("all");
@@ -135,7 +136,13 @@ export function StudentsList() {
           return false;
         if (
           schoolYearFilter !== "all" &&
-          (r.student.schoolYear ?? "") !== schoolYearFilter
+          (r.student.schoolYear ?? "") !== schoolYearFilter &&
+          (internshipFilter === "all"
+            ? true
+            : internshipFilter === "past"
+              ? r.student.status === "completed" ||
+                r.student.status === "withdrawn"
+              : r.student.status === internshipFilter)
         )
           return false;
         if (companyId !== "all" && r.student.companyId !== companyId) return false;
@@ -149,7 +156,7 @@ export function StudentsList() {
         if (status !== "all" && r.student.status !== status) return false;
         return true;
       });
-  }, [students, supervisors, companies, evaluations, search, course, sectionFilter, schoolYearFilter, companyId, supervisorFilter, status]);
+  }, [students, supervisors, companies, evaluations, search, course, sectionFilter, schoolYearFilter, internshipFilter, companyId, supervisorFilter, status]);
 
   // Bulk selection helpers — only unassigned students are selectable.
   const unassignedRows = rows.filter((r) => !r.student.supervisorId);
@@ -581,6 +588,18 @@ export function StudentsList() {
                   </SelectItem>
                 ))}
               </SelectContent>
+            </Select>
+            <Select value={internshipFilter} onValueChange={setInternshipFilter}>
+              <SelectTrigger className="h-11 w-full lg:w-[170px]" size="sm">
+                <SelectValue placeholder="Internship" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All internships</SelectItem>
+                <SelectItem value="active">Active interns</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="withdrawn">Withdrawn</SelectItem>
+                <SelectItem value="past">Past interns</SelectItem>
+                </SelectContent>
             </Select>
             <Select value={companyId} onValueChange={setCompanyId}>
               <SelectTrigger className="h-11 w-full lg:w-[160px]" size="sm">

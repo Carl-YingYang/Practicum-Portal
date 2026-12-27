@@ -6,6 +6,7 @@ import {
   type Coordinator,
   type Student,
   type Supervisor,
+  type AccountStatus,
 } from "@/lib/types";
 import { DEFAULT_SUPERVISOR_CAPACITY } from "@/lib/types";
 import type { StoreApi } from "zustand/vanilla";
@@ -62,20 +63,36 @@ export function createAccountsActions(
         if (role === "student") {
           return {
             students: s.students.map((x) =>
-              x.id === recordId ? { ...x, accountStatus: status } : x,
+              x.id === recordId
+                ? // Internship lifecycle: completed/withdrawn mark the
+                  // INTERNSHIP (read-only records) while the account itself
+                  // stays active so the person can still sign in.
+                  status === "completed" || status === "withdrawn"
+                  ? {
+                      ...x,
+                      status,
+                      accountStatus:
+                        x.accountStatus === "disabled" ? "disabled" : "active",
+                    }
+                  : { ...x, accountStatus: status }
+                : x,
             ),
           };
         }
         if (role === "supervisor") {
           return {
             supervisors: s.supervisors.map((x) =>
-              x.id === recordId ? { ...x, accountStatus: status } : x,
+              x.id === recordId
+                ? { ...x, accountStatus: status as AccountStatus }
+                : x,
             ),
           };
         }
         return {
           coordinators: s.coordinators.map((x) =>
-            x.id === recordId ? { ...x, accountStatus: status } : x,
+            x.id === recordId
+              ? { ...x, accountStatus: status as AccountStatus }
+              : x,
           ),
         };
       });

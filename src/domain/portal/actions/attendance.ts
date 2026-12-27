@@ -115,6 +115,15 @@ export function createAttendanceActions(
       }));
     },
     clockIn: (userId, role, note) => {
+      const person = get().students.find((st) => st.id === userId);
+      if (person && person.status !== "active")
+        throw new DomainError(
+          person.status === "completed"
+            ? "This internship is completed — the time clock is read-only."
+            : person.status === "withdrawn"
+              ? "This internship was withdrawn — the time clock is read-only."
+              : "This account is inactive. Ask your coordinator to re-enable it.",
+        );
       const active = get().timeLogs.find(
         (t) => t.userId === userId && t.clockOutAt === null,
       );

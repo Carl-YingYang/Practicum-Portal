@@ -76,7 +76,7 @@ import { exportToCsv } from "@/lib/csv-export";
  * filter, plus bulk-create + Excel/CSV export affordances.
  */
 type UserRole = "student" | "supervisor" | "coordinator";
-type UserStatus = "active" | "inactive";
+type UserStatus = "active" | "completed" | "withdrawn" | "inactive";
 /**
  * Derive the visible ACCOUNT status for any role record.
  *  - Disabled: coordinator disabled the account, or the record itself is

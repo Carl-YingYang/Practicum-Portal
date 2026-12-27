@@ -10,6 +10,10 @@ import { SectionCard } from "@/components/portal/shared/section-card";
 import { Avatar } from "@/components/portal/shared/avatar";
 import { RoleBadge } from "@/components/portal/shared/badges";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { Copy } from "lucide-react";
 import {
   Mail,
   ShieldCheck,
@@ -112,6 +116,7 @@ export function CoordinatorProfile() {
         </SectionCard>
 
         <ChangePasswordCard />
+      <HandoverCard />
       </div>
 
       {/* Account meta */}
@@ -148,5 +153,104 @@ export function CoordinatorProfile() {
         </div>
       </SectionCard>
     </div>
+  );
+}
+
+function HandoverCard() {
+  const [email, setEmail] = React.useState("");
+  const [url, setUrl] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  return (
+    <SectionCard
+      title="Hand over to a new coordinator"
+      description="Create a one-time link. The new coordinator opens it, sets their password, and joins THIS workspace with full coordinator access."
+    >
+      <div className="space-y-3 px-4 pb-4">
+        <div className="space-y-2">
+          <Label htmlFor="handover-email">New coordinator&apos;s email</Label>
+          <Input
+            id="handover-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@school.edu"
+            className="h-11"
+          />
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">{error}</p>
+        )}
+        {!url && (
+          <Button
+            className="h-11"
+            disabled={busy || !email.trim()}
+            onClick={() => {
+              setBusy(true);
+              setError("");
+              void (async () => {
+                try {
+                  // Provision the new coordinator (invited) in THIS
+                  // workspace, then mint a ONE-TIME password-set link.
+                  const created = await fetch("/api/portal", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "createCoordinator",
+                      args: [{ name: email.trim().split("@")[0], email: email.trim() }],
+                      ids: Array.from({ length: 8 }, () => crypto.randomUUID()),
+                      requestId: crypto.randomUUID(),
+                    }),
+                  });
+                  const createdBody = await created.json();
+                  if (!created.ok)
+                    throw new Error(createdBody?.error ?? "The coordinator could not be created.");
+                  const profileId = createdBody.data?.coordinators?.find(
+                    (c: { email: string }) => c.email === email.trim().toLowerCase(),
+                  )?.id;
+                  const reset = await fetch("/api/password-reset", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ accountId: `u-coord-${profileId}` }),
+                  });
+                  const resetBody = await reset.json();
+                  if (!reset.ok)
+                    throw new Error(resetBody?.error ?? "The link could not be created.");
+                  setUrl(resetBody.url ?? `/?reset=${resetBody.token}`);
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "The link could not be created.");
+                } finally {
+                  setBusy(false);
+                }
+              })();
+            }}
+          >
+            {busy ? "Creating…" : "Create handover link"}
+          </Button>
+        )}
+        {url && (
+          <div className="space-y-2">
+            <div className="break-all rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs">
+              {url}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              One-time and expiring. Copy it now — you can create a new one any
+              time.
+            </p>
+            <Button
+              variant="outline"
+              className="h-10"
+              onClick={() => {
+                void navigator.clipboard.writeText(url);
+                toast.success("Handover link copied");
+              }}
+            >
+              <Copy className="h-4 w-4" />
+              Copy link
+            </Button>
+          </div>
+        )}
+      </div>
+    </SectionCard>
   );
 }

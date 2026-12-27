@@ -139,7 +139,7 @@ export interface User {
   /** initials avatar background */
   avatarColor: string;
 }
-export type StudentStatus = "active" | "inactive";
+export type StudentStatus = "active" | "completed" | "withdrawn" | "inactive";
 /**
  * Prototype account lifecycle (controlled provisioning — no public
  * self-registration). Seeds are implicitly "active".

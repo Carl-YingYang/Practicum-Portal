@@ -10,7 +10,7 @@ import {
   schoolYearOptions,
   sectionOptions,
 } from "@/lib/selectors";
-import type { Student, TimeLog } from "@/lib/types";
+import type { Student, StudentStatus, TimeLog } from "@/lib/types";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { DataTable, type Column } from "@/components/portal/shared/data-table";
 import { SectionCard } from "@/components/portal/shared/section-card";
@@ -48,7 +48,7 @@ interface Row {
   sessions: TimeLog[];
   totalMs: number;
   period: string;
-  status: "active" | "inactive";
+  status: StudentStatus;
   section: string;
   schoolYear: string;
 }

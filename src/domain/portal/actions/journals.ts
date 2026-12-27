@@ -2,6 +2,7 @@ import { type Evaluation, type Journal, type JournalStatus } from "@/lib/types";
 import { legacySummary } from "@/domain/evaluations/sheets";
 import type { StoreApi } from "zustand/vanilla";
 import { createHelpers } from "../helpers";
+import { DomainError } from "@/domain/errors";
 import type { AppState } from "../types";
 export function createJournalsActions(
   set: StoreApi<AppState>["setState"],
@@ -20,6 +21,11 @@ export function createJournalsActions(
   const { logActivity, genTempPassword } = createHelpers(uuid);
   return {
     createJournal: ({ studentId, date, hours, tasks, learnings, submit }) => {
+      const student = get().students.find((st) => st.id === studentId);
+      if (student && student.status !== "active")
+        throw new DomainError(
+          "This internship is finished — journals are read-only.",
+        );
       const id = uuid();
       const now = new Date().toISOString();
       const status: JournalStatus = submit ? "pending" : "draft";

@@ -93,7 +93,7 @@ export interface AppState {
   setAccountStatus: (
     role: Role,
     recordId: string,
-    status: AccountStatus,
+    status: AccountStatus | "completed" | "withdrawn",
   ) => void;
   /**
    * Coordinator: issue a fresh one-time temporary password. The account

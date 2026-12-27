@@ -373,6 +373,13 @@ export function authorizeCommand(
       a[2] !== "active"
     )
       deny("You cannot disable your own coordinator account.");
+    // Only coordinators decide the internship lifecycle.
+    if (
+      action === "setAccountStatus" &&
+      (a[2] === "completed" || a[2] === "withdrawn") &&
+      actor.role !== "coordinator"
+    )
+      deny();
   }
   if (
     [

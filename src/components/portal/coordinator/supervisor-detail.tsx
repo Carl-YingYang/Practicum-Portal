@@ -10,6 +10,7 @@ import {
   hoursPercent,
   studentsForSupervisor,
 } from "@/lib/selectors";
+import type { StudentStatus } from "@/lib/types";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
 import { DataTable, type Column } from "@/components/portal/shared/data-table";
@@ -40,7 +41,7 @@ interface Row {
   hoursPct: number;
   lastScore: number;
   hasEval: boolean;
-  status: "active" | "inactive";
+  status: StudentStatus;
 }
 
 export function SupervisorDetail({
