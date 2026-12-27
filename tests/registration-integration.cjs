@@ -58,14 +58,19 @@ const { startServer } = require("./server-harness.cjs");
     assert.equal(info.link.active, true);
     console.log("PASS coordinator generated the shared registration link");
 
-    // 3. Public validation exposes only the school name + company directory.
+    // 3. Public validation exposes registration config only — never the
+    // company directory (company name + address are typed by the supervisor).
     const validate = await anon.get(
       `/api/auth/registration?token=${encodeURIComponent(tokenA)}`,
     );
     assert.equal(validate.status(), 200, await validate.text());
     const reg = await validate.json();
     assert.equal(reg.schoolName, "Practo Test Academy");
-    assert.ok(reg.companies.some((c) => c.name === "Demo Law Office"));
+    assert.ok(Array.isArray(reg.courses), "courses list present");
+    assert.ok(
+      !("companies" in reg),
+      "company directory must not be sent to public pages",
+    );
     const bogus = await anon.get(
       `/api/auth/registration?token=${"B".repeat(43)}`,
     );
@@ -148,6 +153,7 @@ const { startServer } = require("./server-harness.cjs");
         email: "reggy-sup@demo.test",
         password: "Superv123",
         supervisor: {
+          companyAddress: "9 Harbor Road, Sample City, Philippines",
           companyName: "Registration Test Labs",
           title: "QA Lead",
         },
@@ -201,7 +207,10 @@ const { startServer } = require("./server-harness.cjs");
         name: "Reggy Two",
         email: "reggy-sup2@demo.test",
         password: "Superv123",
-        supervisor: { companyName: "demo law office" },
+        supervisor: {
+          companyName: "demo law office",
+          companyAddress: "Sample City, Philippines",
+        },
       },
     });
     assert.equal(supReg2.status(), 200, await supReg2.text());

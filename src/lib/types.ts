@@ -110,6 +110,14 @@ export interface SchoolIdentity {
     timesheet: boolean;
     evaluations: boolean;
   };
+  /** Course list offered to registering students. */
+  courses?: string[];
+  /** Section list offered to registering students. */
+  sections?: string[];
+  /** Auto-filled at registration from coordinator settings. */
+  defaultSchoolYear?: string;
+  defaultRequiredHours?: number;
+
 }
 export interface User {
   /** Testing-only label, derived from the actual seeded records. */

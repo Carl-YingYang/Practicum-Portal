@@ -6,14 +6,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GraduationCap, Building2, ArrowLeft, Eye, EyeOff, CheckCircle2, Hourglass, ArrowUpRight } from "lucide-react";
 
-type CompanyOption = { id: string; name: string };
+type RegConfig = {
+  courses: string[];
+  sections: string[];
+  defaultSchoolYear: string;
+  defaultRequiredHours: number;
+};
 
 type Stage =
   | { kind: "loading" }
   | { kind: "invalid"; message: string }
-  | { kind: "choose"; token: string; viaCode: boolean; schoolName: string; companies: CompanyOption[] }
-  | { kind: "student"; token: string; viaCode: boolean; schoolName: string; companies: CompanyOption[] }
-  | { kind: "supervisor"; token: string; viaCode: boolean; schoolName: string; companies: CompanyOption[] }
+  | { kind: "choose"; token: string; viaCode: boolean; schoolName: string; config: RegConfig }
+  | { kind: "student"; token: string; viaCode: boolean; schoolName: string; config: RegConfig }
+  | { kind: "supervisor"; token: string; viaCode: boolean; schoolName: string; config: RegConfig }
   | { kind: "coordinator-signup" }
   | { kind: "done"; title: string; message: string };
 
@@ -32,8 +37,6 @@ export function RegistrationScreen() {
     studentNumber: "",
     course: "",
     section: "",
-    schoolYear: "",
-    requiredHours: "",
     email: "",
     password: "",
     confirm: "",
@@ -44,8 +47,8 @@ export function RegistrationScreen() {
     email: "",
     password: "",
     confirm: "",
-    companyChoice: "",
     companyName: "",
+    companyAddress: "",
     title: "",
     phone: "",
   });
@@ -90,7 +93,12 @@ export function RegistrationScreen() {
           token: code || token || supervisorCode,
           viaCode: !token,
           schoolName: payload.schoolName,
-          companies: payload.companies ?? [],
+          config: {
+            courses: payload.courses ?? [],
+            sections: payload.sections ?? [],
+            defaultSchoolYear: payload.defaultSchoolYear ?? "",
+            defaultRequiredHours: payload.defaultRequiredHours ?? 500,
+          },
         } as Stage);
       } catch (e) {
         setStage({
@@ -151,10 +159,6 @@ export function RegistrationScreen() {
           studentNumber: student.studentNumber.trim(),
           course: student.course.trim(),
           section: student.section.trim() || undefined,
-          schoolYear: student.schoolYear.trim() || undefined,
-          requiredHours: student.requiredHours
-            ? Number(student.requiredHours)
-            : undefined,
         };
         if (!student.studentNumber.trim() || !student.course.trim()) {
           setError("Student number and course are required.");
@@ -162,17 +166,17 @@ export function RegistrationScreen() {
           return;
         }
       } else {
-        const chosen =
-          supervisor.companyChoice === "__new__"
-            ? supervisor.companyName.trim()
-            : supervisor.companyChoice;
-        if (!chosen) {
-          setError("Please choose your company or add a new one.");
+        if (
+          !supervisor.companyName.trim() ||
+          !supervisor.companyAddress.trim()
+        ) {
+          setError("Company name and complete company address are required.");
           setBusy(false);
           return;
         }
         body.supervisor = {
-          companyName: chosen,
+          companyName: supervisor.companyName.trim(),
+          companyAddress: supervisor.companyAddress.trim(),
           title: supervisor.title.trim() || undefined,
           phone: supervisor.phone.trim() || undefined,
         };
@@ -497,101 +501,94 @@ export function RegistrationScreen() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="reg-course">Course</Label>
-                    <Input
+                    <select
                       id="reg-course"
-                      required
                       value={student.course}
                       onChange={(e) =>
                         setStudent({ ...student, course: e.target.value })
                       }
-                      placeholder="e.g. BS Computer Science"
-                    />
-                  </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="reg-section">
-                      Section <span className="text-muted-foreground">(optional)</span>
-                    </Label>
-                    <Input
-                      id="reg-section"
-                      value={student.section}
-                      onChange={(e) =>
-                        setStudent({ ...student, section: e.target.value })
-                      }
-                      placeholder="e.g. BSCS 3-1"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="reg-year">
-                      School year <span className="text-muted-foreground">(optional)</span>
-                    </Label>
-                    <Input
-                      id="reg-year"
-                      value={student.schoolYear}
-                      onChange={(e) =>
-                        setStudent({ ...student, schoolYear: e.target.value })
-                      }
-                      placeholder="e.g. 2026-2027 1st Semester"
-                    />
+                      className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      required
+                    >
+                      <option value="" disabled>
+                        Choose your course…
+                      </option>
+                      {stage.config.courses.map((course) => (
+                        <option key={course} value={course}>
+                          {course}
+                        </option>
+                      ))}
+                    </select>
+                    {stage.config.courses.length === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Your coordinator has not added courses yet — contact
+                        them before registering.
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="reg-hours">
-                    Required practicum hours{" "}
-                    <span className="text-muted-foreground">(optional)</span>
+                  <Label htmlFor="reg-section">
+                    Section <span className="text-muted-foreground">(optional)</span>
                   </Label>
-                  <Input
-                    id="reg-hours"
-                    type="number"
-                    min={1}
-                    max={1000}
-                    value={student.requiredHours}
+                  <select
+                    id="reg-section"
+                    value={student.section}
                     onChange={(e) =>
-                      setStudent({ ...student, requiredHours: e.target.value })
+                      setStudent({ ...student, section: e.target.value })
                     }
-                    placeholder="Leave blank if you are not sure — your coordinator can set this"
-                  />
+                    className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">No section chosen yet</option>
+                    {stage.config.sections.map((section) => (
+                      <option key={section} value={section}>
+                        {section}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-muted-foreground">
+                    School year and required hours are set by your coordinator
+                    automatically.
+                  </p>
                 </div>
               </>
             )}
             {stage.kind === "supervisor" && (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="reg-company">Company</Label>
-                  <select
+                  <Label htmlFor="reg-company">Company name</Label>
+                  <Input
                     id="reg-company"
-                    value={supervisor.companyChoice}
-                    onChange={(e) =>
-                      setSupervisor({ ...supervisor, companyChoice: e.target.value })
-                    }
-                    className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
                     required
-                  >
-                    <option value="" disabled>
-                      Choose your company…
-                    </option>
-                    {stage.companies.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                    <option value="__new__">My company is not listed…</option>
-                  </select>
-                  {supervisor.companyChoice === "__new__" && (
-                    <Input
-                      className="mt-2"
-                      value={supervisor.companyName}
-                      onChange={(e) =>
-                        setSupervisor({ ...supervisor, companyName: e.target.value })
-                      }
-                      placeholder="Type the company's official name"
-                      aria-label="New company name"
-                    />
-                  )}
+                    value={supervisor.companyName}
+                    onChange={(e) =>
+                      setSupervisor({ ...supervisor, companyName: e.target.value })
+                    }
+                    placeholder="Type the company's official name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="reg-company-address">
+                    Complete company address
+                  </Label>
+                  <textarea
+                    id="reg-company-address"
+                    required
+                    rows={3}
+                    value={supervisor.companyAddress}
+                    onChange={(e) =>
+                      setSupervisor({
+                        ...supervisor,
+                        companyAddress: e.target.value,
+                      })
+                    }
+                    placeholder="Building and street, barangay, city, province"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
                   <p className="text-xs text-muted-foreground">
-                    If your company already works with the school, choose it
-                    from the list so your records match.
+                    If your company is already in the school's records with the
+                    same name and address, your account links to it
+                    automatically.
                   </p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">

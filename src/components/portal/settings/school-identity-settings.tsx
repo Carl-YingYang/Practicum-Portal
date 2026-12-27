@@ -112,6 +112,10 @@ export function SchoolIdentitySettings() {
       heroImage: draft.heroImage,
       visibleCards: draft.visibleCards,
       journalCadence: draft.journalCadence ?? "weekly",
+      courses: (draft.courses ?? []).map((c) => c.trim()).filter(Boolean),
+      sections: (draft.sections ?? []).map((c) => c.trim()).filter(Boolean),
+      defaultSchoolYear: draft.defaultSchoolYear?.trim() ?? "",
+      defaultRequiredHours: draft.defaultRequiredHours ?? 500,
     });
     try {
       await flushChanges();
@@ -656,6 +660,68 @@ export function SchoolIdentitySettings() {
           </p>
         </div>
       </SectionCard>
+      <SectionCard
+        title="Registration lists"
+        description="Students pick their Course and Section from these lists when they sign up with your invite link. School year and required hours below are filled in automatically."
+      >
+        <div className="space-y-5 px-4 pb-4">
+          <div>
+            <Label htmlFor="courses-list">Courses</Label>
+            <ListEditor
+              id="courses-list"
+              items={draft.courses ?? []}
+              placeholder="e.g. BS Information Technology"
+              onChange={(items) => set("courses", items)}
+              addLabel="Add course"
+            />
+          </div>
+          <div>
+            <Label htmlFor="sections-list">Sections</Label>
+            <ListEditor
+              id="sections-list"
+              items={draft.sections ?? []}
+              placeholder="e.g. BSIT 3-1"
+              onChange={(items) => set("sections", items)}
+              addLabel="Add section"
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="default-school-year">
+                School year for new students
+              </Label>
+              <Input
+                id="default-school-year"
+                value={draft.defaultSchoolYear ?? ""}
+                onChange={(event) =>
+                  set("defaultSchoolYear", event.target.value)
+                }
+                placeholder="e.g. 2026-2027, 1st Semester"
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <Label htmlFor="default-required-hours">
+                Required practicum hours
+              </Label>
+              <Input
+                id="default-required-hours"
+                type="number"
+                min={1}
+                max={10000}
+                value={draft.defaultRequiredHours ?? 500}
+                onChange={(event) =>
+                  set(
+                    "defaultRequiredHours",
+                    Math.max(1, Number(event.target.value) || 1),
+                  )
+                }
+                className="mt-2"
+              />
+            </div>
+          </div>
+        </div>
+      </SectionCard>
       <ActionBar>
         <AlertDialog>
           <AlertDialogTrigger asChild>
@@ -982,6 +1048,79 @@ function LivePreview({ identity }: { identity: SchoolIdentity }) {
           School color: actions and selection. Accent: dashboard highlights.
         </p>
       </div>
+    </div>
+  );
+}
+
+function ListEditor({
+  id,
+  items,
+  placeholder,
+  onChange,
+  addLabel,
+}: {
+  id: string;
+  items: string[];
+  placeholder: string;
+  onChange: (items: string[]) => void;
+  addLabel: string;
+}) {
+  const [value, setValue] = React.useState("");
+  const add = () => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    if (items.some((item) => item.toLowerCase() === trimmed.toLowerCase())) {
+      setValue("");
+      return;
+    }
+    onChange([...items, trimmed]);
+    setValue("");
+  };
+  return (
+    <div className="mt-2">
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            }
+          }}
+          placeholder={placeholder}
+          className="h-11"
+        />
+        <Button type="button" variant="outline" className="h-11" onClick={add}>
+          {addLabel}
+        </Button>
+      </div>
+      {items.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {items.map((item) => (
+            <span
+              key={item}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 py-1 pl-3 pr-1.5 text-sm"
+            >
+              {item}
+              <button
+                type="button"
+                aria-label={`Remove ${item}`}
+                className="rounded-full p-0.5 hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => onChange(items.filter((i) => i !== item))}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {items.length === 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Nothing added yet — students will see this list as a dropdown.
+        </p>
+      )}
     </div>
   );
 }

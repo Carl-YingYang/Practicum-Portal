@@ -35,13 +35,12 @@ const schema = z
         studentNumber: z.string().min(1).max(40),
         course: z.string().min(1).max(120),
         section: z.string().max(80).optional(),
-        schoolYear: z.string().max(80).optional(),
-        requiredHours: z.number().min(1).max(1000).optional(),
       })
       .optional(),
     supervisor: z
       .object({
         companyName: z.string().min(1).max(160),
+        companyAddress: z.string().min(1).max(400),
         title: z.string().max(120).optional(),
         phone: z.string().max(40).optional(),
       })
@@ -85,11 +84,14 @@ export async function GET(request: Request) {
     });
     if (!school) throw new HttpError(403, "This registration link is not valid.");
     const data = decodeSchoolState(school.stateJson);
+    // Public config only: dropdown lists + auto-filled values. Never the
+    // company directory or any other workspace data.
     return Response.json({
       schoolName,
-      companies: data.companies
-        .filter((c) => !c.name.includes("— Sample"))
-        .map((c) => ({ id: c.id, name: c.name })),
+      courses: data.schoolIdentity.courses ?? [],
+      sections: data.schoolIdentity.sections ?? [],
+      defaultSchoolYear: data.schoolIdentity.defaultSchoolYear ?? "",
+      defaultRequiredHours: data.schoolIdentity.defaultRequiredHours ?? 500,
     });
   } catch (error) {
     return failure(error);
@@ -172,6 +174,10 @@ export async function POST(request: Request) {
       if (!input.student)
         throw new HttpError(400, "Student details are missing.");
       const info = input.student;
+      // School year and required hours are the coordinator's settings —
+      // never client input.
+      const schoolYear = data.schoolIdentity.defaultSchoolYear || "";
+      const requiredHours = data.schoolIdentity.defaultRequiredHours || 500;
       await executeSystemCommand(
         schoolId,
         actor,
@@ -184,8 +190,8 @@ export async function POST(request: Request) {
               email,
               course: info.course,
               section: info.section,
-              schoolYear: info.schoolYear,
-              requiredHours: info.requiredHours ?? 250,
+              schoolYear,
+              requiredHours,
               companyId: "",
               supervisorId: null,
               position: "To be assigned",
@@ -211,14 +217,19 @@ export async function POST(request: Request) {
     if (!input.supervisor)
       throw new HttpError(400, "Company details are missing.");
     const companyName = input.supervisor.companyName.trim();
+    const companyAddress = input.supervisor.companyAddress.trim();
+    // Same company + same address reuses the existing record; a different
+    // address is a different workplace.
     const existing = data.companies.find(
-      (c) => normalizeCompany(c.name) === normalizeCompany(companyName),
+      (c) =>
+        normalizeCompany(c.name) === normalizeCompany(companyName) &&
+        normalizeCompany(c.address ?? "") === normalizeCompany(companyAddress),
     );
     let companyId = existing?.id;
     if (!companyId) {
       await executeSystemCommand(schoolId, actor, {
         action: "upsertCompany",
-        args: [{ name: companyName }],
+        args: [{ name: companyName, address: companyAddress }],
         ids: Array.from({ length: 8 }, () => crypto.randomUUID()),
         requestId: crypto.randomUUID(),
       });
