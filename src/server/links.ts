@@ -7,6 +7,7 @@ import {
 } from "@/server/invitations";
 import { serverEnv } from "@/server/env";
 import { clientIp, dbRateLimit } from "@/server/rate-limit";
+import { withSchoolWrite } from "@/server/persistence/write-queue";
 
 /** Plain, unambiguous alphabet: no 0/O, 1/I, 5/S to keep codes readable when
  * printed on a poster or typed on a phone. */
@@ -212,7 +213,8 @@ export async function requestSupervisorLink(
   code: string,
   request: Request,
 ) {
-  await dbRateLimit(request, "link-request", 10, 15 * 60 * 1000);
+  // A whole class can join at once from one network — allow class scale.
+  await dbRateLimit(request, "link-request", 120, 15 * 60 * 1000);
   const normalized = code.trim().toUpperCase().replace(/\s+/g, "");
   const row = await db.portalSupervisorCode.findUnique({
     where: { code: normalized },
@@ -295,7 +297,8 @@ export async function decideSupervisorLink(
   decision: "accept" | "decline",
   request: Request,
 ) {
-  await dbRateLimit(request, "link-decide", 60, 15 * 60 * 1000);
+  // Accepting a whole class in one sitting.
+  await dbRateLimit(request, "link-decide", 120, 15 * 60 * 1000);
   const row = await db.portalLinkRequest.findUnique({ where: { id: requestId } });
   if (!row || row.schoolId !== schoolId || row.supervisorId !== supervisorProfileId)
     throw new HttpError(404, "That request is not in your list.");
@@ -327,7 +330,16 @@ export async function decideSupervisorLink(
   // Everything below succeeds or fails together: the request status, the
   // student's supervisor link + company, the revision bump and the activity
   // entry all live in ONE transaction guarded by the school write lock.
-  return db.$transaction(async (tx) => {
+  // withSchoolWrite serializes school writes in-process; the transaction
+  // gets a short, explicit budget so a burst of accepts never trips the
+  // default window, and residual Prisma timeout errors come back as a
+  // plain "please try again".
+  try {
+    return await withSchoolWrite(
+      schoolId,
+      () =>
+        db.$transaction(
+          async (tx) => {
     const result = await tx.portalLinkRequest.updateMany({
       where: { id: requestId, status: "pending" },
       data: {
@@ -338,10 +350,17 @@ export async function decideSupervisorLink(
     if (result.count !== 1)
       throw new HttpError(409, "That request was already handled.");
     if (decision !== "accept") return tx.portalLinkRequest.findUnique({ where: { id: requestId } });
-    // Row lock: the revision bump serializes against coordinator commands,
-    // and returns the FRESH state so nothing written meanwhile is lost.
+    // Re-read the revision INSIDE the transaction — the pre-transaction
+    // read is stale the moment another accept commits (that race surfaced
+    // as Prisma P2025 and killed whole-class accept bursts).
+    const current = await tx.portalSchool.findUnique({
+      where: { id: schoolId },
+      select: { revision: true },
+    });
+    if (!current)
+      throw new HttpError(409, "School records changed while saving. Please try again in a moment.");
     const bumped = await tx.portalSchool.update({
-      where: { id: schoolId, revision: data.revision },
+      where: { id: schoolId, revision: current.revision },
       data: { revision: { increment: 1 } },
       select: { stateJson: true, revision: true },
     });
@@ -384,8 +403,25 @@ export async function decideSupervisorLink(
       where: { id: schoolId, revision: bumped.revision },
       data: { stateJson: JSON.stringify(fresh) },
     });
-    return tx.portalLinkRequest.findUnique({ where: { id: requestId } });
-  });
+            return tx.portalLinkRequest.findUnique({ where: { id: requestId } });
+          },
+          { maxWait: 2000, timeout: 5000 },
+        ),
+    );
+  } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? String(error.code)
+        : "";
+    // P2028/P1008 = transaction window; P2025 = lost the revision guard
+    // race (the row the guard matched is gone). Both mean "retry".
+    if (["P2028", "P1008", "P2025"].includes(code))
+      throw new HttpError(
+        409,
+        "School records changed while saving. Please try again in a moment.",
+      );
+    throw error;
+  }
 }
 
 /** Coordinator creates a single-use password reset link for any account. */
@@ -435,13 +471,16 @@ export async function consumePasswordReset(token: string, password: string) {
   });
   if (used.count !== 1)
     throw new HttpError(409, "This reset link was already used.");
-  await db.$transaction([
-    db.portalAccount.update({
-      where: { id: account.id },
-      data: { passwordHash, mustChangePassword: false, status: account.status === "invited" ? "active" : account.status },
-    }),
-    db.portalSession.deleteMany({ where: { accountId: account.id } }),
-  ]);
+  await db.$transaction(
+    async (tx) => {
+      await tx.portalAccount.update({
+        where: { id: account.id },
+        data: { passwordHash, mustChangePassword: false, status: account.status === "invited" ? "active" : account.status },
+      });
+      await tx.portalSession.deleteMany({ where: { accountId: account.id } });
+    },
+    { maxWait: 2000, timeout: 5000 },
+  );
   return account;
 }
 

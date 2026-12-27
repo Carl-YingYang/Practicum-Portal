@@ -216,7 +216,9 @@ function coordinatorActor(data: ReturnType<typeof decodeSchoolState>): User {
 export async function POST(request: Request) {
   try {
     checkOrigin(request);
-    await dbRateLimit(request, "registration", 10, 15 * 60 * 1000);
+    // A whole class registers together from one school network — allow a
+    // class-size burst, not just a handful per IP.
+    await dbRateLimit(request, "registration", 120, 15 * 60 * 1000);
     const body = await jsonBody(request);
     const parsed = schema.safeParse(body);
     if (!parsed.success)
