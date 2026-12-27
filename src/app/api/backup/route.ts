@@ -107,6 +107,18 @@ export async function GET(request: Request) {
       zip.file("students.json", JSON.stringify(data.students, null, 2));
       zip.file("supervisors.json", JSON.stringify(data.supervisors, null, 2));
       zip.file("companies.json", JSON.stringify(data.companies, null, 2));
+      zip.file(
+        "forms.json",
+        JSON.stringify(
+          {
+            formDocuments: data.formDocuments ?? [],
+            formAssignments: data.formAssignments ?? [],
+            formSubmissions: data.formSubmissions ?? [],
+          },
+          null,
+          2,
+        ),
+      );
     }
 
     // Uploaded form files (private storage) under files/.

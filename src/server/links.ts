@@ -359,9 +359,5 @@ export async function consumePasswordReset(token: string, password: string) {
   return account;
 }
 
-/** Coordinator self-registration gate. Returns the expected code when enabled. */
-export function coordinatorSignupCode(): string | null {
-  return serverEnv().COORDINATOR_SIGNUP_CODE ?? null;
-}
 
 export { clientIp };

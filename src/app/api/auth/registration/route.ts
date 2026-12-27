@@ -8,7 +8,7 @@ import {
   hashPassword,
 } from "@/server/security";
 import { validateRegistrationToken } from "@/server/registration-link";
-import { validateSchoolJoinCode, coordinatorSignupCode } from "@/server/links";
+import { validateSchoolJoinCode } from "@/server/links";
 import { dbRateLimit } from "@/server/rate-limit";
 import { executeSystemCommand } from "@/server/portal-service";
 import { decodeSchoolState } from "@/server/persistence/school-state";
@@ -26,9 +26,7 @@ const schema = z
     token: z.string().min(20).max(200).optional(),
     /** Short school join code — the printed/poster variant of the link. */
     code: z.string().min(6).max(24).optional(),
-    role: z.enum(["student", "supervisor", "coordinator"]),
-    /** Coordinator sign-up only: must match COORDINATOR_SIGNUP_CODE. */
-    signupCode: z.string().max(128).optional(),
+    role: z.enum(["student", "supervisor"]),
     name: z.string().min(2).max(120),
     email: z.email().max(254),
     password: z.string().min(8).max(128).regex(/[A-Z]/).regex(/[0-9]/),
@@ -150,26 +148,6 @@ export async function POST(request: Request) {
         "Open the registration link from your coordinator or type the school code.",
       );
     }
-    if (input.role === "coordinator") {
-      const expected = coordinatorSignupCode();
-      if (!expected)
-        throw new HttpError(
-          403,
-          "Coordinator sign-up is closed. Ask your school administrator for help.",
-        );
-      await dbRateLimit(request, "coordinator-signup", 5, 15 * 60 * 1000);
-      const given = input.signupCode ?? "";
-      const a = Buffer.from(given);
-      const b = Buffer.from(expected);
-      if (
-        a.length !== b.length ||
-        !a.every((byte, i) => byte === (b[i] ?? byte ^ 1))
-      )
-        throw new HttpError(
-          403,
-          "That coordinator sign-up code is not valid. Check it with your school administrator.",
-        );
-    }
     const email = input.email.trim().toLowerCase();
     if (await db.portalAccount.findUnique({ where: { email } }))
       throw new HttpError(
@@ -225,32 +203,6 @@ export async function POST(request: Request) {
         status: "active",
         message:
           "Your student account is ready. You can sign in right away — your coordinator will place you with a company supervisor.",
-      });
-    }
-
-    if (input.role === "coordinator") {
-      await executeSystemCommand(
-        schoolId,
-        actor,
-        {
-          action: "createCoordinator",
-          args: [
-            {
-              name: input.name,
-              email,
-            },
-          ],
-          ids: Array.from({ length: 8 }, () => crypto.randomUUID()),
-          requestId: crypto.randomUUID(),
-        },
-        patch,
-      );
-      return Response.json({
-        ok: true,
-        role: "coordinator",
-        status: "active",
-        message:
-          "Your coordinator account is ready. You can sign in right away.",
       });
     }
 

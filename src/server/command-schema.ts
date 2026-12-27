@@ -174,6 +174,12 @@ const schoolIdentity = z
       })
       .strict(),
     journalCadence: z.enum(["daily", "weekly", "twice-weekly"]),
+    /** Registration dropdown lists the coordinator maintains. */
+    courses: z.array(z.string().min(1).max(120)).max(100).optional(),
+    sections: z.array(z.string().min(1).max(80)).max(100).optional(),
+    /** Prefilled automatically for registering students. */
+    defaultSchoolYear: z.string().max(80).optional(),
+    defaultRequiredHours: z.number().min(1).max(10000).optional(),
   })
   .partial()
   .strict();

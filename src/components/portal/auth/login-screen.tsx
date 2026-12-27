@@ -420,11 +420,12 @@ export function LoginScreen() {
             <div className="mt-5 rounded-xl border border-border bg-card p-4">
               <p className="text-sm font-medium">New to the portal?</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Create your student, supervisor or coordinator account with
-                your school code.
+                Coordinators: create your own workspace. Students and
+                supervisors: sign up with the invite link your coordinator or
+                supervisor shared — no account is created without one.
               </p>
               <Button asChild className="mt-3 h-11 w-full justify-between">
-                <Link href="/register">
+                <Link href="/register?signup=coordinator">
                   Create account
                   <ArrowUpRight className="size-4" />
                 </Link>
