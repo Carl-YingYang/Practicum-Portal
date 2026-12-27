@@ -19,6 +19,10 @@ import { CredentialsDialog } from "@/components/portal/shared/credentials-dialog
 import { EmptyState } from "@/components/portal/shared/empty-state";
 import { SupervisorPicker } from "@/components/portal/shared/supervisor-picker";
 import { ComboInput } from "@/components/portal/shared/combo-input";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -181,6 +185,7 @@ export function StudentForm({
     setErrors(next);
     return Object.keys(next).length === 0;
   };
+  const runAction = useActionRunner();
   const handleSave = async () => {
     const duplicate = accountUsers(useAppStore.getState()).some(
       (u) =>
@@ -273,19 +278,19 @@ export function StudentForm({
         );
         return;
       }
-      try {
-        await flushChanges();
-      } catch {
-        return;
-      }
-      if (companyCreated) {
-        toast.success("Company added", {
-          description: `New company record created for “${trimmedCompany}”.`,
-        });
-      }
-      toast.success("Student updated", {
-        description: `${name} (${studentNumber}) saved.`,
-      });
+      const ok = await runQueuedAction(
+        runAction,
+        {
+          working: "Saving the student...",
+          success: companyCreated
+            ? `Student updated. New company record created for “${trimmedCompany}”.`
+            : `Student updated. ${name} (${studentNumber}) saved.`,
+          errorHint:
+            "The student was not saved. Check the highlighted fields or your connection, then try again.",
+        },
+        () => {},
+      );
+      if (!ok) return;
       navigate("coordinator.student-view", { studentId: existing.id });
     } else {
       let result: ReturnType<typeof createStudent>;
@@ -314,16 +319,19 @@ export function StudentForm({
         );
         return;
       }
-      try {
-        await flushChanges();
-      } catch {
-        return;
-      }
-      if (companyCreated) {
-        toast.success("Company added", {
-          description: `New company record created for “${trimmedCompany}”.`,
-        });
-      }
+      const ok = await runQueuedAction(
+        runAction,
+        {
+          working: "Creating the student...",
+          success: companyCreated
+            ? `Student created. New company record added for “${trimmedCompany}”.`
+            : "Student created.",
+          errorHint:
+            "The student was not saved. Check the highlighted fields or your connection, then try again.",
+        },
+        () => {},
+      );
+      if (!ok) return;
       setCreatedCreds({
         name: name.trim(),
         email: email.trim(),

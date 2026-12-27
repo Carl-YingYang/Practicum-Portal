@@ -15,6 +15,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SchoolIdentityCard } from "@/components/portal/shared/school-identity-card";
+import { signOut } from "@/client/portal-client";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import {
   Building2,
   GraduationCap,
@@ -31,6 +33,7 @@ export function StudentProfile() {
   const companies = useAppStore((s) => s.companies);
   const supervisors = useAppStore((s) => s.supervisors);
   const logout = useAppStore((s) => s.logout);
+  const runAction = useActionRunner();
 
   const student = getStudent(students, currentUser?.studentId);
   if (!student || !currentUser) return null;
@@ -138,7 +141,19 @@ export function StudentProfile() {
               variant="outline"
               className="mt-4 w-full"
               onClick={() => {
-                logout();
+                void runAction({
+  confirm: {
+    title: "Sign out?",
+    description:
+      "Unsaved changes are saved first, then you return to the sign-in page.",
+    confirmLabel: "Sign out",
+  },
+  working: "Saving your changes and signing out...",
+  success: "Signed out.",
+  action: () => signOut(),
+  errorHint:
+    "You are still signed in. Check your connection, then try again.",
+})
               }}
             >
               <LogOut className="h-4 w-4" /> Sign out

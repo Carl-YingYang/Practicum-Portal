@@ -14,6 +14,10 @@ import { ActionBar } from "@/components/portal/shared/action-bar";
 import { CredentialsDialog } from "@/components/portal/shared/credentials-dialog";
 import { EmptyState } from "@/components/portal/shared/empty-state";
 import { ComboInput } from "@/components/portal/shared/combo-input";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,6 +80,7 @@ export function SupervisorForm({
     userId: string;
     supervisorId: string;
   } | null>(null);
+  const runAction = useActionRunner();
   // Live option lists (sourced from the roster / companies).
   const schoolYearOpts = React.useMemo(
     () => schoolYearOptions([[...supervisors], [...students], [...companies]]),
@@ -203,19 +208,19 @@ export function SupervisorForm({
         );
         return;
       }
-      try {
-        await flushChanges();
-      } catch {
-        return;
-      }
-      if (companyCreated) {
-        toast.success("Company added", {
-          description: `New company record created for “${trimmedCompany}”.`,
-        });
-      }
-      toast.success("Supervisor updated", {
-        description: `${name} saved.`,
-      });
+      const ok = await runQueuedAction(
+        runAction,
+        {
+          working: "Saving the supervisor...",
+          success: companyCreated
+            ? `Supervisor updated. New company record created for “${trimmedCompany}”.`
+            : `Supervisor updated. ${name} saved.`,
+          errorHint:
+            "The supervisor was not saved. Check the highlighted fields or your connection, then try again.",
+        },
+        () => {},
+      );
+      if (!ok) return;
       navigate("coordinator.supervisor-view", { supervisorId: existing.id });
     } else {
       if (!resolveCompanyId) {
@@ -244,16 +249,17 @@ export function SupervisorForm({
         );
         return;
       }
-      try {
-        await flushChanges();
-      } catch {
-        return;
-      }
-      if (companyCreated) {
-        toast.success("Company added", {
-          description: `New company record created for “${trimmedCompany}”.`,
-        });
-      }
+      const ok = await runQueuedAction(
+        runAction,
+        {
+          working: "Creating the supervisor...",
+          success: "Supervisor created.",
+          errorHint:
+            "The supervisor was not saved. Check the highlighted fields or your connection, then try again.",
+        },
+        () => {},
+      );
+      if (!ok) return;
       setCreatedCreds({
         name: name.trim(),
         email: email.trim(),

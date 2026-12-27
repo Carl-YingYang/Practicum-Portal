@@ -21,6 +21,8 @@ import { RoleBadge } from "@/components/portal/shared/badges";
 import { SchoolIdentityCard } from "@/components/portal/shared/school-identity-card";
 import { Button } from "@/components/ui/button";
 import { ChangePasswordCard } from "@/components/portal/shared/change-password-card";
+import { signOut } from "@/client/portal-client";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 
 export function SupervisorProfile() {
   const currentUser = useAppStore((s) => s.currentUser);
@@ -28,6 +30,7 @@ export function SupervisorProfile() {
   const companies = useAppStore((s) => s.companies);
   const students = useAppStore((s) => s.students);
   const logout = useAppStore((s) => s.logout);
+  const runAction = useActionRunner();
 
   const supervisorId = currentUser?.supervisorId ?? "";
   const supervisor = getSupervisor(supervisors, supervisorId);
@@ -98,7 +101,19 @@ export function SupervisorProfile() {
               variant="outline"
               className="w-full justify-center text-red-700 hover:bg-red-50 hover:text-red-800 dark:text-red-300 dark:hover:bg-red-950/40"
               onClick={() => {
-                logout();
+                void runAction({
+  confirm: {
+    title: "Sign out?",
+    description:
+      "Unsaved changes are saved first, then you return to the sign-in page.",
+    confirmLabel: "Sign out",
+  },
+  working: "Saving your changes and signing out...",
+  success: "Signed out.",
+  action: () => signOut(),
+  errorHint:
+    "You are still signed in. Check your connection, then try again.",
+})
               }}
             >
               <LogOut className="h-4 w-4" />

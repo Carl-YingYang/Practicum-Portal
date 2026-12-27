@@ -41,6 +41,10 @@ import { AssignFormModal } from "@/components/portal/shared/assign-form-modal";
 import { FormPreviewModal } from "@/components/portal/shared/form-preview-modal";
 import { SubmissionReviewSlideOver } from "@/components/portal/shared/submission-review-slide-over";
 import { PersonDetailsSlideOver } from "@/components/portal/shared/person-details-slide-over";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -107,6 +111,7 @@ const submissionStatusFilters: {
 type HubTab = "forms" | "submissions" | "assignments";
 
 export function FormsHub() {
+  const runAction = useActionRunner();
   const { pending, error: actionError, run } = useAsyncAction();
   const portalUsers = useAccountUsers();
   const { toast } = useToast();
@@ -216,27 +221,43 @@ export function FormsHub() {
         navigate("coordinator.form-editor", { formId: form.id });
         break;
       case "duplicate": {
-        const newId = duplicateFormDocument(form.id);
-        await flushChanges();
-        toast({
-          title: "Form duplicated",
-          description: "A draft copy has been created.",
-        });
-        if (newId) navigate("coordinator.form-editor", { formId: newId });
+        let createdId: string | undefined;
+        const ok = await runQueuedAction(
+          runAction,
+          {
+            working: "Creating a draft copy...",
+            success: "Form duplicated. Opening the copy...",
+            errorHint: "No copy was created. Check your connection, then try again.",
+          },
+          () => {
+            createdId = duplicateFormDocument(form.id);
+          },
+        );
+        if (ok)
+          navigate("coordinator.form-editor", { formId: createdId ?? form.id });
         break;
       }
       case "publish":
-        publishFormDocument(form.id);
-        await flushChanges();
-        toast({
-          title: "Form published",
-          description: "Ready to assign to supervisors or students.",
-        });
+        await runQueuedAction(
+          runAction,
+          {
+            working: "Publishing the form...",
+            success: "Form published. Ready to assign to supervisors or students.",
+            errorHint: "The form is still a draft. Check your connection, then try again.",
+          },
+          () => publishFormDocument(form.id),
+        );
         break;
       case "unpublish":
-        unpublishFormDocument(form.id);
-        await flushChanges();
-        toast({ title: "Reverted to draft" });
+        await runQueuedAction(
+          runAction,
+          {
+            working: "Reverting the form to draft...",
+            success: "The form is back in draft.",
+            errorHint: "The form is still published. Check your connection, then try again.",
+          },
+          () => unpublishFormDocument(form.id),
+        );
         break;
       case "archive":
       case "delete":
@@ -253,9 +274,16 @@ export function FormsHub() {
         });
         break;
       case "restore":
-        restoreFormDocument(form.id);
-        await flushChanges();
-        toast({ title: "Form restored as draft" });
+        await runQueuedAction(
+          runAction,
+          {
+            working: "Restoring the form...",
+            success: "Form restored as draft.",
+            errorHint:
+              "The form is still in the Trash. Check your connection, then try again.",
+          },
+          () => restoreFormDocument(form.id),
+        );
         break;
       case "assign":
         setAssignTarget(form);
@@ -386,18 +414,31 @@ export function FormsHub() {
         onConfirm={async () => {
           if (!confirmAction) return;
           const { form, action } = confirmAction;
-          if (action === "archive") archiveFormDocument(form.id);
-          else if (action === "purge") purgeFormDocument(form.id);
-          else deleteFormDocument(form.id);
-          await flushChanges();
-          toast({
-            title:
-              action === "archive"
-                ? "Form archived"
-                : action === "purge"
-                  ? "Unused form permanently deleted"
-                  : "Form moved to Trash",
-          });
+          // The open ConfirmDialog already asked; this is the save step.
+          await runQueuedAction(
+            runAction,
+            {
+              working:
+                action === "archive"
+                  ? "Archiving the form..."
+                  : action === "purge"
+                    ? "Deleting the form permanently..."
+                    : "Moving the form to the Trash...",
+              success:
+                action === "archive"
+                  ? "Form archived."
+                  : action === "purge"
+                    ? "Unused form permanently deleted."
+                    : "Form moved to Trash. You can restore it from the Trash filter.",
+              errorHint:
+                "The form was not changed. Check your connection, then try again.",
+            },
+            () => {
+              if (action === "archive") archiveFormDocument(form.id);
+              else if (action === "purge") purgeFormDocument(form.id);
+              else deleteFormDocument(form.id);
+            },
+          );
         }}
       />
       <PageHeader

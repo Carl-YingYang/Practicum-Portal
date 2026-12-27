@@ -5,6 +5,10 @@ import { useAppStore } from "@/store/use-app-store";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
 import { ActionBar } from "@/components/portal/shared/action-bar";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,6 +69,7 @@ const ACCENT_SWATCHES = Object.entries(ACCENT_HEX).map(([value, colors]) => ({
   hex: colors.base,
 }));
 export function SchoolIdentitySettings() {
+  const runAction = useActionRunner();
   const schoolIdentity = useAppStore((s) => s.schoolIdentity);
   const updateSchoolIdentity = useAppStore((s) => s.updateSchoolIdentity);
   const resetSchoolIdentity = useAppStore((s) => s.resetSchoolIdentity);
@@ -99,7 +104,16 @@ export function SchoolIdentitySettings() {
       toast.error("Please fix the highlighted fields.");
       return;
     }
-    updateSchoolIdentity({
+    await runQueuedAction(
+      runAction,
+      {
+        working: "Saving the school settings...",
+        success: "School identity saved. Students and supervisors will see the new branding.",
+        errorHint:
+          "The settings were not saved. Check your connection, then try again.",
+      },
+      () =>
+        updateSchoolIdentity({
       name: draft.name.trim(),
       shortName: draft.shortName.trim(),
       tagline: draft.tagline.trim(),
@@ -116,26 +130,21 @@ export function SchoolIdentitySettings() {
       sections: (draft.sections ?? []).map((c) => c.trim()).filter(Boolean),
       defaultSchoolYear: draft.defaultSchoolYear?.trim() ?? "",
       defaultRequiredHours: draft.defaultRequiredHours ?? 500,
-    });
-    try {
-      await flushChanges();
-    } catch {
-      return;
-    }
-    toast.success("School identity saved", {
-      description: "Students and supervisors will see the new branding.",
-    });
+        }),
+    );
   };
   const handleReset = async () => {
-    resetSchoolIdentity();
-    try {
-      await flushChanges();
-    } catch {
-      return;
-    }
-    toast.success("Reset to Practo default", {
-      description: "All branding has been cleared.",
-    });
+    // The open AlertDialog already asked; this is the save step.
+    await runQueuedAction(
+      runAction,
+      {
+        working: "Resetting to the Practo default...",
+        success: "Reset to Practo default.",
+        errorHint:
+          "Nothing was reset. Check your connection, then try again.",
+      },
+      () => resetSchoolIdentity(),
+    );
   };
   const handleLogoUpload = async (file: File) => {
     setBusy("logo");

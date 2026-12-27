@@ -2,7 +2,7 @@
 import { fetchLinkRequests, invalidateLinkRequests } from "@/client/link-requests-cache";
 
 import * as React from "react";
-import { toast } from "sonner";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
@@ -20,6 +20,7 @@ interface RequestRow {
 export function LinkRequests() {
   const [rows, setRows] = React.useState<RequestRow[]>([]);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const runAction = useActionRunner();
   const [loaded, setLoaded] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -37,24 +38,47 @@ export function LinkRequests() {
     void load();
   }, [load]);
 
-  async function decide(id: string, action: "accept" | "decline") {
+  async function decide(
+    id: string,
+    action: "accept" | "decline",
+    studentName: string,
+  ) {
     setBusyId(id);
-    try {
-      const response = await fetch("/api/link-requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, requestId: id }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Could not save the decision.");
-      invalidateLinkRequests();
-      toast.success(payload.message ?? "Done.");
-      void load();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save the decision.");
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await runAction({
+      confirm:
+        action === "decline"
+          ? {
+              title: `Decline ${studentName}'s request?`,
+              description:
+                "They stay unassigned and can send a new request later.",
+              confirmLabel: "Decline request",
+              destructive: true,
+            }
+          : undefined,
+      working:
+        action === "accept"
+          ? `Adding ${studentName} to your intern list...`
+          : `Declining ${studentName}'s request...`,
+      success:
+        action === "accept"
+          ? `${studentName} is now on your intern list.`
+          : `${studentName}'s request was declined.`,
+      errorHint:
+        "The decision was not saved. Check your connection, then try again.",
+      action: async () => {
+        const response = await fetch("/api/link-requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, requestId: id }),
+        });
+        const payload = await response.json();
+        if (!response.ok)
+          throw new Error(payload?.error ?? "Could not save the decision.");
+        invalidateLinkRequests();
+      },
+    });
+    if (ok) void load();
+    setBusyId(null);
   }
 
   return (
@@ -92,7 +116,7 @@ export function LinkRequests() {
                 <div className="flex gap-2">
                   <Button
                     disabled={busyId === r.id}
-                    onClick={() => void decide(r.id, "accept")}
+                    onClick={() => void decide(r.id, "accept", r.studentName)}
                     className="h-10"
                   >
                     <Check className="size-4" />
@@ -101,7 +125,7 @@ export function LinkRequests() {
                   <Button
                     disabled={busyId === r.id}
                     variant="outline"
-                    onClick={() => void decide(r.id, "decline")}
+                    onClick={() => void decide(r.id, "decline", r.studentName)}
                     className="h-10"
                   >
                     <X className="size-4" />

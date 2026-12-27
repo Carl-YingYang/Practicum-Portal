@@ -23,6 +23,10 @@ import { ProgressBar } from "@/components/portal/shared/progress-ring";
 import { MobileListCard } from "@/components/portal/shared/mobile-list-card";
 import { ReassignSupervisorSheet } from "@/components/portal/shared/reassign-supervisor-sheet";
 import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
+import {
   ScoreBadge,
   UnassignedBadge,
   Badge,
@@ -72,6 +76,7 @@ interface Row {
 }
 
 export function StudentsList() {
+  const runAction = useActionRunner();
   const navigate = useAppStore((s) => s.navigate);
   const students = useAppStore((s) => s.students);
   const supervisors = useAppStore((s) => s.supervisors);
@@ -462,12 +467,19 @@ export function StudentsList() {
     },
   ];
 
-  const confirmDeactivate = () => {
+  const confirmDeactivate = async () => {
     if (!deactivateTarget) return;
-    updateStudent(deactivateTarget.id, { status: "inactive" });
-    toast.success(`${deactivateTarget.name} deactivated`, {
-      description: "The student can no longer sign in.",
-    });
+    const target = deactivateTarget;
+    await runQueuedAction(
+      runAction,
+      {
+        working: `Deactivating ${target.name}...`,
+        success: `${target.name} deactivated. The student can no longer sign in.`,
+        errorHint:
+          "The student is still active. Check your connection, then try again.",
+      },
+      () => updateStudent(target.id, { status: "inactive" }),
+    );
     setDeactivateTarget(null);
   };
 

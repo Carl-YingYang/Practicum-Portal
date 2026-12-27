@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Clock, Play, Square } from "lucide-react";
-import { toast } from "sonner";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { configuredTerm } from "@/lib/academic-term";
 import { useAppStore } from "@/store/use-app-store";
@@ -18,6 +21,7 @@ import { SchoolIdentityModal } from "./school-identity-modal";
 
 export function EditorialDashboard({ role }: { role: Role }) {
   const state = useAppStore();
+  const runAction = useActionRunner();
   const {
     currentUser: user,
     students,
@@ -392,11 +396,27 @@ export function EditorialDashboard({ role }: { role: Role }) {
                   className="mt-5 w-full"
                   onClick={() => {
                     if (session) {
-                      state.clockOut(student.id);
-                      toast.success("Clocked out. Attendance saved.");
+                      void runQueuedAction(
+                        runAction,
+                        {
+                          working: "Ending your session...",
+                          success: "Clocked out. Attendance saved.",
+                          errorHint:
+                            "You are still clocked in on this device. Check your connection, then try again.",
+                        },
+                        () => state.clockOut(student.id),
+                      );
                     } else {
-                      state.clockIn(student.id, "student");
-                      toast.success("Clocked in.");
+                      void runQueuedAction(
+                        runAction,
+                        {
+                          working: "Starting your clock-in...",
+                          success: "Clocked in. Attendance is recorded.",
+                          errorHint:
+                            "You are not clocked in yet. Check your connection, then try again.",
+                        },
+                        () => state.clockIn(student.id, "student"),
+                      );
                     }
                   }}
                 >

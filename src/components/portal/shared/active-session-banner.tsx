@@ -1,7 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { flushChanges } from "@/client/portal-client";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { useAppStore } from "@/store/use-app-store";
 import { Button } from "@/components/ui/button";
 import { Timer, X, Square } from "lucide-react";
@@ -41,6 +44,7 @@ export function ActiveSessionBanner() {
   const navigate = useAppStore((s) => s.navigate);
   const [saving, setSaving] = React.useState(false);
   const saveLock = React.useRef(false);
+  const runAction = useActionRunner();
   const [dismissed, setDismissed] = React.useState(false);
   const now = useTicker(1000);
 
@@ -65,16 +69,18 @@ export function ActiveSessionBanner() {
     if (saveLock.current) return;
     saveLock.current = true;
     setSaving(true);
-    try {
-      clockOut(studentId!);
-      await flushChanges();
-      toast.success("Clocked out");
-    } catch {
-      /* The shared sync error exposes the failed save. */
-    } finally {
-      saveLock.current = false;
-      setSaving(false);
-    }
+    await runQueuedAction(
+      runAction,
+      {
+        working: "Ending your session...",
+        success: "Clocked out. Attendance saved.",
+        errorHint:
+          "You are still clocked in on this device. Check your connection, then try again.",
+      },
+      () => clockOut(studentId!),
+    );
+    saveLock.current = false;
+    setSaving(false);
   };
 
   return (

@@ -31,6 +31,10 @@ import { SectionCard } from "@/components/portal/shared/section-card";
 import { EmptyState } from "@/components/portal/shared/empty-state";
 import { FormStatusBadge } from "@/components/portal/shared/badges";
 import { FormBlockRenderer } from "@/components/portal/shared/form-block-renderer";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -139,6 +143,7 @@ const BLOCK_TYPES: BlockTypeMeta[] = [
 ];
 
 export function FormEditor({ formId }: { formId?: string }) {
+  const runAction = useActionRunner();
   const { toast } = useToast();
   const { pending, error: actionError, run } = useAsyncAction();
   const syncStatus = useAppStore((s) => s.syncStatus);
@@ -225,27 +230,45 @@ export function FormEditor({ formId }: { formId?: string }) {
     }
     const errors = formStructureErrors(form);
     if (errors.length) throw new Error(errors.join(" "));
-    publishFormDocument(form.id);
-    await flushChanges();
-    toast({
-      title: "Form published",
-      description: `v${form.version + 1} is available to assigned recipients. Never-submitted ordinary drafts follow this version; submitted answers and report rubrics stay unchanged.`,
-    });
+    await runQueuedAction(
+      runAction,
+      {
+        working: "Publishing the form...",
+        success: `Form published. v${form.version + 1} is available to assigned recipients.`,
+        errorHint:
+          "The form is still a draft. Check your connection, then try again.",
+      },
+      () => publishFormDocument(form.id),
+    );
   }
 
   async function handleUnpublish() {
     if (!form) return;
-    unpublishFormDocument(form.id);
-    await flushChanges();
-    toast({ title: "Reverted to draft" });
+    await runQueuedAction(
+      runAction,
+      {
+        working: "Reverting the form to draft...",
+        success: "The form is back in draft.",
+        errorHint:
+          "The form is still published. Check your connection, then try again.",
+      },
+      () => unpublishFormDocument(form.id),
+    );
   }
 
   async function handleArchive() {
     if (!form) return;
-    archiveFormDocument(form.id);
-    await flushChanges();
-    toast({ title: "Form archived" });
-    navigate("coordinator.forms");
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: "Archiving the form...",
+        success: "Form archived.",
+        errorHint:
+          "The form was not archived. Check your connection, then try again.",
+      },
+      () => archiveFormDocument(form.id),
+    );
+    if (ok) navigate("coordinator.forms");
   }
 
   const showingPreview = previewMode || form.status !== "draft";

@@ -12,6 +12,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAppStore } from "@/store/use-app-store";
 import { flushChanges } from "@/client/portal-client";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Search, UserRoundCog } from "lucide-react";
 import type { Student, Supervisor } from "@/lib/types";
 
@@ -43,7 +47,8 @@ export function WhoIsWithWhom() {
   >("all");
   const [assignTarget, setAssignTarget] = React.useState<Student | null>(null);
   const [assignChoice, setAssignChoice] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
+
+  const runAction = useActionRunner();  const [busy, setBusy] = React.useState(false);
 
   const matches = React.useCallback(
     (s: Student) => {
@@ -103,22 +108,23 @@ export function WhoIsWithWhom() {
     const supervisor = supervisors.find((sup) => sup.id === assignChoice);
     if (!supervisor) return;
     setBusy(true);
-    try {
-      updateStudent(assignTarget.id, {
-        supervisorId: supervisor.id,
-        companyId: supervisor.companyId,
-        position: assignTarget.position || "To be assigned",
-      });
-      await flushChanges();
-      toast.success(`${assignTarget.name} moved to ${supervisor.name}`);
-      setAssignTarget(null);
-    } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : "The assignment could not be saved.",
-      );
-    } finally {
-      setBusy(false);
-    }
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: `Moving ${assignTarget.name} to ${supervisor.name}...`,
+        success: `${assignTarget.name} moved to ${supervisor.name}.`,
+        errorHint:
+          "The assignment was not saved. Check your connection, then try again.",
+      },
+      () =>
+        updateStudent(assignTarget.id, {
+          supervisorId: supervisor.id,
+          companyId: supervisor.companyId,
+          position: assignTarget.position || "To be assigned",
+        }),
+    );
+    if (ok) setAssignTarget(null);
+    setBusy(false);
   };
 
   const studentRow = (s: Student) => {

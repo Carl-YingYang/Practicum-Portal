@@ -21,6 +21,10 @@ import { CredentialsDialog } from "@/components/portal/shared/credentials-dialog
 import { Avatar } from "@/components/portal/shared/avatar";
 import { AccountStatusBadge, Badge } from "@/components/portal/shared/badges";
 import { MobileListCard } from "@/components/portal/shared/mobile-list-card";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -212,6 +216,7 @@ export function UserManagement() {
     joinCode: string;
     linkHostIsLocal?: boolean;
   } | null>(null);
+  const runAction = useActionRunner();
   const [regUrl, setRegUrl] = React.useState("");
   const [regBusy, setRegBusy] = React.useState(false);
   const [regError, setRegError] = React.useState("");
@@ -588,17 +593,16 @@ export function UserManagement() {
                 className="h-8"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setAccountStatus(r.role, r.recordId, "active");
-                  void (async () => {
-                    try {
-                      await flushChanges();
-                      toast.success("Account approved", {
-                        description: `${r.name} can now sign in with the password they chose.`,
-                      });
-                    } catch {
-                      toast.error("Approval could not be saved.");
-                    }
-                  })();
+                  void runQueuedAction(
+                    runAction,
+                    {
+                      working: `Approving ${r.name}'s account...`,
+                      success: `${r.name} is approved and can now sign in.`,
+                      errorHint:
+                        "The account is still pending. Check your connection, then try again.",
+                    },
+                    () => setAccountStatus(r.role, r.recordId, "active"),
+                  );
                 }}
               >
                 <UserCheck className="h-4 w-4" />
@@ -610,17 +614,23 @@ export function UserManagement() {
                 className="h-8 text-destructive hover:text-destructive"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setAccountStatus(r.role, r.recordId, "disabled");
-                  void (async () => {
-                    try {
-                      await flushChanges();
-                      toast.success("Registration rejected", {
-                        description: `${r.name}'s account was disabled. Their records are preserved.`,
-                      });
-                    } catch {
-                      toast.error("The rejection could not be saved.");
-                    }
-                  })();
+                  void runQueuedAction(
+                    runAction,
+                    {
+                      confirm: {
+                        title: `Reject ${r.name}'s registration?`,
+                        description:
+                          "Their account stays disabled and their records are preserved.",
+                        confirmLabel: "Reject registration",
+                        destructive: true,
+                      },
+                      working: `Rejecting ${r.name}'s registration...`,
+                      success: `${r.name}'s registration was rejected. Their records are preserved.`,
+                      errorHint:
+                        "The account is still pending. Check your connection, then try again.",
+                    },
+                    () => setAccountStatus(r.role, r.recordId, "disabled"),
+                  );
                 }}
               >
                 <UserX className="h-4 w-4" />

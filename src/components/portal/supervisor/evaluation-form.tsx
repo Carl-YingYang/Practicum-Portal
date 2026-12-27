@@ -32,7 +32,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { toast } from "sonner";
+import {
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { cn } from "@/lib/utils";
 import { RATING_CRITERIA, RATING_ANCHORS } from "@/lib/types";
 import { Input } from "@/components/ui/input";
@@ -146,6 +148,8 @@ export function EvaluationForm() {
     persistSheetChange({ ...scoresRef.current, [criterionId]: value });
   };
   const draftIdRef = useRef<string | null>(editingDraft?.id ?? null);
+  const submittedIdRef = useRef<string | null>(null);
+  const runAction = useActionRunner();
   const ratingsRef = useRef(ratings);
   const commentsRef = useRef(comments);
   const scoresRef = useRef<Record<string, number>>(editingDraft?.scores ?? {});
@@ -229,80 +233,86 @@ export function EvaluationForm() {
   // ----- Actions -----
   const handleSaveDraft = async () => {
     if (!student || student.supervisorId !== supervisorId) return;
-    const id = saveEvaluation({
-      id: draftIdRef.current ?? undefined,
-      studentId: student.id,
-      supervisorId,
-      term: TERM,
-      ...(sheet
-        ? {
-            sheetId: sheet.id,
-            scores,
-            comments: comments.recommendations,
-            qualityOfWork: 0,
-            jobKnowledge: 0,
-            dependability: 0,
-          }
-        : {
-            qualityOfWork: ratings.qualityOfWork,
-            jobKnowledge: ratings.jobKnowledge,
-            dependability: ratings.dependability,
-          }),
-      strengths: comments.strengths,
-      weaknesses: comments.weaknesses,
-      recommendations: comments.recommendations,
-      submit: false,
-    });
-    draftIdRef.current = id;
-    setSavedId(id);
-    setLastSavedAt(new Date());
-    setSavedIndicator("saved");
-    try {
-      await flushChanges();
-    } catch {
-      return;
-    }
-    toast.success("Draft saved", {
-      description: "You can return to this evaluation later.",
+    await runAction({
+      working: "Saving the evaluation draft...",
+      success: "Draft saved. You can return to this evaluation later.",
+      errorHint:
+        "Your ratings and comments are safe on this page. Try again — nothing is lost.",
+      action: async () => {
+        const id = saveEvaluation({
+          id: draftIdRef.current ?? undefined,
+          studentId: student.id,
+          supervisorId,
+          term: TERM,
+          ...(sheet
+            ? {
+                sheetId: sheet.id,
+                scores,
+                comments: comments.recommendations,
+                qualityOfWork: 0,
+                jobKnowledge: 0,
+                dependability: 0,
+              }
+            : {
+                qualityOfWork: ratings.qualityOfWork,
+                jobKnowledge: ratings.jobKnowledge,
+                dependability: ratings.dependability,
+              }),
+          strengths: comments.strengths,
+          weaknesses: comments.weaknesses,
+          recommendations: comments.recommendations,
+          submit: false,
+        });
+        draftIdRef.current = id;
+        setSavedId(id);
+        setLastSavedAt(new Date());
+        setSavedIndicator("saved");
+        await flushChanges();
+      },
     });
   };
   const handleSubmit = async () => {
     if (!student || student.supervisorId !== supervisorId) return;
     if (sheet ? !sheetComplete : !allRated) return;
-    const id = saveEvaluation({
-      id: draftIdRef.current ?? undefined,
-      studentId: student.id,
-      supervisorId,
-      term: TERM,
-      ...(sheet
-        ? {
-            sheetId: sheet.id,
-            scores,
-            comments: comments.recommendations,
-            qualityOfWork: 0,
-            jobKnowledge: 0,
-            dependability: 0,
-          }
-        : {
-            qualityOfWork: ratings.qualityOfWork,
-            jobKnowledge: ratings.jobKnowledge,
-            dependability: ratings.dependability,
-          }),
-      strengths: comments.strengths,
-      weaknesses: comments.weaknesses,
-      recommendations: comments.recommendations,
-      submit: true,
-    });
     setReviewOpen(false);
-    try {
-      await flushChanges();
-    } catch {
-      return;
-    }
-    toast.success("Evaluation submitted", {
-      description: "The evaluation is now locked and visible to the intern.",
+    const ok = await runAction({
+      working: "Submitting the evaluation...",
+      success: "Evaluation submitted.",
+      errorHint:
+        "The evaluation is still a draft. Check your connection, then try again.",
+      action: async () => {
+        const id = saveEvaluation({
+          id: draftIdRef.current ?? undefined,
+          studentId: student.id,
+          supervisorId,
+          term: TERM,
+          ...(sheet
+            ? {
+                sheetId: sheet.id,
+                scores,
+                comments: comments.recommendations,
+                qualityOfWork: 0,
+                jobKnowledge: 0,
+                dependability: 0,
+              }
+            : {
+                qualityOfWork: ratings.qualityOfWork,
+                jobKnowledge: ratings.jobKnowledge,
+                dependability: ratings.dependability,
+              }),
+          strengths: comments.strengths,
+          weaknesses: comments.weaknesses,
+          recommendations: comments.recommendations,
+          submit: true,
+        });
+        submittedIdRef.current = id;
+        await flushChanges();
+      },
     });
-    navigate("supervisor.evaluation-view", { evaluationId: id });
+    if (ok)
+      navigate("supervisor.evaluation-view", {
+        evaluationId: submittedIdRef.current!,
+      });
   };
   const handleCancelClick = () => {
     if (isDirty) {

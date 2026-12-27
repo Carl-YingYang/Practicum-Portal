@@ -2,7 +2,7 @@
 import { fetchLinkRequests } from "@/client/link-requests-cache";
 
 import * as React from "react";
-import { toast } from "sonner";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +30,10 @@ export function StudentConnect() {
   const supervisors = useAppStore((s) => s.supervisors);
   const [code, setCode] = React.useState(inviteCode);
   const [busy, setBusy] = React.useState(false);
+  // One idempotency id per compose-and-send: a "Try again" after a failure
+  // re-sends the SAME id so the server can never create two requests.
+  const joinRequestId = React.useRef(crypto.randomUUID());
+  const runAction = useActionRunner();
   const [requests, setRequests] = React.useState<RequestRow[]>([]);
   const [error, setError] = React.useState("");
 
@@ -57,22 +61,34 @@ export function StudentConnect() {
     }
     setBusy(true);
     setError("");
-    try {
-      const response = await fetch("/api/link-requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "join", code: code.trim() }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Could not send the request.");
-      toast.success(payload.message ?? "Request sent.");
+    const ok = await runAction({
+      working: "Sending your request...",
+      success: "Request sent. Your supervisor will confirm it soon.",
+      errorHint:
+        "Your request was not sent. Check the code with your supervisor, then try again.",
+      action: async () => {
+        const response = await fetch("/api/link-requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "join",
+            code: code.trim(),
+            requestId: joinRequestId.current,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok)
+          throw new Error(data?.error ?? "Could not send the request.");
+      },
+    });
+    if (ok) {
       setCode("");
+      joinRequestId.current = crypto.randomUUID();
       void load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not send the request.");
-    } finally {
-      setBusy(false);
+    } else {
+      setError("Request not sent. Use Try again in the message.");
     }
+    setBusy(false);
   }
 
   return (

@@ -31,6 +31,10 @@ import {
 import { EmptyState } from "@/components/portal/shared/empty-state";
 import { PdfPreviewModal } from "@/components/portal/shared/pdf-preview-modal";
 import { ConfirmDialog } from "@/components/portal/shared/confirm-dialog";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { RATING_CRITERIA, RATING_ANCHORS } from "@/lib/types";
@@ -38,6 +42,7 @@ import { StarRating } from "@/components/portal/shared/star-rating";
 import { EvaluationRadar } from "@/components/portal/shared/evaluation-radar";
 
 export function EvaluationView() {
+  const runAction = useActionRunner();
   const viewParams = useAppStore((s) => s.viewParams);
   const evaluations = useAppStore((s) => s.evaluations);
   const students = useAppStore((s) => s.students);
@@ -71,25 +76,32 @@ export function EvaluationView() {
   const avg = averageScore(evaluation);
   const isDraft = evaluation.status === "draft";
 
-  const handleSubmit = () => {
-    const id = saveEvaluation({
-      id: evaluation.id,
-      studentId: evaluation.studentId,
-      supervisorId: evaluation.supervisorId,
-      term: evaluation.term,
-      qualityOfWork: evaluation.qualityOfWork,
-      jobKnowledge: evaluation.jobKnowledge,
-      dependability: evaluation.dependability,
-      strengths: evaluation.strengths,
-      weaknesses: evaluation.weaknesses,
-      recommendations: evaluation.recommendations,
-      submit: true,
-    });
+  const handleSubmit = async () => {
     setSubmitOpen(false);
-    toast.success("Evaluation submitted", {
-      description: "The evaluation is now locked and visible to the intern.",
-    });
-    navigate("supervisor.evaluation-view", { evaluationId: id });
+    // The open ConfirmDialog already asked; this is the save step.
+    await runQueuedAction(
+      runAction,
+      {
+        working: "Submitting the evaluation...",
+        success: "Evaluation submitted. It is now locked and visible to the intern.",
+        errorHint:
+          "The evaluation is still a draft. Check your connection, then try again.",
+      },
+      () =>
+        saveEvaluation({
+          id: evaluation.id,
+          studentId: evaluation.studentId,
+          supervisorId: evaluation.supervisorId,
+          term: evaluation.term,
+          qualityOfWork: evaluation.qualityOfWork,
+          jobKnowledge: evaluation.jobKnowledge,
+          dependability: evaluation.dependability,
+          strengths: evaluation.strengths,
+          weaknesses: evaluation.weaknesses,
+          recommendations: evaluation.recommendations,
+          submit: true,
+        }),
+    );
   };
 
   return (

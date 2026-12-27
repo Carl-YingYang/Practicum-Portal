@@ -1,6 +1,9 @@
 "use client";
 import * as React from "react";
-import { flushChanges } from "@/client/portal-client";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { AttendanceCorrections } from "./attendance-corrections";
 import { useAppStore } from "@/store/use-app-store";
 import { PageHeader } from "@/components/portal/layout/page-header";
@@ -8,7 +11,6 @@ import { SectionCard } from "@/components/portal/shared/section-card";
 import { StatCard } from "@/components/portal/shared/stat-card";
 import { DataTable, type Column } from "@/components/portal/shared/data-table";
 import { EmptyState } from "@/components/portal/shared/empty-state";
-import { ConfirmDialog } from "@/components/portal/shared/confirm-dialog";
 import { WeeklyGroupedSessions } from "@/components/portal/shared/weekly-grouped-sessions";
 import { JibbleTimesheetGrid } from "@/components/portal/shared/jibble-timesheet-grid";
 import { CentralizedTimesheetLauncher } from "@/components/portal/shared/centralized-timesheet-launcher";
@@ -111,9 +113,6 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const saveLock = React.useRef(false);
   const [note, setNote] = React.useState("");
   const [outNote, setOutNote] = React.useState("");
-  const [confirmDelete, setConfirmDelete] = React.useState<TimeLog | null>(
-    null,
-  );
   const [tab, setTab] = React.useState<"clock" | "timesheet">("clock");
   if (!entity) {
     return (
@@ -145,49 +144,53 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const defaultDescription = isStudent
     ? "Track your practicum hours with clock-in and clock-out sessions."
     : `Track your ${roleLabel.toLowerCase()} work hours with clock-in and clock-out sessions.`;
-  async function saveClock(action: () => void, success: string) {
-    if (saveLock.current) return;
+  const runAction = useActionRunner();
+  async function saveClock(action: () => void, success: string, working: string) {
+    if (saveLock.current) return false;
     saveLock.current = true;
-    setSaving(true);
     setSaveError("");
-    try {
-      action();
-      await flushChanges();
-      toast.success(success);
-      return true;
-    } catch (err) {
+    const ok = await runQueuedAction(runAction, { working, success }, action);
+    if (!ok)
       setSaveError(
-        err instanceof Error
-          ? err.message
-          : "Session could not be saved. Reconnect and retry.",
+        "The session could not be saved. Use Try again in the message, or check your connection.",
       );
-      return false;
-    } finally {
-      saveLock.current = false;
-      setSaving(false);
-    }
+    saveLock.current = false;
+    setSaving(false);
+    return ok;
   }
   const handleClockIn = () =>
     void saveClock(() => {
       clockIn(userId, role, note.trim() || undefined);
-    }, "Clocked in").then((ok) => {
+    }, "Clocked in. Your attendance is saved.", "Starting your clock-in...").then((ok) => {
       if (ok) setNote("");
     });
   const handleClockOut = () =>
     void saveClock(() => {
       clockOut(userId, outNote.trim() || undefined);
-    }, "Clocked out").then((ok) => {
+    }, "Clocked out. Your attendance is saved.", "Ending your session...").then((ok) => {
       if (ok) setOutNote("");
     });
-  const handleDelete = async () => {
-    if (!confirmDelete) return;
-    const ok = await saveClock(
-      () => deleteTimeLog(confirmDelete.id),
-      "Session deleted",
+  const handleDelete = async (log: TimeLog) => {
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        confirm: {
+          title: "Delete this session?",
+          description: `This will permanently remove the session from ${formatDate(log.clockInAt)} (${formatDuration(log.durationMs ?? 0)}). This action cannot be undone.`,
+          confirmLabel: "Delete session",
+          destructive: true,
+        },
+        working: "Deleting the session...",
+        success: "Session deleted.",
+        errorHint:
+          "Nothing was deleted yet. Check your connection and try again.",
+      },
+      () => deleteTimeLog(log.id),
     );
     if (!ok)
-      throw new Error("The session could not be deleted. Reconnect and retry.");
-    setConfirmDelete(null);
+      setSaveError(
+        "The session was not deleted. Anything you typed is still here.",
+      );
   };
   const columns: Column<TimeLog>[] = [
     {
@@ -241,7 +244,7 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
           disabled={!!t.corrections?.length || saving}
           onClick={(e) => {
             e.stopPropagation();
-            setConfirmDelete(t);
+            void handleDelete(t);
           }}
           aria-label="Delete session"
         >
@@ -685,7 +688,7 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
                   size="icon"
                   className="h-8 w-8 text-muted-foreground hover:text-destructive"
                   disabled={!!t.corrections?.length || saving}
-                  onClick={() => setConfirmDelete(t)}
+                  onClick={() => void handleDelete(t)}
                   aria-label="Delete session"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -706,27 +709,6 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
       )}
 
       {isStudent && <AttendanceCorrections userId={userId} />}
-
-      <ConfirmDialog
-        open={!!confirmDelete}
-        onOpenChange={(o) => !o && setConfirmDelete(null)}
-        title="Delete this session?"
-        description={
-          confirmDelete && (
-            <>
-              This will permanently remove the session from{" "}
-              <span className="font-medium text-foreground">
-                {formatDate(confirmDelete.clockInAt)}
-              </span>{" "}
-              ({formatDuration(confirmDelete.durationMs ?? 0)}). This action
-              cannot be undone.
-            </>
-          )
-        }
-        confirmLabel="Delete session"
-        destructive
-        onConfirm={handleDelete}
-      />
     </>
   );
 }

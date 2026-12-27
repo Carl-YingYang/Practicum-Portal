@@ -1,6 +1,8 @@
 "use client";
 import * as React from "react";
 import { useAppStore } from "@/store/use-app-store";
+import { signOut } from "@/client/portal-client";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import { Avatar } from "@/components/portal/shared/avatar";
 import { RoleBadge } from "@/components/portal/shared/badges";
 import { Button } from "@/components/ui/button";
@@ -41,9 +43,9 @@ export function PageActions({
 }: PageActionsProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const navigate = useAppStore((s) => s.navigate);
-  const logout = useAppStore((s) => s.logout);
   const demoUsers = useAppStore((s) => s.demoAccounts);
   const loginAs = useAppStore((s) => s.loginAs);
+  const runAction = useActionRunner();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
@@ -211,7 +213,21 @@ export function PageActions({
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
-                onClick={logout}
+                onClick={() =>
+                  void runAction({
+                    confirm: {
+                      title: "Sign out?",
+                      description:
+                        "Unsaved changes are saved first, then you return to the sign-in page.",
+                      confirmLabel: "Sign out",
+                    },
+                    working: "Saving your changes and signing out...",
+                    success: "Signed out.",
+                    action: () => signOut(),
+                    errorHint:
+                      "You are still signed in. Check your connection, then try again.",
+                  })
+                }
                 className="gap-2 rounded-md text-destructive focus:text-destructive"
               >
                 <LogOut className="h-4 w-4" />

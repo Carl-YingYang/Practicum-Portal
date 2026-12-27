@@ -1,14 +1,16 @@
 "use client";
 import * as React from "react";
 import { useAppStore } from "@/store/use-app-store";
-import { flushChanges } from "@/client/portal-client";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { formatDate, formatTime } from "@/lib/selectors";
 import { SectionCard } from "./section-card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
 
 function localDateTime(iso: string) {
   const date = new Date(iso);
@@ -48,6 +50,7 @@ export function AttendanceCorrections({
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
   const locked = React.useRef(false);
+  const runAction = useActionRunner();
   const id = React.useId();
   const requests = logs
     .flatMap((log) =>
@@ -59,24 +62,19 @@ export function AttendanceCorrections({
           Number(a.correction.status === "pending") ||
         b.correction.requestedAt.localeCompare(a.correction.requestedAt),
     );
-  async function save(action: () => void, message: string) {
+  async function save(action: () => void, message: string, working: string) {
     if (locked.current) return;
     locked.current = true;
     setSaving(true);
     setError("");
-    try {
-      action();
-      await flushChanges();
-      toast.success(message);
-      setReason("");
-    } catch (err) {
+    const ok = await runQueuedAction(runAction, { working, success: message }, action);
+    if (ok) setReason("");
+    else
       setError(
-        err instanceof Error ? err.message : "The request could not be saved.",
+        "The request could not be saved. Use Try again in the message.",
       );
-    } finally {
-      locked.current = false;
-      setSaving(false);
-    }
+    locked.current = false;
+    setSaving(false);
   }
   if (!logs.length || (review && !requests.length)) return null;
   return (
@@ -102,6 +100,7 @@ export function AttendanceCorrections({
                     reason,
                   ),
                 "Correction request saved",
+                "Saving your correction request...",
               );
           }}
           className="space-y-3"
@@ -237,6 +236,7 @@ export function AttendanceCorrections({
                               notes[correction.id] ?? "",
                             ),
                           "Correction approved",
+                          "Approving the correction...",
                         )
                       }
                     >
@@ -256,6 +256,7 @@ export function AttendanceCorrections({
                               notes[correction.id],
                             ),
                           "Correction rejected",
+                          "Rejecting the correction...",
                         )
                       }
                     >

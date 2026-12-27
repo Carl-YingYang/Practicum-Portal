@@ -1,15 +1,16 @@
 "use client";
 import * as React from "react";
 import { updateOwnPassword } from "@/client/portal-client";
+import { useActionRunner } from "./action-feedback";
 import { SectionCard } from "./section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
-import { toast } from "sonner";
 
 export function ChangePasswordCard() {
   const id = React.useId();
+  const runAction = useActionRunner();
   const [current, setCurrent] = React.useState("");
   const [next, setNext] = React.useState("");
   const [confirm, setConfirm] = React.useState("");
@@ -17,6 +18,8 @@ export function ChangePasswordCard() {
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
   const locked = React.useRef(false);
+  // One idempotency id per password change attempt: retries reuse it.
+  const requestId = React.useRef(crypto.randomUUID());
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (locked.current) return;
@@ -39,22 +42,25 @@ export function ChangePasswordCard() {
     }
     locked.current = true;
     setSaving(true);
-    try {
-      await updateOwnPassword(current, next);
+    const ok = await runAction({
+      working: "Updating your password...",
+      success: "Password updated. Your other sessions have been signed out.",
+      errorHint:
+        "Your password has not changed yet. Check your current password, then try again.",
+      action: async () => {
+        await updateOwnPassword(current, next, requestId.current);
+      },
+    });
+    if (ok) {
       setCurrent("");
       setNext("");
       setConfirm("");
-      toast.success("Password updated", {
-        description: "Your other sessions have been signed out.",
-      });
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Password could not be saved.",
-      );
-    } finally {
-      locked.current = false;
-      setSaving(false);
+      requestId.current = crypto.randomUUID();
+    } else {
+      setError("Password not changed. Use Try again in the message.");
     }
+    locked.current = false;
+    setSaving(false);
   }
   return (
     <SectionCard

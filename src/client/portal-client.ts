@@ -57,6 +57,29 @@ const retryable = (e: unknown) =>
   e.status === undefined ||
   [502, 503, 504].includes(e.status);
 const queue: PendingCommand[] = [];
+// Commands the server could not accept (or the network lost) keep their
+// original requestIds here so an explicit "Try again" re-sends exactly the
+// same writes — the server dedupes by requestId, so nothing saves twice.
+const failedCommands: PendingCommand[] = [];
+// When an explicit action (see action-feedback.tsx) manages its own error
+// surface, drain()'s generic toast is suppressed for that one failure so
+// the user sees ONE error message, not toast + modal.
+let suppressedErrorToasts = 0;
+export function suppressNextSaveErrorToast() {
+  suppressedErrorToasts++;
+}
+export function releaseErrorToastSuppression() {
+  if (suppressedErrorToasts > 0) suppressedErrorToasts--;
+}
+export function hasFailedChanges() {
+  return failedCommands.length > 0;
+}
+export async function retryFailedChanges() {
+  if (!failedCommands.length) return;
+  queue.unshift(...failedCommands.splice(0));
+  processing ??= drain();
+  await flushChanges();
+}
 let processing: Promise<void> | null = null,
   initialization: Promise<void> | null = null;
 let appliedRevision = -1;
@@ -113,7 +136,12 @@ function apply(result: ServerState, navigate = false) {
   )
     return;
   confirmedState = structuredClone(result);
-  if (navigate) appliedRevision = -1;
+  if (navigate) {
+    appliedRevision = -1;
+    // A fresh sign-in/switch starts clean; old failed commands must never
+    // leak into another account's session.
+    failedCommands.length = 0;
+  }
   if (result.revision !== undefined) appliedRevision = result.revision;
   const currentUser = result.currentUser;
   const data = result.data;
@@ -169,10 +197,12 @@ async function drain() {
     if (latest) apply(latest);
     portalStore.setState({ syncStatus: "idle", syncError: "" });
   } catch (error) {
-    // The failed command is abandoned; count the still-queued commands that
-    // are discarded with it so users know more than one edit was lost.
+    // The failed command (and everything queued behind it) is kept — with
+    // its original requestId — so an explicit "Try again" can re-send it;
+    // the optimistic local edits are rolled back below and the draft text
+    // stays in the editor for the retry.
     const dropped = Math.max(queue.length - 1, 0);
-    queue.length = 0;
+    failedCommands.push(...queue.splice(0));
     // Restore authoritative data; an explicit Save failure never stays displayed
     // as a successful local edit. Draft text remains in the editor for retry.
     try {
@@ -187,7 +217,10 @@ async function drain() {
         ? `${message} ${dropped} other pending change(s) were also discarded.`
         : message;
     portalStore.setState({ syncStatus: "error", syncError: message });
-    toast.error("Changes were not saved", { description });
+    // An explicit action (action-feedback.tsx) that manages its own error
+    // modal suppresses this toast once, so the failure shows up once.
+    if (suppressedErrorToasts > 0) suppressedErrorToasts--;
+    else toast.error("Changes were not saved", { description });
   } finally {
     processing = null;
   }
@@ -260,11 +293,17 @@ export async function signOut() {
 export async function updateOwnPassword(
   currentPassword: string,
   newPassword: string,
+  requestId?: string,
 ) {
   await flushChanges();
   const firstLogin = portalStore.getState().currentUser?.mustChangePassword;
+  // requestId lets an explicit retry reuse the same idempotency id.
   apply(
-    await request("/api/auth/password", { currentPassword, newPassword }),
+    await request("/api/auth/password", {
+      currentPassword,
+      newPassword,
+      requestId,
+    }),
     !!firstLogin,
   );
 }

@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SchoolThemeProvider } from "@/components/portal/shared/school-theme-provider";
+import { ActionFeedbackProvider } from "@/components/portal/shared/action-feedback";
 
 export const metadata: Metadata = {
   title: "Practo | Practicum Management",
@@ -46,7 +47,9 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <SchoolThemeProvider>
-            {children}
+            <ActionFeedbackProvider>
+              {children}
+            </ActionFeedbackProvider>
             <Toaster />
             <SonnerToaster
               position="bottom-right"

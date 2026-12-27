@@ -12,6 +12,10 @@ import { SectionCard } from "@/components/portal/shared/section-card";
 import { ActionBar } from "@/components/portal/shared/action-bar";
 import { CredentialsDialog } from "@/components/portal/shared/credentials-dialog";
 import { EmptyState } from "@/components/portal/shared/empty-state";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,6 +67,7 @@ export function CoordinatorForm({
     userId: string;
     coordinatorId: string;
   } | null>(null);
+  const runAction = useActionRunner();
   if (isEdit && !existing) {
     return (
       <div>
@@ -172,7 +177,17 @@ export function CoordinatorForm({
         );
         return;
       }
-      await flushChanges();
+      const ok = await runQueuedAction(
+        runAction,
+        {
+          working: "Creating the coordinator...",
+          success: "Coordinator created.",
+          errorHint:
+            "The coordinator was not saved. Check the highlighted fields or your connection, then try again.",
+        },
+        () => {},
+      );
+      if (!ok) return;
       setCreatedCreds({
         name: name.trim(),
         email: email.trim(),

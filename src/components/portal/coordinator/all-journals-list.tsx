@@ -46,6 +46,10 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { flushChanges } from "@/client/portal-client";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { journalPeriodLabel } from "@/domain/journal-period";
 import { downloadCsv } from "@/lib/client-pdf";
 import {
@@ -79,6 +83,7 @@ export function AllJournalsList() {
 
   // Bulk selection state
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const runAction = useActionRunner();
   const [rejectOpen, setRejectOpen] = React.useState(false);
   const [rejectReason, setRejectReason] = React.useState("");
 
@@ -177,16 +182,17 @@ export function AllJournalsList() {
   const clearSelection = () => setSelected(new Set());
 
   const handleBulkApprove = async () => {
-    actionableSelected.forEach((r) => approveJournal(r.id));
-    try {
-      await flushChanges();
-    } catch {
-      return;
-    }
-    toast.success(
-      `Approved ${actionableCount} journal${actionableCount === 1 ? "" : "s"}`,
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: `Approving ${actionableCount} journal${actionableCount === 1 ? "" : "s"}...`,
+        success: `Approved ${actionableCount} journal${actionableCount === 1 ? "" : "s"}.`,
+        errorHint:
+          "The journals are still pending. Check your connection, then try again.",
+      },
+      () => actionableSelected.forEach((r) => approveJournal(r.id)),
     );
-    clearSelection();
+    if (ok) clearSelection();
   };
 
   const handleBulkReject = async () => {
@@ -194,18 +200,21 @@ export function AllJournalsList() {
       toast.error("Please provide a rejection reason.");
       return;
     }
-    actionableSelected.forEach((r) => rejectJournal(r.id, rejectReason.trim()));
-    try {
-      await flushChanges();
-    } catch {
-      return;
-    }
-    toast.success(
-      `Rejected ${actionableCount} journal${actionableCount === 1 ? "" : "s"}`,
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: `Rejecting ${actionableCount} journal${actionableCount === 1 ? "" : "s"}...`,
+        success: `Rejected ${actionableCount} journal${actionableCount === 1 ? "" : "s"}.`,
+        errorHint:
+          "The journals are still pending. Check your connection, then try again.",
+      },
+      () => actionableSelected.forEach((r) => rejectJournal(r.id, rejectReason.trim())),
     );
-    setRejectReason("");
-    setRejectOpen(false);
-    clearSelection();
+    if (ok) {
+      setRejectReason("");
+      setRejectOpen(false);
+      clearSelection();
+    }
   };
 
   // Pending count for header context

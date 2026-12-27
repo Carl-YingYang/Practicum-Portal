@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
 import { Avatar } from "@/components/portal/shared/avatar";
 import { RoleBadge } from "@/components/portal/shared/badges";
+import { signOut } from "@/client/portal-client";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +31,7 @@ export function CoordinatorProfile() {
   const currentUser = useAppStore((s) => s.currentUser);
   const coordinator = useAppStore((s) => s.coordinators.find(profile => profile.id === s.currentUser?.coordinatorId));
   const logout = useAppStore((s) => s.logout);
+  const runAction = useActionRunner();
   const students = useAppStore((s) => s.students);
   const supervisors = useAppStore((s) => s.supervisors);
   const companies = useAppStore((s) => s.companies);
@@ -41,7 +44,19 @@ export function CoordinatorProfile() {
   const approvedJournals = journals.filter((j) => j.status === "approved").length;
 
   const handleLogout = () => {
-    logout();
+    void runAction({
+      confirm: {
+        title: "Sign out?",
+        description:
+          "Unsaved changes are saved first, then you return to the sign-in page.",
+        confirmLabel: "Sign out",
+      },
+      working: "Saving your changes and signing out...",
+      success: "Signed out.",
+      action: () => signOut(),
+      errorHint:
+        "You are still signed in. Check your connection, then try again.",
+    });
   };
 
   const stats = [
@@ -159,6 +174,8 @@ export function CoordinatorProfile() {
 function HandoverCard() {
   const [email, setEmail] = React.useState("");
   const [url, setUrl] = React.useState("");
+  const handoverRequestId = React.useRef(crypto.randomUUID());
+  const runAction = useActionRunner();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   return (
@@ -185,13 +202,19 @@ function HandoverCard() {
           <Button
             className="h-11"
             disabled={busy || !email.trim()}
-            onClick={() => {
+            onClick={async () => {
               setBusy(true);
               setError("");
-              void (async () => {
-                try {
+              const ok = await runAction({
+                working: "Creating the handover link...",
+                success: "Handover link created. Copy it now — it works once.",
+                errorHint:
+                  "No coordinator was created. Check the email, then try again.",
+                action: async () => {
                   // Provision the new coordinator (invited) in THIS
                   // workspace, then mint a ONE-TIME password-set link.
+                  // The same requestId is reused on retries so the server
+                  // can never create the coordinator twice.
                   const created = await fetch("/api/portal", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -199,7 +222,7 @@ function HandoverCard() {
                       action: "createCoordinator",
                       args: [{ name: email.trim().split("@")[0], email: email.trim() }],
                       ids: Array.from({ length: 8 }, () => crypto.randomUUID()),
-                      requestId: crypto.randomUUID(),
+                      requestId: handoverRequestId.current,
                     }),
                   });
                   const createdBody = await created.json();
@@ -217,12 +240,14 @@ function HandoverCard() {
                   if (!reset.ok)
                     throw new Error(resetBody?.error ?? "The link could not be created.");
                   setUrl(resetBody.url ?? `/?reset=${resetBody.token}`);
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "The link could not be created.");
-                } finally {
-                  setBusy(false);
-                }
-              })();
+                },
+              });
+              if (ok) {
+                handoverRequestId.current = crypto.randomUUID();
+              } else {
+                setError("Link not created. Use Try again in the message.");
+              }
+              setBusy(false);
             }}
           >
             {busy ? "Creating…" : "Create handover link"}

@@ -1,5 +1,9 @@
 "use client";
 import { flushChanges } from "@/client/portal-client";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { useState } from "react";
 import {
   Check,
@@ -56,6 +60,7 @@ export function JournalReview() {
   const [rejectOpen, setRejectOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [approveOpen, setApproveOpen] = useState(false);
+  const runAction = useActionRunner();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!journal) {
@@ -88,45 +93,45 @@ export function JournalReview() {
     if (busy) return;
     setBusy(true);
     setError("");
-    approveJournal(journal.id);
-    try {
-      await flushChanges();
-    } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Could not approve. Please retry.",
-      );
-      setBusy(false);
-      return;
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: "Approving the journal...",
+        success: "Journal approved. Attendance hours stay unchanged.",
+        errorHint:
+          "The journal is still waiting for your review. Check your connection, then try again.",
+      },
+      () => approveJournal(journal.id),
+    );
+    if (ok) {
+      setApproveOpen(false);
+      navigate("supervisor.journals");
+    } else {
+      setError("Not approved yet. Use Try again in the message.");
     }
-    setApproveOpen(false);
-    toast.success("Journal approved", {
-      description: `${student?.name ?? "Intern"}'s entry has been reviewed. Attendance hours stay unchanged.`,
-    });
-    navigate("supervisor.journals");
+    setBusy(false);
   };
   const handleReject = async () => {
     if (!reason.trim() || busy) return;
     setBusy(true);
     setError("");
-    rejectJournal(journal.id, reason.trim());
-    try {
-      await flushChanges();
-    } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Could not request a revision. Please retry.",
-      );
-      setBusy(false);
-      return;
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: "Sending the revision request...",
+        success: "Revision requested. The intern can see your reason and revise this entry.",
+        errorHint:
+          "The journal is still waiting for your review. Check your connection, then try again.",
+      },
+      () => rejectJournal(journal.id, reason.trim()),
+    );
+    if (ok) {
+      setRejectOpen(false);
+      navigate("supervisor.journals");
+    } else {
+      setError("Revision request not sent. Use Try again in the message.");
     }
-    setRejectOpen(false);
-    toast.success("Revision requested", {
-      description: "The intern can see your reason and revise this entry.",
-    });
-    navigate("supervisor.journals");
+    setBusy(false);
   };
   return (
     <div>

@@ -1,8 +1,8 @@
 "use client";
 import * as React from "react";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { ActionBar } from "@/components/portal/shared/action-bar";
-import { ConfirmDialog } from "@/components/portal/shared/confirm-dialog";
 import { JournalEditor } from "@/components/portal/shared/journal-editor";
 import { JournalListRail } from "./journal-list-rail";
 import {
@@ -31,7 +31,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
 import { List, Save, Send } from "lucide-react";
 import type { Journal } from "@/lib/types";
 /** Attendance-derived periods, real server saves, and a compact writing surface. */
@@ -68,9 +67,9 @@ export function JournalForm() {
     error,
     setError,
   } = useJournalDraft(student?.id ?? "", cadence, initial, existing);
-  const [confirm, setConfirm] = React.useState(false),
-    [railOpen, setRailOpen] = React.useState(false),
+  const [railOpen, setRailOpen] = React.useState(false),
     [busy, setBusy] = React.useState(false);
+  const runAction = useActionRunner();
   const context = journalHours(
     state.timeLogs,
     student?.id ?? "",
@@ -86,32 +85,39 @@ export function JournalForm() {
     supervisor = getSupervisor(state.supervisors, student.supervisorId);
   async function saveAndNotify() {
     setBusy(true);
-    try {
-      await save();
-      setError("");
-      toast.success("Draft saved to server");
-    } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Please try saving again.",
-      );
-    } finally {
-      setBusy(false);
-    }
+    const ok = await runAction({
+      working: "Saving your journal...",
+      success: "Draft saved to server.",
+      errorHint:
+        "Your writing is safe on this device. Try again — nothing you typed is lost.",
+      action: () => save(),
+    });
+    if (ok) setError("");
+    else setError("Draft not saved. Use Try again in the message.");
+    setBusy(false);
   }
   async function submit() {
     setBusy(true);
-    setConfirm(false);
-    try {
-      await save();
-      state.submitJournal(draftId.current!);
-      await flushChanges();
-      toast.success("Journal submitted for review");
-      state.navigate("student.journals");
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not submit.");
-    } finally {
-      setBusy(false);
-    }
+    const ok = await runAction({
+      confirm: {
+        title: "Submit journal for approval?",
+        description:
+          "Your supervisor will review this entry. Submitted journals are locked until a revision is requested.",
+        confirmLabel: "Submit for approval",
+      },
+      working: "Submitting your journal...",
+      success: "Journal submitted for review.",
+      errorHint:
+        "Your entry is safe on this device. Try again — nothing you typed is lost.",
+      action: async () => {
+        await save();
+        state.submitJournal(draftId.current!);
+        await flushChanges();
+      },
+    });
+    if (ok) state.navigate("student.journals");
+    else setError("Journal not submitted. Use Try again in the message.");
+    setBusy(false);
   }
   async function select(journal: Journal) {
     if (edited || saving) {
@@ -365,7 +371,7 @@ export function JournalForm() {
               );
               return;
             }
-            setConfirm(true);
+            void submit();
           }}
         >
           <Send className="size-4" />
@@ -385,14 +391,6 @@ export function JournalForm() {
           />
         </SheetContent>
       </Sheet>
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title="Submit journal for approval?"
-        description="Your supervisor will review this entry. Submitted journals are locked until a revision is requested."
-        confirmLabel="Submit for approval"
-        onConfirm={() => void submit()}
-      />
     </>
   );
 }

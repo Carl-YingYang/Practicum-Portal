@@ -17,6 +17,10 @@ import { SectionCard } from "@/components/portal/shared/section-card";
 import { EmptyState } from "@/components/portal/shared/empty-state";
 import { SubmissionStatusBadge } from "@/components/portal/shared/badges";
 import { FormBlockRenderer } from "@/components/portal/shared/form-block-renderer";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -148,6 +152,7 @@ export function StudentFormWorkspace({
     assignmentId,
   );
   const { values, valuesRef, saveState } = draft;
+  const runAction = useActionRunner();
   const [submitOpen, setSubmitOpen] = React.useState(false);
   const [resetOpen, setResetOpen] = React.useState(false);
   function handleValueChange(blockId: string, value: FieldValue) {
@@ -237,14 +242,23 @@ export function StudentFormWorkspace({
       throw new Error("Add at least one response first.");
     const errors = responseErrors(form, valuesRef.current);
     if (errors.length) throw new Error(errors.join(" "));
-    saveSubmissionDraft(currentSubmission.id, valuesRef.current);
-    submitFormResponse(currentSubmission.id);
-    await flushChanges();
-    toast({
-      title: "Form submitted",
-      description:
-        "Your responses have been sent to the coordinator for review.",
-    });
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: "Submitting your responses...",
+        success: "Form submitted. Your responses were sent to the coordinator for review.",
+        errorHint:
+          "Your answers are saved as a draft on this device. Try again — nothing is lost.",
+      },
+      () => {
+        saveSubmissionDraft(currentSubmission.id, valuesRef.current);
+        submitFormResponse(currentSubmission.id);
+      },
+    );
+    if (!ok)
+      throw new Error(
+        "Your responses were not submitted yet. Use Try again in the message.",
+      );
   }
   return (
     <div className="space-y-3">
@@ -265,7 +279,11 @@ export function StudentFormWorkspace({
         destructive
         onConfirm={async () => {
           await draft.reset();
-          toast({ title: "Responses cleared" });
+          runAction({
+            working: "Clearing your responses...",
+            success: "Responses cleared.",
+            action: async () => {},
+          }).catch(() => {});
         }}
       />
 

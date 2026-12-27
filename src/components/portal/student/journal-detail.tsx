@@ -27,6 +27,10 @@ import {
 } from "lucide-react";
 import { flushChanges } from "@/client/portal-client";
 import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
+import {
   cadenceLabels,
   journalPeriod,
   journalPeriodLabel,
@@ -43,6 +47,7 @@ export function JournalDetail() {
   const viewParams = useAppStore((s) => s.viewParams);
   const navigate = useAppStore((s) => s.navigate);
   const submitJournal = useAppStore((s) => s.submitJournal);
+  const runAction = useActionRunner();
   const [submitOpen, setSubmitOpen] = React.useState(false);
   const [downloading, setDownloading] = React.useState(false);
   const [pdfBusy, setPdfBusy] = React.useState(false);
@@ -70,16 +75,18 @@ export function JournalDetail() {
   const isRejected = journal.status === "rejected";
   const handleSubmitConfirm = async () => {
     setSubmitOpen(false);
-    submitJournal(journal.id);
-    try {
-      await flushChanges();
-    } catch {
-      return;
-    }
-    toast.success("Journal submitted for approval", {
-      description: "Your supervisor will review it shortly.",
-    });
-    navigate("student.journals");
+    // The open ConfirmDialog already asked; this is the save step.
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: "Submitting your journal...",
+        success: "Journal submitted for approval.",
+        errorHint:
+          "Your entry is safe on this device. Try again — nothing you typed is lost.",
+      },
+      () => submitJournal(journal.id),
+    );
+    if (ok) navigate("student.journals");
   };
   const handleDownloadWord = async () => {
     setDownloading(true);

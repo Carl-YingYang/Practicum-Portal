@@ -5,6 +5,10 @@ import { useAppStore } from "@/store/use-app-store";
 import { getSupervisor } from "@/lib/selectors";
 import { BottomSheet } from "@/components/portal/shared/bottom-sheet";
 import { SupervisorPicker } from "@/components/portal/shared/supervisor-picker";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { UserMinus } from "lucide-react";
@@ -44,6 +48,7 @@ export function ReassignSupervisorSheet({
   const updateStudent = useAppStore((s) => s.updateStudent);
   const supervisors = useAppStore((s) => s.supervisors);
   const [picked, setPicked] = React.useState<string | null>(null);
+  const runAction = useActionRunner();
 
   const targets = bulkStudents ?? (student ? [student] : []);
   const isBulk = (bulkStudents?.length ?? 0) > 1;
@@ -58,7 +63,7 @@ export function ReassignSupervisorSheet({
     }
   }, [open, student?.id]);
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!picked) {
       toast.error("Pick a supervisor first.");
       return;
@@ -70,35 +75,49 @@ export function ReassignSupervisorSheet({
     const existingLoad = useAppStore.getState().students.filter((st) => st.supervisorId === picked && st.status === "active").length;
     if (sup.status !== "active" || existingLoad + additions > sup.capacity) { toast.error("This assignment exceeds the supervisor’s capacity."); return; }
     if (targets.some((st) => st.companyId && st.companyId !== sup.companyId)) { toast.error("Choose a supervisor from the student’s company."); return; }
-    targets.forEach((st) => {
-      updateStudent(st.id, { supervisorId: picked, companyId: st.companyId || sup.companyId });
-    });
-
-    if (isBulk) {
-      toast.success(`${targets.length} students assigned`, {
-        description: `All assigned to ${sup.name}.`,
-      });
-    } else {
-      const st = targets[0];
-      toast.success(`${st?.name} reassigned`, {
-        description: `Now mentored by ${sup.name}.`,
-      });
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: `Assigning to ${sup.name}...`,
+        success: isBulk
+          ? `${targets.length} students assigned to ${sup.name}.`
+          : `${targets[0]?.name} reassigned to ${sup.name}.`,
+        errorHint:
+          "The assignment was not saved. Check your connection, then try again.",
+      },
+      () => {
+        targets.forEach((st) => {
+          updateStudent(st.id, { supervisorId: picked, companyId: st.companyId || sup.companyId });
+        });
+      },
+    );
+    if (ok) {
+      onOpenChange(false);
+      onDone?.();
     }
-    onOpenChange(false);
-    onDone?.();
   };
 
-  const handleClear = () => {
-    targets.forEach((st) => {
-      updateStudent(st.id, { supervisorId: null });
-    });
-    if (isBulk) {
-      toast.success(`${targets.length} students unassigned`);
-    } else {
-      toast.success(`${targets[0]?.name} unassigned`);
+  const handleClear = async () => {
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: "Removing the assignment...",
+        success: isBulk
+          ? `${targets.length} students unassigned.`
+          : `${targets[0]?.name} unassigned.`,
+        errorHint:
+          "The change was not saved. Check your connection, then try again.",
+      },
+      () => {
+        targets.forEach((st) => {
+          updateStudent(st.id, { supervisorId: null });
+        });
+      },
+    );
+    if (ok) {
+      onOpenChange(false);
+      onDone?.();
     }
-    onOpenChange(false);
-    onDone?.();
   };
 
   const confirmLabel = isBulk
