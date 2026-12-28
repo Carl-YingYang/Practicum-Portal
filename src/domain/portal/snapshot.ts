@@ -76,6 +76,7 @@ export const mutationNames = [
   "reorderFormBlocks",
   "duplicateFormBlock",
   "publishFormDocument",
+  "askToRedo",
   "unpublishFormDocument",
   "archiveFormDocument",
   "deleteFormDocument",

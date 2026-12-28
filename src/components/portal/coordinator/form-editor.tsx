@@ -151,7 +151,14 @@ export function FormEditor({ formId }: { formId?: string }) {
   const back = useAppStore((s) => s.back);
   const canBack = useAppStore((s) => s.history.length > 0);
 
-  const form = useAppStore((s) => s.formDocuments.find((d) => d.id === formId));
+  const liveForm = useAppStore((s) =>
+    s.formDocuments.find((d) => d.id === formId),
+  );
+  // While published, edits land on the draft layer — edit that, not the
+  // live published version (B1). "Publish update" adopts the draft.
+  const form = liveForm?.draftDirty
+    ? { ...liveForm, blocks: liveForm.draftBlocks ?? liveForm.blocks }
+    : liveForm;
   const editorHistory = useFormEditorHistory(form);
   const updateFormMeta = useAppStore((s) => s.updateFormMeta);
   const updateFormBlock = useAppStore((s) => s.updateFormBlock);
@@ -371,7 +378,11 @@ export function FormEditor({ formId }: { formId?: string }) {
                   className="gap-1.5"
                 >
                   <Send className="h-3.5 w-3.5" />{" "}
-                  {pending ? "Saving…" : "Publish"}
+                  {pending
+                    ? "Saving…"
+                    : liveForm?.draftDirty
+                      ? "Publish update"
+                      : "Publish"}
                 </Button>
               )}
               <DropdownMenu>

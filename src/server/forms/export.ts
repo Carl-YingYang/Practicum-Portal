@@ -48,6 +48,9 @@ export async function exportFormWord(
   const live = data.formDocuments.find((f) => f.id === formId);
   const form = sub ? responseForm(live, sub) : live;
   if (!form || form.trashedAt) throw new HttpError(404, "Form not available.");
+  // B2: unpublished forms are not downloadable (coordinator review excepted).
+  if (live && live.status !== "published" && actor.role !== "coordinator")
+    throw new HttpError(403, "This form is not published right now.");
   if (
     actor.role !== "coordinator" &&
     !sub &&

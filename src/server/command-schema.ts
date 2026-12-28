@@ -330,6 +330,7 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
   moveFormBlock: z.tuple([id, id, z.enum(["up", "down"])]),
   reorderFormBlocks: z.tuple([id, z.array(id).max(100)]),
   publishFormDocument: z.tuple([id]),
+  askToRedo: z.tuple([id]),
   unpublishFormDocument: z.tuple([id]),
   archiveFormDocument: z.tuple([id]),
   deleteFormDocument: z.tuple([id]),

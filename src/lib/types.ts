@@ -774,7 +774,14 @@ export interface FormDocument {
   updatedAt: string;
   publishedAt: string | null;
   /** monotonically increasing version, bumped on each publish */
-  version: number;
+  version: number;  /**
+   * Draft layer for a PUBLISHED form (additive; B1). While published, block
+   * edits land here; "Publish update" adopts them as a new version.
+   */
+  draftBlocks?: FormBlock[];
+  draftDirty?: boolean;
+  draftUpdatedAt?: string;
+
 }
 export const FORM_CATEGORY_LABELS: Record<FormCategory, string> = {
   evaluation: "Performance Evaluation",

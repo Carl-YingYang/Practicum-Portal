@@ -277,6 +277,13 @@ export function authorizeCommand(
       }
     } else {
       const sub = exists(data.formSubmissions, a[0]);
+      // B2: an unpublished form accepts no saves or submissions. Draft
+      // answers stay stored and return when the form is published again.
+      const liveForm = data.formDocuments.find((f) => f.id === sub.formId);
+      if (liveForm && liveForm.status !== "published")
+        deny(
+          "Your coordinator unpublished this form. Your answers are saved and will be available when it is published again.",
+        );
       if (
         sub.userId !== actor.id ||
         !["in_progress", "needs_revision"].includes(sub.status)
@@ -486,15 +493,24 @@ export function authorizeCommand(
       "moveFormBlock",
       "reorderFormBlocks",
       "duplicateFormBlock",
-      "publishFormDocument",
       "replaceFormDraft",
     ].includes(action) &&
-    exists(data.formDocuments, a[0]).status !== "draft"
+    exists(data.formDocuments, a[0]).status === "archived"
   )
     throw new HttpError(
       409,
-      "Unpublish or duplicate before editing. Submitted and report-version responses keep their original rubric.",
+      "Unarchive this form before editing. Published forms accept draft edits.",
     );
+  if (
+    action === "publishFormDocument" &&
+    exists(data.formDocuments, a[0]).trashedAt
+  )
+    throw new HttpError(409, "Restore this form from Trash first.");
+  if (action === "askToRedo") {
+    const sub = exists(data.formSubmissions, a[0]);
+    if (!["submitted", "under_review", "approved"].includes(sub.status))
+      throw new HttpError(409, "Only submitted responses can be redone.");
+  }
   if (
     ["deleteFormDocument", "purgeFormDocument"].includes(action) &&
     (data.formSubmissions.some((s) => s.formId === a[0]) ||

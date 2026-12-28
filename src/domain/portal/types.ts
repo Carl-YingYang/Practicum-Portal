@@ -378,7 +378,14 @@ export interface AppState {
   ) => void;
   reorderFormBlocks: (formId: string, orderedBlockIds: string[]) => void;
   duplicateFormBlock: (formId: string, blockId: string) => void;
+  /** Internal helper: apply a block mutation to the live or draft layer. */
+  editFormBlocks: (
+    formId: string,
+    mutate: (blocks: FormBlock[]) => FormBlock[],
+  ) => void;
   publishFormDocument: (id: string) => void;
+  /** Coordinator: ask a respondent to redo a submitted response after a form update. */
+  askToRedo: (submissionId: string) => void;
   unpublishFormDocument: (id: string) => void;
   archiveFormDocument: (id: string) => void;
   deleteFormDocument: (id: string) => void;

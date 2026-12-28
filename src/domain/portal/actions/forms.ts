@@ -22,7 +22,7 @@ export function createFormsActions(
   uuid: () => string,
 ): Pick<
   AppState,
-  | "createFormDocument"
+  | "editFormBlocks" | "createFormDocument"
   | "updateFormMeta"
   | "updateFormBlock"
   | "addFormBlock"
@@ -43,7 +43,7 @@ export function createFormsActions(
   | "startFormResponse"
   | "saveSubmissionDraft"
   | "submitFormResponse"
-  | "reviewSubmission"
+  | "askToRedo" | "reviewSubmission"
 > {
   const { logActivity, genTempPassword, buildDefaultBlock } =
     createHelpers(uuid);
@@ -79,6 +79,33 @@ export function createFormsActions(
       set((s) => ({ formDocuments: [doc, ...s.formDocuments] }));
       return id;
     },
+    /** Edits land on the draft layer while the form is published (B1). */
+    editFormBlocks: (formId, mutate) => {
+      const form = get().formDocuments.find((f) => f.id === formId);
+      if (!form) throw new DomainError("Form not found.");
+      if (form.status === "archived" || form.trashedAt)
+        throw new DomainError("Restore or unarchive this form first.");
+      const published = form.status === "published";
+      const base = published
+        ? (form.draftBlocks ?? structuredClone(form.blocks))
+        : form.blocks;
+      const blocks = mutate([...base]);
+      set((s) => ({
+        formDocuments: s.formDocuments.map((d) =>
+          d.id === formId
+            ? published
+              ? {
+                  ...d,
+                  draftBlocks: blocks,
+                  draftDirty: true,
+                  draftUpdatedAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                }
+              : { ...d, blocks, updatedAt: new Date().toISOString() }
+            : d,
+        ),
+      }));
+    },
     updateFormMeta: (id, input) =>
       set((s) => ({
         formDocuments: s.formDocuments.map((d) =>
@@ -88,130 +115,114 @@ export function createFormsActions(
         ),
       })),
     updateFormBlock: (formId, blockId, patch) =>
-      set((s) => ({
-        formDocuments: s.formDocuments.map((d) =>
-          d.id === formId
-            ? {
-                ...d,
-                updatedAt: new Date().toISOString(),
-                blocks: d.blocks.map((b) =>
-                  b.id === blockId ? { ...b, ...patch } : b,
-                ),
-              }
-            : d,
-        ),
-      })),
+      get().editFormBlocks(formId, (blocks) =>
+        blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)),
+      ),
     addFormBlock: (formId, type, afterBlockId) => {
       const newId = uuid();
       const newBlock = buildDefaultBlock(type, newId);
-      set((s) => ({
-        formDocuments: s.formDocuments.map((d) => {
-          if (d.id !== formId) return d;
-          const blocks = [...d.blocks];
-          if (afterBlockId) {
-            const idx = blocks.findIndex((b) => b.id === afterBlockId);
-            if (idx >= 0) {
-              blocks.splice(idx + 1, 0, newBlock);
-            } else {
-              blocks.push(newBlock);
-            }
-          } else {
-            blocks.push(newBlock);
-          }
-          return { ...d, blocks, updatedAt: new Date().toISOString() };
-        }),
-      }));
+      get().editFormBlocks(formId, (blocks) => {
+        if (afterBlockId) {
+          const idx = blocks.findIndex((b) => b.id === afterBlockId);
+          if (idx >= 0) blocks.splice(idx + 1, 0, newBlock);
+          else blocks.push(newBlock);
+        } else {
+          blocks.push(newBlock);
+        }
+        return blocks;
+      });
       return newId;
     },
     removeFormBlock: (formId, blockId) =>
-      set((s) => ({
-        formDocuments: s.formDocuments.map((d) =>
-          d.id === formId
-            ? {
-                ...d,
-                updatedAt: new Date().toISOString(),
-                blocks: d.blocks.filter((b) => b.id !== blockId),
-              }
-            : d,
-        ),
-      })),
+      get().editFormBlocks(formId, (blocks) =>
+        blocks.filter((b) => b.id !== blockId),
+      ),
     moveFormBlock: (formId, blockId, direction) =>
-      set((s) => ({
-        formDocuments: s.formDocuments.map((d) => {
-          if (d.id !== formId) return d;
-          const idx = d.blocks.findIndex((b) => b.id === blockId);
-          if (idx < 0) return d;
-          const target = direction === "up" ? idx - 1 : idx + 1;
-          if (target < 0 || target >= d.blocks.length) return d;
-          const blocks = [...d.blocks];
-          const [moved] = blocks.splice(idx, 1);
-          blocks.splice(target, 0, moved);
-          return { ...d, blocks, updatedAt: new Date().toISOString() };
-        }),
-      })),
+      get().editFormBlocks(formId, (blocks) => {
+        const idx = blocks.findIndex((b) => b.id === blockId);
+        if (idx < 0) return blocks;
+        const target = direction === "up" ? idx - 1 : idx + 1;
+        if (target < 0 || target >= blocks.length) return blocks;
+        const [moved] = blocks.splice(idx, 1);
+        blocks.splice(target, 0, moved);
+        return blocks;
+      }),
     reorderFormBlocks: (formId, orderedBlockIds) =>
-      set((s) => ({
-        formDocuments: s.formDocuments.map((d) => {
-          if (d.id !== formId) return d;
-          const byId = new Map(d.blocks.map((b) => [b.id, b]));
-          const blocks = orderedBlockIds
-            .map((id) => byId.get(id))
-            .filter((b): b is FormBlock => Boolean(b));
-          // append any blocks missing from the ordered list (defensive)
-          for (const b of d.blocks) {
-            if (!blocks.includes(b)) blocks.push(b);
-          }
-          return { ...d, blocks, updatedAt: new Date().toISOString() };
-        }),
-      })),
-    duplicateFormBlock: (formId, blockId) =>
-      set((s) => ({
-        formDocuments: s.formDocuments.map((d) => {
-          if (d.id !== formId) return d;
-          const idx = d.blocks.findIndex((b) => b.id === blockId);
-          if (idx < 0) return d;
-          const original = d.blocks[idx];
-          const copy: FormBlock = {
-            ...original,
-            id: uuid(),
-            // deep-clone criteria array if present so edits don't bleed back
-            criteria: original.criteria
-              ? original.criteria.map((c) => ({ ...c, id: uuid() }))
-              : undefined,
-          };
-          const blocks = [...d.blocks];
-          blocks.splice(idx + 1, 0, copy);
-          return { ...d, blocks, updatedAt: new Date().toISOString() };
-        }),
-      })),
+      get().editFormBlocks(formId, (base) => {
+        const byId = new Map(base.map((b) => [b.id, b]));
+        const blocks = orderedBlockIds
+          .map((id) => byId.get(id))
+          .filter((b): b is FormBlock => Boolean(b));
+        // append any blocks missing from the ordered list (defensive)
+        for (const b of base) {
+          if (!blocks.includes(b)) blocks.push(b);
+        }
+        return blocks;
+      }),
+    duplicateFormBlock: (formId, blockId) => {
+      const newId = uuid();
+      get().editFormBlocks(formId, (blocks) => {
+        const idx = blocks.findIndex((b) => b.id === blockId);
+        if (idx < 0) return blocks;
+        const original = blocks[idx];
+        const copy: FormBlock = {
+          ...original,
+          id: newId,
+          // deep-clone criteria array if present so edits don't bleed back
+          criteria: original.criteria
+            ? original.criteria.map((c) => ({ ...c, id: uuid() }))
+            : undefined,
+        };
+        blocks.splice(idx + 1, 0, copy);
+        return blocks;
+      });
+      return newId;
+    },
     publishFormDocument: (id) => {
       const form = get().formDocuments.find((f) => f.id === id);
-      if (!form || formStructureErrors(form).length)
+      if (!form) throw new DomainError("Form not found.");
+      const candidate: FormDocument =
+        form.draftDirty && form.draftBlocks
+          ? { ...form, blocks: form.draftBlocks }
+          : form;
+      if (formStructureErrors(candidate).length)
         throw new DomainError("Complete the form blocks before publishing.");
-      const published = {
-        ...form,
-        status: "published" as FormStatus,
+      const now = new Date().toISOString();
+      const published: FormDocument = {
+        ...candidate,
+        blocks: structuredClone(candidate.blocks),
+        status: "published",
         version: form.version + 1,
-        publishedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        publishedAt: now,
+        updatedAt: now,
+        draftBlocks: undefined,
+        draftDirty: undefined,
+        draftUpdatedAt: undefined,
       };
       set((s) => ({
-        formSubmissions: s.formSubmissions.map((sub) =>
-          sub.formId === id && responseForm(published, sub) === published
-            ? { ...sub, formSnapshot: structuredClone(published) }
-            : sub,
-        ),
         formDocuments: s.formDocuments.map((d) =>
-          d.id === id
-            ? {
-                ...d,
-                status: "published" as FormStatus,
-                publishedAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-                version: d.version + 1,
-              }
-            : d,
+          d.id === id ? published : d,
         ),
+        // B4: unsubmitted responses move to the new version, keeping answers
+        // for unchanged fields (same id + same type). Submitted responses
+        // stay pinned to the version they answered (B3).
+        formSubmissions: s.formSubmissions.map((sub) => {
+          if (sub.formId !== id || sub.status !== "in_progress") return sub;
+          const keep = new Set(
+            published.blocks
+              .filter(
+                (b) =>
+                  (sub.formSnapshot?.blocks ?? []).some(
+                    (old) => old.id === b.id && old.type === b.type,
+                  ),
+              )
+              .map((b) => b.id),
+          );
+          const values: FormSubmission["values"] = {};
+          for (const [k, v] of Object.entries(sub.values))
+            if (keep.has(k)) values[k] = v;
+          return { ...sub, formSnapshot: structuredClone(published), values };
+        }),
       }));
     },
     unpublishFormDocument: (id) =>
@@ -221,11 +232,40 @@ export function createFormsActions(
             ? {
                 ...d,
                 status: "draft" as FormStatus,
+                draftBlocks: undefined,
+                draftDirty: undefined,
+                draftUpdatedAt: undefined,
                 updatedAt: new Date().toISOString(),
               }
             : d,
         ),
       })),
+    /**
+     * B4c: ask the respondent to redo a SUBMITTED response after a form
+     * update. Coordinator-only (permissions). The response re-targets the
+     * current published version and starts with cleared answers.
+     */
+    askToRedo: (submissionId) => {
+      const sub = get().formSubmissions.find((x) => x.id === submissionId);
+      if (!sub) throw new DomainError("Response not found.");
+      if (!["submitted", "under_review", "approved"].includes(sub.status))
+        throw new DomainError("Only submitted responses can be redone.");
+      const live = get().formDocuments.find((f) => f.id === sub.formId);
+      set((s) => ({
+        formSubmissions: s.formSubmissions.map((x) =>
+          x.id === submissionId
+            ? {
+                ...x,
+                status: "needs_revision" as const,
+                values: {},
+                formSnapshot: live ? structuredClone(live) : x.formSnapshot,
+                reviewNote: "Redo requested: the form was updated.",
+                updatedAt: new Date().toISOString(),
+              }
+            : x,
+        ),
+      }));
+    },
     archiveFormDocument: (id) =>
       set((s) => ({
         formDocuments: s.formDocuments.map((d) =>
@@ -342,6 +382,30 @@ export function createFormsActions(
       )
         return "";
       if (target === "specific_users" && targetUserIds.length === 0) return "";
+      // B5: one card per form per person — an existing non-report assignment
+      // for the same form+target gets its due date updated (and its recipient
+      // list merged) instead of creating a duplicate row.
+      const existing = get().formAssignments.find(
+        (a) => a.formId === formId && a.target === target && !a.reportId,
+      );
+      if (existing) {
+        const merged = Array.from(
+          new Set([...(existing.targetUserIds ?? []), ...targetUserIds]),
+        );
+        set((s) => ({
+          formAssignments: s.formAssignments.map((a) =>
+            a.id === existing.id
+              ? {
+                  ...a,
+                  targetUserIds:
+                    target === "specific_users" ? merged : a.targetUserIds,
+                  dueDate: dueDate ?? a.dueDate,
+                }
+              : a,
+          ),
+        }));
+        return existing.id;
+      }
       const id = uuid();
       const now = new Date().toISOString();
       const assignment: FormAssignment = {
