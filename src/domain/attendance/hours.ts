@@ -11,7 +11,7 @@ export const PORTAL_TIMEZONE = "Asia/Manila";
 
 const MS_PER_MINUTE = 60000;
 
-type CompletedLog = Pick<TimeLog, "clockInAt" | "clockOutAt">;
+type CompletedLog = Pick<TimeLog, "clockInAt" | "clockOutAt" | "breaks">;
 
 function completedRange(log: CompletedLog): [number, number] | null {
   if (!log.clockOutAt) return null;

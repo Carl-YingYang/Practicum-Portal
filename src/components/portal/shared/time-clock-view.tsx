@@ -32,6 +32,7 @@ import {
   Square,
   FileSpreadsheet,
   FileType2,
+  Coffee,
 } from "lucide-react";
 import {
   activeTimeLog,
@@ -49,7 +50,12 @@ import {
   totalCompletedTimeMs,
   weeklyTimeMs,
 } from "@/lib/selectors";
-import { ROLE_LABELS, type Role, type TimeLog } from "@/lib/types";
+import {
+  ROLE_LABELS,
+  sessionWorkMs,
+  type Role,
+  type TimeLog,
+} from "@/lib/types";
 import { toast } from "sonner";
 import { downloadCsv, downloadPdfReport } from "@/lib/client-pdf";
 import { cn } from "@/lib/utils";
@@ -106,6 +112,9 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const clockIn = useAppStore((s) => s.clockIn);
   const clockOut = useAppStore((s) => s.clockOut);
   const deleteTimeLog = useAppStore((s) => s.deleteTimeLog);
+  const startBreak = useAppStore((s) => s.startBreak);
+  const endBreak = useAppStore((s) => s.endBreak);
+  const discardOwnSession = useAppStore((s) => s.discardOwnSession);
   const entity = resolveClockEntity(currentUser);
   const now = useTicker(1000);
   const [saving, setSaving] = React.useState(false);
@@ -136,7 +145,10 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const allLogs = completedTimeLogsForUser(timeLogs, userId);
   const today = todaysTimeLogs(timeLogs, userId);
   const weekMs = weeklyTimeMs(timeLogs, userId, now);
-  const todayMs = today.reduce((sum, t) => sum + elapsedMs(t, now), 0);
+  const todayMs = today.reduce(
+    (sum, t) => sum + sessionWorkMs(t, now),
+    0,
+  );
   const totalMs = totalCompletedTimeMs(timeLogs, userId);
   const pct = student ? hoursPercent(student) : null;
   const isStudent = role === "student";
@@ -170,6 +182,43 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
     }, "Clocked out. Your attendance is saved.", "Ending your session...").then((ok) => {
       if (ok) setOutNote("");
     });
+  const onBreak = !!active && (active.breaks ?? []).some((b) => !b.endAt);
+  // "Continue" after an accidental stop earlier the same day.
+  const dayStart = new Date(now);
+  dayStart.setHours(0, 0, 0, 0);
+  const hasSessionToday = allLogs.some(
+    (t) => Date.parse(t.clockInAt) >= dayStart.getTime(),
+  );
+  const handleStartBreak = () =>
+    void saveClock(() => {
+      startBreak(userId);
+    }, "Break started. Your timer is paused.", "Starting your break...");
+  const handleEndBreak = () =>
+    void saveClock(() => {
+      endBreak(userId);
+    }, "Welcome back. Your timer is running again.", "Resuming work...");
+  const handleDiscard = async (log: TimeLog) => {
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        confirm: {
+          title: "Discard this accidental session?",
+          description: `It lasted under a minute (${formatDate(log.clockInAt)}). Removing it keeps your hours honest. This is recorded in the activity log.`,
+          confirmLabel: "Discard session",
+          destructive: true,
+        },
+        working: "Discarding the session...",
+        success: "Session discarded.",
+        errorHint:
+          "Nothing was removed yet. Check your connection and try again.",
+      },
+      () => discardOwnSession(log.id),
+    );
+    if (!ok)
+      setSaveError(
+        "The session was not discarded. Anything you typed is still here.",
+      );
+  };
   const handleDelete = async (log: TimeLog) => {
     const ok = await runQueuedAction(
       runAction,
@@ -236,21 +285,47 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
       key: "actions",
       header: "",
       align: "right",
-      cell: (t) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-          disabled={!!t.corrections?.length || saving}
-          onClick={(e) => {
-            e.stopPropagation();
-            void handleDelete(t);
-          }}
-          aria-label="Delete session"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      ),
+      cell: (t) => {
+        const tiny =
+          !!t.clockOutAt &&
+          sessionWorkMs(t, Date.parse(t.clockOutAt)) < 60000;
+        const canDelete = role !== "student";
+        if (!canDelete && !tiny) return null;
+        return (
+          <div className="flex justify-end gap-1">
+            {tiny && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+                disabled={saving}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleDiscard(t);
+                }}
+                aria-label="Discard accidental session"
+              >
+                Discard
+              </Button>
+            )}
+            {canDelete && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                disabled={!!t.corrections?.length || saving}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleDelete(t);
+                }}
+                aria-label="Delete session"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
   return (
@@ -528,26 +603,47 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
                     />
                   </div>
                 )}
-                {active ? (
+                {active && onBreak ? (
                   <Button
                     size="lg"
-                    variant="destructive"
-                    className="h-12 w-full text-base"
+                    className="h-14 w-full text-lg"
                     disabled={saving}
-                    onClick={handleClockOut}
+                    onClick={handleEndBreak}
                   >
-                    <Square className="h-4 w-4" fill="currentColor" />
-                    {saving ? "Saving…" : "Clock Out"}
+                    <Play className="h-5 w-5" fill="currentColor" />
+                    {saving ? "Saving…" : "Resume work"}
                   </Button>
+                ) : active ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      className="h-12 text-base"
+                      disabled={saving}
+                      onClick={handleStartBreak}
+                    >
+                      <Coffee className="h-4 w-4" />
+                      {saving ? "Saving…" : "Take a break"}
+                    </Button>
+                    <Button
+                      size="lg"
+                      variant="destructive"
+                      className="h-12 text-base"
+                      disabled={saving}
+                      onClick={handleClockOut}
+                    >
+                      <Square className="h-4 w-4" fill="currentColor" />
+                      {saving ? "Saving…" : "End my day"}
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     size="lg"
-                    className="h-12 w-full text-base"
+                    className="h-14 w-full text-lg"
                     disabled={saving}
                     onClick={handleClockIn}
                   >
-                    <Play className="h-4 w-4" fill="currentColor" />
-                    {saving ? "Saving…" : "Clock In"}
+                    <Play className="h-5 w-5" fill="currentColor" />
+                    {saving ? "Saving…" : hasSessionToday ? "Continue" : "Clock In"}
                   </Button>
                 )}
               </div>

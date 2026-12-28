@@ -12,6 +12,9 @@ export function createAttendanceActions(
   AppState,
   | "clockIn"
   | "clockOut"
+  | "startBreak"
+  | "endBreak"
+  | "discardOwnSession"
   | "deleteTimeLog"
   | "addManualTimeLog"
   | "requestTimeCorrection"
@@ -200,6 +203,96 @@ export function createAttendanceActions(
             s.activity,
             "time_clock_out",
             `${actorName ?? "Someone"} clocked out (${hours.toFixed(1)}h session)`,
+            s.currentUser?.id ?? "",
+          ),
+        };
+      }),
+    startBreak: (userId) => {
+      const active = get().timeLogs.find(
+        (t) => t.userId === userId && t.clockOutAt === null,
+      );
+      if (!active) throw new DomainError("No active session to pause.");
+      if ((active.breaks ?? []).some((b) => !b.endAt))
+        throw new DomainError("You are already on a break.");
+      const breakId = uuid();
+      set((s) => ({
+        timeLogs: s.timeLogs.map((t) =>
+          t.id === active.id
+            ? {
+                ...t,
+                breaks: [
+                  ...(t.breaks ?? []),
+                  { id: breakId, startAt: new Date().toISOString(), endAt: null },
+                ],
+              }
+            : t,
+        ),
+        activity: logActivity(
+          s.activity,
+          "time_break_start",
+          `${s.students.find((x) => x.id === userId)?.name ?? s.currentUser?.name ?? "Someone"} started a break`,
+          s.currentUser?.id ?? "",
+        ),
+      }));
+      return breakId;
+    },
+    endBreak: (userId) =>
+      set((s) => {
+        const active = s.timeLogs.find(
+          (t) => t.userId === userId && t.clockOutAt === null,
+        );
+        if (!active) return s;
+        const now = new Date().toISOString();
+        const broke = (active.breaks ?? []).filter((b) => !b.endAt);
+        if (!broke.length) return s;
+        const minutes = broke.reduce(
+          (sum, b) => sum + (Date.parse(now) - Date.parse(b.startAt)) / 60000,
+          0,
+        );
+        return {
+          timeLogs: s.timeLogs.map((t) =>
+            t.id === active.id
+              ? {
+                  ...t,
+                  breaks: (t.breaks ?? []).map((b) =>
+                    b.endAt ? b : { ...b, endAt: now },
+                  ),
+                }
+              : t,
+          ),
+          activity: logActivity(
+            s.activity,
+            "time_break_end",
+            `${s.students.find((x) => x.id === userId)?.name ?? s.currentUser?.name ?? "Someone"} resumed work`,
+            s.currentUser?.id ?? "",
+          ),
+        };
+      }),
+    discardOwnSession: (logId) =>
+      set((s) => {
+        const log = s.timeLogs.find((t) => t.id === logId);
+        if (!log) return s;
+        const start = Date.parse(log.clockInAt);
+        const end = log.clockOutAt ? Date.parse(log.clockOutAt) : Date.now();
+        if (end - start >= 60000)
+          throw new DomainError(
+            "Only sessions under one minute can be discarded. Ask your supervisor for a correction instead.",
+          );
+        const actorName =
+          s.students.find((x) => x.id === log.userId)?.name ??
+          s.supervisors.find((x) => x.id === log.userId)?.name ??
+          s.currentUser?.name ??
+          "Someone";
+        return {
+          timeLogs: s.timeLogs.filter((t) => t.id !== logId),
+          students: recalculateHours(
+            s.students,
+            s.timeLogs.filter((t) => t.id !== logId),
+          ),
+          activity: logActivity(
+            s.activity,
+            "time_session_discarded",
+            `${actorName} discarded an accidental session (under 1 minute)`,
             s.currentUser?.id ?? "",
           ),
         };

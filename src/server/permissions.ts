@@ -148,9 +148,15 @@ export function authorizeCommand(
     return;
   }
   if (
-    ["clockIn", "clockOut", "addManualTimeLog", "deleteTimeLog"].includes(
-      action,
-    )
+    [
+      "clockIn",
+      "clockOut",
+      "startBreak",
+      "endBreak",
+      "discardOwnSession",
+      "addManualTimeLog",
+      "deleteTimeLog",
+    ].includes(action)
   ) {
     const log =
       action === "deleteTimeLog" ? exists(data.timeLogs, a[0]) : undefined;
@@ -174,6 +180,13 @@ export function authorizeCommand(
       deny(
         "Attendance rows are managed by your supervisor and coordinator. Use Fix my time to request a change.",
       );
+    if (action === "discardOwnSession") {
+      const own = exists(data.timeLogs, a[0]);
+      if (!own) deny("Session not found.");
+      if (own.userId !== profileId)
+        deny("You can only discard your own session.");
+      return;
+    }
     if (!coordinator && (target !== profileId || targetRole !== actor.role))
       deny();
     if (

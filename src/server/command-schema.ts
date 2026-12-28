@@ -396,6 +396,9 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
   rejectJournal: z.tuple([id, z.string().trim().min(1).max(3000)]),
   clockIn: z.tuple([id, role, optionalText]).or(z.tuple([id, role])),
   clockOut: z.tuple([id, optionalText]).or(z.tuple([id])),
+  startBreak: z.tuple([id]),
+  endBreak: z.tuple([id]),
+  discardOwnSession: z.tuple([id]),
   deleteTimeLog: z.tuple([id]),
   requestTimeCorrection: z.tuple([
     id,

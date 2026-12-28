@@ -468,7 +468,7 @@ export function JibbleTimesheetGrid({
         day={selectedDay}
         sessions={selectedDay ? sessionsForDay(sessions, dayKey(selectedDay)) : []}
         onClose={() => setSelectedDay(null)}
-        canDelete={canMutate}
+        canDelete={canMutate && ownerRole !== "student"}
       />
 
       {/* Manual entry dialog */}

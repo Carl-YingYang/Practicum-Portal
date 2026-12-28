@@ -316,6 +316,15 @@ export interface AppState {
   // --- time clock actions (available to ALL roles) ---
   clockIn: (userId: string, role: Role, note?: string) => string;
   clockOut: (userId: string, note?: string) => void;
+  /** Start a break inside the active session (break time is unpaid). */
+  startBreak: (userId: string) => string;
+  /** Resume work: close the open break of the active session. */
+  endBreak: (userId: string) => void;
+  /**
+   * Discard one's own session that lasted under a minute (accidental stop).
+   * Audited and server-checked; the row is removed and hours recomputed.
+   */
+  discardOwnSession: (logId: string) => void;
   deleteTimeLog: (id: string) => void;
   requestTimeCorrection: (
     logId: string,

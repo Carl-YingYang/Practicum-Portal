@@ -7,7 +7,7 @@ import {
   getStudent,
 } from "@/lib/selectors";
 import type { ActivityLog, User } from "@/lib/types";
-import {
+import { Coffee, Trash2,
   Send,
   FileEdit,
   NotebookText,
@@ -41,6 +41,12 @@ function activityIcon(type: ActivityLog["type"]): { icon: LucideIcon; tone: stri
       return { icon: CheckCircle2, tone: "text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50" };
     case "journal_rejected":
       return { icon: XCircle, tone: "text-red-700 bg-red-50 dark:bg-red-950/50" };
+    case "time_break_start":
+      return { icon: Coffee, tone: "text-amber-700 bg-amber-50 dark:bg-amber-950/50" };
+    case "time_break_end":
+      return { icon: Timer, tone: "text-teal-700 bg-teal-50 dark:bg-teal-950/50" };
+    case "time_session_discarded":
+      return { icon: Trash2, tone: "text-slate-600 bg-slate-100 dark:bg-slate-800" };
     case "student_created":
       return { icon: UserPlus, tone: "text-teal-700 bg-teal-50 dark:bg-teal-950/50" };
     case "supervisor_created":

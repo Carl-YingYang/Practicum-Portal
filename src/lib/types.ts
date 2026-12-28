@@ -513,16 +513,49 @@ export type ToolKey = "drive" | "journalTemplate" | "form" | "jibble";
  *   - for a coordinator → their user id (e.g. "u-coord")
  * `role` is denormalised for convenient grouping/filtering in monitoring views.
  */
+/** One break inside a clock session (additive; older logs have none). */
+export interface TimeLogBreak {
+  id: string;
+  startAt: string; // ISO
+  endAt?: string | null; // null/undefined = currently on break
+}
 export interface TimeLog {
   id: string;
   userId: string;
   role: Role;
   clockInAt: string; // ISO timestamp
   clockOutAt: string | null; // ISO timestamp; null = active session
-  durationMs: number | null; // finalised on clock-out
+  durationMs: number | null; // finalised on clock-out (INCLUDING breaks)
   note?: string;
   createdAt: string;
+  breaks?: TimeLogBreak[];
   corrections?: TimeCorrection[];
+}
+
+/** Paid (work) milliseconds of a session: wall time minus closed breaks. */
+export function sessionWorkMs(
+  log: Pick<TimeLog, "clockInAt" | "clockOutAt" | "durationMs" | "breaks">,
+  now: number = Date.now(),
+): number {
+  const start = Date.parse(log.clockInAt);
+  const end = log.clockOutAt ? Date.parse(log.clockOutAt) : now;
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return 0;
+  const breaks = (log.breaks ?? [])
+    .map((b) => {
+      const bs = Date.parse(b.startAt);
+      const be = b.endAt ? Date.parse(b.endAt) : now;
+      return [Math.max(bs, start), Math.min(be, end)] as [number, number];
+    })
+    .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a)
+    .sort((x, y) => x[0] - y[0]);
+  let work = 0;
+  let cursor = start;
+  for (const [a, b] of breaks) {
+    if (a > cursor) work += a - cursor;
+    cursor = Math.max(cursor, b);
+  }
+  work += Math.max(0, end - cursor);
+  return Math.max(0, work);
 }
 export interface TimeCorrection {
   id: string;
@@ -547,6 +580,9 @@ export type ActivityType =
   | "supervisor_created"
   | "time_clock_in"
   | "time_clock_out"
+  | "time_break_start"
+  | "time_break_end"
+  | "time_session_discarded"
   | "time_correction_requested"
   | "time_correction_reviewed"
   | "supervisor_linked";
