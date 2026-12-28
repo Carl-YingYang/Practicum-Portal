@@ -56,6 +56,13 @@ const JournalView = dynamic(
   () => import("./journal-view").then((module) => module.JournalView),
   { loading: () => <WorkspaceLoader /> },
 );
+const CoordinatorTimesheets = dynamic(
+  () =>
+    import("./coordinator-timesheets").then(
+      (module) => module.CoordinatorTimesheets,
+    ),
+  { loading: () => <WorkspaceLoader /> },
+);
 const CoordinatorTimeMonitor = dynamic(
   () =>
     import("./coordinator-time-monitor").then(
@@ -144,6 +151,8 @@ export function CoordinatorWorkspace() {
       return <SchoolIdentitySettings />;
     case "coordinator.time-monitor":
       return <CoordinatorTimeMonitor />;
+    case "coordinator.timesheets":
+      return <CoordinatorTimesheets />;
     case "coordinator.profile":
       return <CoordinatorProfile />;
     default:

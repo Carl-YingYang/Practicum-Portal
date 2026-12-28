@@ -394,6 +394,7 @@ export function MobileSidebar({
       <button
         key={item.key}
         onClick={() => handleNavigate(item.view)}
+        data-nav={item.view}
         aria-current={active ? "page" : undefined}
         className={cn(
           "group relative flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",

@@ -447,7 +447,7 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
                   Live preview · auto-built from your time clock data
                 </p>
               </div>
-              <div className="max-h-[70vh] overflow-y-auto p-4 sm:p-6">
+              <div className="max-h-[70vh] overflow-auto p-4 sm:p-6">
                 <CentralizedTimesheetDocument
                   companyName={studentCompany?.name ?? "Practicum Host Company"}
                   student={student}

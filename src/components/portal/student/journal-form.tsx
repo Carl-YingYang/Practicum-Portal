@@ -197,7 +197,7 @@ export function JournalForm() {
     <>
       <PageHeader
         breadcrumb="Journals"
-        title={existing ? "Edit Journal" : "Drafting Room"}
+        title={existing ? "Edit Journal" : "New Journal"}
         description="Write your entry. Attendance and account details are filled in for you."
         showBack
         actions={

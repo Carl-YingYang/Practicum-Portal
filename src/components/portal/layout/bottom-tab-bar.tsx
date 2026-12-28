@@ -80,6 +80,7 @@ export function BottomTabBar() {
             <li key={tab.key} className="flex min-w-0">
               <button
                 onClick={() => navigate(tab.view)}
+                data-nav={tab.view}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "flex h-14 w-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 transition-colors",

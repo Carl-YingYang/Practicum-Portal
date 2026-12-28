@@ -326,6 +326,7 @@ export function FormEditor({ formId }: { formId?: string }) {
   return (
     <TooltipProvider delayDuration={250}>
       <div className="space-y-3">
+        <PageHeader title={form.title} breadcrumb="Forms" showBack />
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5" role="tablist" aria-label="Editor mode">
             {(["visual", "code"] as const).map((t) => (

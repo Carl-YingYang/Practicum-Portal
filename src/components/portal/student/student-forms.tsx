@@ -152,7 +152,7 @@ export function StudentForms() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Forms"
+        title="Forms"
         breadcrumb="Forms"
         description="Forms assigned to you, and responses from your supervisor."
       />

@@ -442,7 +442,7 @@ export function FormsHub() {
         }}
       />
       <PageHeader
-        title="Forms & Reviews"
+        title="Forms"
         breadcrumb="Forms"
         description="Publish evaluation forms, track responses, and review submissions in one place."
         actions={

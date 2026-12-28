@@ -446,3 +446,17 @@ if (typeof window !== "undefined") {
     void pollRevision();
   }, 60000);
 }
+
+/**
+ * Test hook: automated browser tests read `view` / `currentUser.role` and
+ * navigate through the same store the UI uses. Not used by the app itself.
+ */
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    __PORTAL_STORE__?: any;
+  }
+}
+if (typeof window !== "undefined") {
+  window.__PORTAL_STORE__ = portalStore;
+}

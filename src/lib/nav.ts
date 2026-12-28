@@ -253,7 +253,7 @@ export const viewTitles: Record<ViewKey, string> = {
       "supervisor.time-monitor": "My Interns",
   "supervisor.time-clock": "Time Clock",
         "supervisor.requests": "Student Requests",
-  "supervisor.forms": "Assigned Forms",
+  "supervisor.forms": "Forms",
   "supervisor.form-view": "View Form",
   "supervisor.profile": "My Profile",
   "coordinator.dashboard": "Dashboard",

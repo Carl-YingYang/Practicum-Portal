@@ -550,7 +550,7 @@ function InfoField({
         value={effective}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="flex-1 border-b border-dashed border-border bg-transparent pb-0.5 text-[13px] text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none"
+        className="min-w-0 flex-1 border-b border-dashed border-border bg-transparent pb-0.5 text-[13px] text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none"
       />
     </div>
   );
