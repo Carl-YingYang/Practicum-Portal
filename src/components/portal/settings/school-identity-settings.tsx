@@ -3,6 +3,7 @@ import * as React from "react";
 import { flushChanges } from "@/client/portal-client";
 import { useAppStore } from "@/store/use-app-store";
 import { PageHeader } from "@/components/portal/layout/page-header";
+import { registerNavigationGuard } from "@/client/navigation-guard";
 import { SectionCard } from "@/components/portal/shared/section-card";
 import { ActionBar } from "@/components/portal/shared/action-bar";
 import {
@@ -81,17 +82,22 @@ export function SchoolIdentitySettings() {
   React.useEffect(() => {
     setDraft(schoolIdentity);
   }, [schoolIdentity]);
+  // Latest draft for the leave-page guard without re-registering it.
+  const draftRef = React.useRef(draft);
+  draftRef.current = draft;
+  const dirtyRef = React.useRef(dirty);
+  dirtyRef.current = dirty;
   const set = <K extends keyof SchoolIdentity>(k: K, v: SchoolIdentity[K]) => {
     setDraft((d) => ({ ...d, [k]: v }));
     setErrors((p) => ({ ...p, [k]: "" }));
   };
-  const validate = () => {
+  const validate = (source: SchoolIdentity = draft) => {
     const next: Record<string, string> = {};
-    if (!draft.name.trim()) next.name = "School name is required.";
-    if (!draft.shortName.trim()) next.shortName = "Short name is required.";
-    if (!draft.tagline.trim()) next.tagline = "Tagline is required.";
-    if (draft.themePreset === "custom") {
-      const c = draft.customColors;
+    if (!source.name.trim()) next.name = "School name is required.";
+    if (!source.shortName.trim()) next.shortName = "Short name is required.";
+    if (!source.tagline.trim()) next.tagline = "Tagline is required.";
+    if (source.themePreset === "custom") {
+      const c = source.customColors;
       if (!c || ![c.primary, c.deep, c.light].every(isHexColor)) {
         next.themePreset = "Enter three valid hex colors, for example #003a70.";
       }
@@ -99,11 +105,7 @@ export function SchoolIdentitySettings() {
     setErrors(next);
     return Object.keys(next).length === 0;
   };
-  const handleSave = async () => {
-    if (!validate()) {
-      toast.error("Please fix the highlighted fields.");
-      return;
-    }
+  const saveDraft = async (source: SchoolIdentity) => {
     await runQueuedAction(
       runAction,
       {
@@ -114,25 +116,53 @@ export function SchoolIdentitySettings() {
       },
       () =>
         updateSchoolIdentity({
-      name: draft.name.trim(),
-      shortName: draft.shortName.trim(),
-      tagline: draft.tagline.trim(),
-      address: draft.address.trim(),
-      logoDataUrl: draft.logoDataUrl,
-      bannerDataUrl: draft.bannerDataUrl,
-      themePreset: draft.themePreset,
-      customColors: draft.customColors,
-      accentColor: draft.accentColor,
-      heroImage: draft.heroImage,
-      visibleCards: draft.visibleCards,
-      journalCadence: draft.journalCadence ?? "weekly",
-      courses: (draft.courses ?? []).map((c) => c.trim()).filter(Boolean),
-      sections: (draft.sections ?? []).map((c) => c.trim()).filter(Boolean),
-      defaultSchoolYear: draft.defaultSchoolYear?.trim() ?? "",
-      defaultRequiredHours: draft.defaultRequiredHours ?? 500,
+      name: source.name.trim(),
+      shortName: source.shortName.trim(),
+      tagline: source.tagline.trim(),
+      address: source.address.trim(),
+      logoDataUrl: source.logoDataUrl,
+      bannerDataUrl: source.bannerDataUrl,
+      themePreset: source.themePreset,
+      customColors: source.customColors,
+      accentColor: source.accentColor,
+      heroImage: source.heroImage,
+      visibleCards: source.visibleCards,
+      journalCadence: source.journalCadence ?? "weekly",
+      courses: (source.courses ?? []).map((c) => c.trim()).filter(Boolean),
+      sections: (source.sections ?? []).map((c) => c.trim()).filter(Boolean),
+      defaultSchoolYear: source.defaultSchoolYear?.trim() ?? "",
+      defaultRequiredHours: source.defaultRequiredHours ?? 500,
         }),
     );
   };
+  const handleSave = async () => {
+    if (!validate()) {
+      toast.error("Please fix the highlighted fields.");
+      return;
+    }
+    await saveDraft(draft);
+  };
+  // Leaving the page never loses complete edits: valid drafts save
+  // themselves on navigation, and closing the tab asks for confirmation.
+  React.useEffect(() => {
+    const unregister = registerNavigationGuard(async () => {
+      const source = draftRef.current;
+      if (!dirtyRef.current || !validate(source)) return;
+      await saveDraft(source);
+    });
+    const unload = (e: BeforeUnloadEvent) => {
+      if (dirtyRef.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", unload);
+    return () => {
+      unregister();
+      window.removeEventListener("beforeunload", unload);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const handleReset = async () => {
     // The open AlertDialog already asked; this is the save step.
     await runQueuedAction(
@@ -192,6 +222,7 @@ export function SchoolIdentitySettings() {
         title="School Settings"
         description="Brand every student and supervisor's view with your school's identity and colors."
         breadcrumb="School Settings"
+        showBack
       />
 
       <div className="flex flex-col gap-3 pb-8 lg:grid lg:grid-cols-[1fr_320px] lg:gap-4">

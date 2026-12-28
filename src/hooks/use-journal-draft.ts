@@ -10,6 +10,37 @@ export interface JournalDraftValues {
   learnings: string;
 }
 
+/** Local keepsake of what you typed, so a drop in connection never loses it. */
+function localKey(studentId: string, cadence: string, id?: string) {
+  return `practo:journal-draft:${studentId}:${cadence}:${id ?? "new"}`;
+}
+function readLocal(key: string): JournalDraftValues | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as JournalDraftValues;
+    if (!parsed || typeof parsed !== "object") return null;
+    if (!parsed.tasks && !parsed.learnings) return null;
+    return { date: parsed.date ?? "", tasks: parsed.tasks ?? "", learnings: parsed.learnings ?? "" };
+  } catch {
+    return null;
+  }
+}
+function writeLocal(key: string, values: JournalDraftValues) {
+  try {
+    localStorage.setItem(key, JSON.stringify(values));
+  } catch {
+    /* private mode: the server autosave still protects the text */
+  }
+}
+function clearLocal(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Serial saves retain edits made while a request is pending, and all exits await them. */
 export function useJournalDraft(
   studentId: string,
@@ -28,6 +59,39 @@ export function useJournalDraft(
   const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [recovered, setRecovered] = useState(false);
+  const key = localKey(studentId, cadence, existing?.id);
+  // Recover what you typed the last time, if it never reached the server.
+  useEffect(() => {
+    const local = readLocal(key);
+    if (!local) return;
+    const unchanged =
+      local.tasks === initial.tasks && local.learnings === initial.learnings;
+    if (unchanged) return;
+    const locked =
+      existing && !["draft", "rejected"].includes(existing.status);
+    if (locked) return;
+    latest.current = { ...latest.current, ...local };
+    revision.current += 1;
+    setForm(latest.current);
+    setEdited(true);
+    setRecovered(true);
+    // Adopt the matching server draft, if one exists, so the next save
+    // updates it instead of creating a second journal.
+    if (!existing) {
+      const match = portalStore
+        .getState()
+        .journals.find(
+          (j) =>
+            j.studentId === studentId &&
+            j.cadence === cadence &&
+            ["draft", "rejected"].includes(j.status) &&
+            j.date === local.date,
+        );
+      if (match) draftId.current = match.id;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
   const save = useCallback((): Promise<void> => {
     if (inFlight.current) return inFlight.current;
     const work = async () => {
@@ -65,6 +129,8 @@ export function useJournalDraft(
             });
           await flushChanges();
           savedRevision.current = currentRevision;
+          // The server has the text now — the local keepsake can go.
+          clearLocal(key);
           if (mounted.current) setActiveId(draftId.current);
         } while (savedRevision.current !== revision.current);
         if (mounted.current) setEdited(false);
@@ -94,6 +160,12 @@ export function useJournalDraft(
     setForm(latest.current);
     setEdited(true);
     setError("");
+    writeLocal(key, latest.current);
+  }
+  /** Called after a successful submit: the server has the final text. */
+  function clearLocalDraft() {
+    clearLocal(key);
+    setRecovered(false);
   }
   function reset(values: JournalDraftValues) {
     if (inFlight.current)
@@ -144,5 +216,7 @@ export function useJournalDraft(
     saving,
     error,
     setError,
+    recovered,
+    clearLocalDraft,
   };
 }

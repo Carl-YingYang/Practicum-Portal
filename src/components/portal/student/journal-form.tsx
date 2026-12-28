@@ -66,6 +66,8 @@ export function JournalForm() {
     saving,
     error,
     setError,
+    recovered,
+    clearLocalDraft,
   } = useJournalDraft(student?.id ?? "", cadence, initial, existing);
   const [railOpen, setRailOpen] = React.useState(false),
     [busy, setBusy] = React.useState(false);
@@ -115,8 +117,10 @@ export function JournalForm() {
         await flushChanges();
       },
     });
-    if (ok) state.navigate("student.journals");
-    else setError("Journal not submitted. Use Try again in the message.");
+    if (ok) {
+      clearLocalDraft();
+      state.navigate("student.journals");
+    } else setError("Journal not submitted. Use Try again in the message.");
     setBusy(false);
   }
   async function select(journal: Journal) {
@@ -155,6 +159,7 @@ export function JournalForm() {
       tasks: "",
       learnings: "",
     });
+    clearLocalDraft();
     setRailOpen(false);
     if (state.viewParams.journalId) state.navigate("student.journal-new");
   }
@@ -302,6 +307,12 @@ export function JournalForm() {
               </p>
             )}
           </section>
+          {recovered && (
+            <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+              We restored the text from your last visit — it had not reached
+              the server yet. Nothing was lost.
+            </p>
+          )}
           {error && (
             <p
               role="alert"
