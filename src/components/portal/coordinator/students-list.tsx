@@ -235,9 +235,7 @@ export function StudentsList() {
       csvHeaders,
       rows.map(rowToCsv),
     );
-    toast.success("CSV exported", {
-      description: `${rows.length} student${rows.length === 1 ? "" : "s"} exported to ${file}.`,
-    });
+    runAction({ working: "Preparing your export...", success: "CSV exported.", action: async () => {} });
   };
 
   // 2. Export one CSV per section present in the filtered rows.
@@ -268,9 +266,7 @@ export function StudentsList() {
         );
       }, idx * 350);
     });
-    toast.success(`Exported ${sections.length} section CSVs`, {
-      description: `One file per section: ${sections.map(([s]) => s).join(", ")}.`,
-    });
+    runAction({ working: "Preparing your exports...", success: `Exported ${sections.length} section CSVs.`, action: async () => {} });
   };
 
   // 3. Export only active students (filtered).
@@ -287,9 +283,7 @@ export function StudentsList() {
       csvHeaders,
       active.map(rowToCsv),
     );
-    toast.success("Active students exported", {
-      description: `${active.length} active student${active.length === 1 ? "" : "s"} exported to ${file}.`,
-    });
+    runAction({ working: "Preparing your export...", success: "Active students exported.", action: async () => {} });
   };
 
   // 4. Export only inactive / archived students (filtered).
@@ -306,9 +300,7 @@ export function StudentsList() {
       csvHeaders,
       inactive.map(rowToCsv),
     );
-    toast.success("Inactive / archived students exported", {
-      description: `${inactive.length} archived student${inactive.length === 1 ? "" : "s"} preserved in ${file}.`,
-    });
+    runAction({ working: "Preparing your export...", success: "Inactive / archived students exported.", action: async () => {} });
   };
 
   const columns: Column<Row>[] = [

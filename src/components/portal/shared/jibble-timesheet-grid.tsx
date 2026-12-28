@@ -23,7 +23,10 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { toast } from "sonner";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import type { TimeLog, Role } from "@/lib/types";
@@ -124,7 +127,7 @@ export function JibbleTimesheetGrid({
   );
   const [selectedDay, setSelectedDay] = React.useState<Date | null>(null);
   const [addOpen, setAddOpen] = React.useState(false);
-
+  const runAction = useActionRunner();
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const monthLabel = cursor.toLocaleDateString("en-US", {
@@ -177,7 +180,7 @@ export function JibbleTimesheetGrid({
       })
       .sort((a, b) => a.clockInAt.localeCompare(b.clockInAt));
     if (monthSessions.length === 0) {
-      toast.error("No sessions to export for this month.");
+      runAction({ working: "Preparing your export...", success: "Nothing to export for this month.", action: async () => {} });
       return;
     }
     const headers = ["Date", "Day", "Clock In", "Clock Out", "Duration", "Note"];
@@ -216,9 +219,7 @@ export function JibbleTimesheetGrid({
       new Blob([out], { type: "application/octet-stream" }),
       `timesheet-${year}-${String(month + 1).padStart(2, "0")}.xlsx`,
     );
-    toast.success(`Exported ${monthSessions.length} session${monthSessions.length === 1 ? "" : "s"}`, {
-      description: monthLabel,
-    });
+    runAction({ working: "Preparing your export...", success: `Exported ${monthSessions.length} session${monthSessions.length === 1 ? "" : "s"}.`, action: async () => {} });
   };
 
   const canMutate = !!ownerUserId && !!ownerRole;
@@ -512,9 +513,25 @@ function DayDetailDialog({
 
   const totalMs = sessions.reduce((sum, s) => sum + (s.durationMs ?? 0), 0);
 
+  const runAction = useActionRunner();
   const handleDelete = (id: string) => {
-    deleteTimeLog(id);
-    toast.success("Session deleted");
+    void runQueuedAction(
+      runAction,
+      {
+        confirm: {
+          title: "Delete this entry?",
+          description:
+            "This permanently removes the entry and updates the logged hours. This cannot be undone.",
+          confirmLabel: "Delete entry",
+          destructive: true,
+        },
+        working: "Deleting the entry...",
+        success: "Entry deleted.",
+        errorHint:
+          "Nothing was deleted yet. Check your connection and try again.",
+      },
+      () => deleteTimeLog(id),
+    );
   };
 
   return (
@@ -599,6 +616,7 @@ function AddEntryDialog({
   ownerRole: Role;
 }) {
   const addManualTimeLog = useAppStoreAddManualTimeLog();
+  const runAction = useActionRunner();
   const [date, setDate] = React.useState(dayKey(defaultDate));
   const [clockIn, setClockIn] = React.useState("09:00");
   const [clockOut, setClockOut] = React.useState("17:00");
@@ -616,7 +634,7 @@ function AddEntryDialog({
     }
   }, [open, defaultDate]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!date || !clockIn || !clockOut) {
       setError("Please fill in date, clock-in, and clock-out times.");
       return;
@@ -631,17 +649,27 @@ function AddEntryDialog({
       setError("Clock-out must be after clock-in.");
       return;
     }
-    try { addManualTimeLog({
-      userId: ownerUserId,
-      role: ownerRole,
-      clockInAt: inD.toISOString(),
-      clockOutAt: outD.toISOString(),
-      note: note.trim() || undefined,
-    });
-    } catch (error) { setError(error instanceof Error ? error.message : "Could not add this entry."); return; }
-    toast.success("Manual entry added", {
-      description: `${formatHours(outD.getTime() - inD.getTime())} on ${date}`,
-    });
+    const ok = await runQueuedAction(
+      runAction,
+      {
+        working: "Adding the manual entry...",
+        success: "Manual entry added.",
+        errorHint:
+          "The entry was not saved. Check the times, then try again.",
+      },
+      () =>
+        addManualTimeLog({
+          userId: ownerUserId,
+          role: ownerRole,
+          clockInAt: inD.toISOString(),
+          clockOutAt: outD.toISOString(),
+          note: note.trim() || undefined,
+        }),
+    );
+    if (!ok) {
+      setError("Entry not added. Use Try again in the message.");
+      return;
+    }
     onOpenChange(false);
   };
 

@@ -48,7 +48,43 @@ const VIEW = {
   const dir = `docs/screenshots/responsive/${phase}`;
   fs.mkdirSync(dir, { recursive: true });
   let overflowCount = 0;
+  let clippedCount = 0;
   const findings = [];
+
+  // Fixture: a very long name + long email, so lists and cards are tested
+  // against realistic worst-case content (E3).
+  if (phase === "after") {
+    await page.goto(app.baseURL);
+    await page.waitForTimeout(400);
+    await page.evaluate(async () => {
+      const session = await (await fetch("/api/auth/session")).json();
+      const actor = session.demoAccounts.find((u) => u.role === "coordinator");
+      await fetch("/api/auth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: actor.id }),
+      });
+      const longName =
+        "Maria Consuelo de los Angeles-Maximiliana van der Berg y Santos-Reyes III";
+      const longEmail = "maria.consuelo.delosangeles.maximiliana.vandenberg@university registrar-office.example-long-domain.edu.ph";
+      await fetch("/api/portal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "createStudent",
+          args: [{
+            studentNumber: "2026-00099",
+            name: longName,
+            email: longEmail,
+            course: "BS Information Technology",
+            requiredHours: 500,
+          }],
+          ids: [globalThis.crypto.randomUUID(), globalThis.crypto.randomUUID()],
+          requestId: globalThis.crypto.randomUUID(),
+        }),
+      });
+    }).catch(() => {});
+  }
 
   for (const role of Object.keys(SCREENS)) {
     await page.goto(app.baseURL);
@@ -82,6 +118,34 @@ const VIEW = {
           overflowCount++;
           findings.push(`${role}/${screen}@${width}px overflow=${overflow}px`);
         }
+        // Clipped / cut-off elements (E3): anything extending past the
+        // viewport that the page cannot scroll to (fixed-width offenders).
+        if (width === 320 || width === 390) {
+          const clipped = await page.evaluate(() => {
+            const vw = document.documentElement.clientWidth;
+            const offenders = [];
+            for (const el of document.querySelectorAll("button, a, input, select, [role=\"button\"], td, th")) {
+              const rect = el.getBoundingClientRect();
+              if (rect.width === 0 || rect.height === 0) continue;
+              if (rect.right > vw + 2 && rect.left < vw) {
+                const style = getComputedStyle(el.parentElement ?? el);
+                offenders.push(
+                  `${el.tagName}.${String(el.className).slice(0, 40)} right=${Math.round(rect.right)}`,
+                );
+              }
+              if (rect.left < -2 && rect.right > 0) {
+                offenders.push(
+                  `${el.tagName}.${String(el.className).slice(0, 40)} left=${Math.round(rect.left)}`,
+                );
+              }
+            }
+            return offenders.slice(0, 8);
+          });
+          if (clipped.length) {
+            clippedCount += clipped.length;
+            findings.push(`${role}/${screen}@${width}px clipped: ${clipped.join(" | ")}`);
+          }
+        }
         if (width === 320) {
           await page.screenshot({ path: `${dir}/${role}-${screen}-320.jpg`, type: "jpeg", quality: 45, fullPage: false });
         }
@@ -102,7 +166,9 @@ const VIEW = {
     }
   }
 
-  console.log(`${phase.toUpperCase()}: ${overflowCount} overflowing view(s)`);
+  console.log(
+    `${phase.toUpperCase()}: ${overflowCount} overflowing view(s), ${clippedCount} clipped control(s)`,
+  );
   for (const f of findings) console.log("  -", f);
   fs.writeFileSync(`tests/results/responsive-${phase}.txt`, findings.join("\n") || "none");
   await browser.close();

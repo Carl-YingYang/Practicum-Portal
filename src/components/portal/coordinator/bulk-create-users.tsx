@@ -41,6 +41,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import { toast } from "sonner";
 import { exportToCsv } from "@/lib/csv-export";
 
@@ -325,6 +326,7 @@ export function BulkCreateUsers() {
   const [phase, setPhase] = React.useState<"input" | "results">("input");
   const [created, setCreated] = React.useState<CreatedAccount[]>([]);
   const [creating, setCreating] = React.useState(false);
+  const runAction = useActionRunner();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   // ---- manual entry state ----
@@ -539,9 +541,11 @@ export function BulkCreateUsers() {
         await flushChanges();
         setCreated(results);
         setPhase("results");
-        toast.success(`Created ${results.length} users`, {
-          description: "Credentials are shown once — export them now.",
-        });
+        runAction({
+      working: "Creating the accounts...",
+      success: `Created ${results.length} user${results.length === 1 ? "" : "s"}. Details below.`,
+      action: async () => {},
+    });
       }
       if (skipped.length)
         toast.info(

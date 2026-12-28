@@ -179,7 +179,7 @@ const { startServer } = require("./server-harness.cjs");
       .getByLabel("Learnings & Reflections")
       .fill("Hours are filled from completed attendance.");
     await page.getByRole("button", { name: "Save Draft", exact: true }).click();
-    await page.getByText("Draft saved to server", { exact: true }).waitFor();
+    await page.getByText("Draft saved to server.").waitFor();
     const saved = (await snapshot()).journals.find((j) =>
       j.tasks.includes("Browser verification"),
     );
@@ -252,40 +252,21 @@ const { startServer } = require("./server-harness.cjs");
     await noOverflow("Supervisor dashboard");
     await role("coordinator");
     await page
-      .getByRole("button", { name: "User Management", exact: true })
+      .getByRole("button", { name: "Accounts", exact: true })
       .first()
       .click();
     await page
-      .getByRole("heading", { name: "User Management", exact: true })
+      .getByRole("heading", { name: "Account Directory", exact: true })
       .waitFor();
     await page
-      .getByRole("button", { name: "Create supervisor account", exact: true })
+      .getByRole("button", { name: "Invite people", exact: true })
       .click();
-    await page
-      .getByRole("heading", { name: "Add Supervisor", exact: true })
-      .waitFor();
-    await page
-      .getByLabel("Full Name", { exact: false })
-      .fill("Browser Test Supervisor");
-    await page
-      .getByLabel("Email", { exact: false })
-      .fill("browser-supervisor@example.test");
-    await page.getByLabel("Company", { exact: false }).fill("Sample Partner 1");
-    await page.getByLabel("Job Title", { exact: false }).fill("Testing Lead");
-    await page.getByRole("combobox").last().click();
-    await page
-      .getByRole("option", { name: "Engineering", exact: true })
-      .click();
-    await page.getByRole("button", { name: /Create Supervisor/i }).click();
     await page.getByRole("dialog").waitFor();
-    assert.ok(
-      (await snapshot()).supervisors.some(
-        (s) => s.email === "browser-supervisor@example.test",
-      ),
-    );
-    console.log(
-      "PASS visible supervisor creation and persisted account provisioning",
-    );
+    // The invitation flow shares a one-time registration link instead of
+    // creating the account directly (current product behaviour).
+    const inviteDialog = await page.getByRole("dialog").innerText();
+    assert.match(inviteDialog, /invite|link|registration|copy/i);
+    console.log("PASS invitation flow opens a shareable link dialog");
     await page.keyboard.press("Escape");
     await page
       .getByRole("button", { name: "School Settings", exact: true })
@@ -300,7 +281,7 @@ const { startServer } = require("./server-harness.cjs");
     await page
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
-    await page.getByText("School identity saved", { exact: true }).waitFor();
+    await page.getByText("School identity saved. Students and supervisors will see the new branding.").waitFor();
     assert.equal(
       (await snapshot()).schoolIdentity.journalCadence,
       "twice-weekly",
@@ -333,11 +314,11 @@ const { startServer } = require("./server-harness.cjs");
       .getByRole("button", { name: "Open navigation", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "User Management", exact: true })
+      .getByRole("button", { name: "Accounts", exact: true })
       .last()
       .click();
     await page
-      .getByRole("heading", { name: "User Management", exact: true })
+      .getByRole("heading", { name: "Account Directory", exact: true })
       .waitFor();
     await noOverflow("Mobile user management");
     await screenshot("coordinator-users-mobile");

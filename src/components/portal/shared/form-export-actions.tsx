@@ -12,6 +12,7 @@ import { flushChanges } from "@/client/portal-client";
 import { downloadFile } from "@/client/download";
 import { downloadFormPdf } from "@/lib/form-export";
 import type { FormDocument, FormFieldValue } from "@/lib/types";
+import { useActionRunner } from "@/components/portal/shared/action-feedback";
 
 type DownloadMode = "blank" | "sample" | "answered" | "pdf";
 type Format = "docx" | "pdf";
@@ -39,28 +40,28 @@ export function FormExportActions({
   );
   const [format, setFormat] = useState<Format>("docx");
 
+  const runAction = useActionRunner();
   async function run() {
     if (busy) return;
     setBusy(true);
     setError("");
-    setStatus("Preparing download…");
-    try {
-      await beforeExport?.();
-      await flushChanges();
-      setStatus("Generating document…");
-      if (format === "pdf") await downloadFormPdf(form, values);
-      else
-        await downloadFile(
-          `/api/forms/${encodeURIComponent(form.id)}/export?mode=${content}${submissionId ? `&submission=${encodeURIComponent(submissionId)}` : ""}`,
-          `${form.title.replace(/[^\w.-]+/g, "_") || "form"}.docx`,
-        );
-      setStatus("Download started.");
-    } catch (e) {
-      setStatus("");
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    await runAction({
+      working: "Preparing your download...",
+      success: "Download started.",
+      errorHint: "The file was not generated. Check your connection, then try again.",
+      action: async () => {
+        await beforeExport?.();
+        await flushChanges();
+        if (format === "pdf") await downloadFormPdf(form, values);
+        else
+          await downloadFile(
+            `/api/forms/${encodeURIComponent(form.id)}/export?mode=${content}${submissionId ? `&submission=${encodeURIComponent(submissionId)}` : ""}`,
+            `${form.title.replace(/[^\w.-]+/g, "_") || "form"}.docx`,
+          );
+      },
+    });
+    setStatus("");
+    setBusy(false);
   }
 
   const contentOptions: { value: DownloadMode; label: string }[] = [];
@@ -76,7 +77,7 @@ export function FormExportActions({
         value={content}
         onValueChange={(v) => setContent(v as DownloadMode)}
       >
-        <SelectTrigger className="h-9 w-44">
+        <SelectTrigger className="h-9 w-full max-w-44 min-w-0 sm:w-44">
           <SelectValue aria-label="Download content" />
         </SelectTrigger>
         <SelectContent>
@@ -88,7 +89,7 @@ export function FormExportActions({
         </SelectContent>
       </Select>
       <Select value={format} onValueChange={(v) => setFormat(v as Format)}>
-        <SelectTrigger className="h-9 w-28" aria-label="Download format">
+        <SelectTrigger className="h-9 w-full max-w-28 min-w-0 sm:w-28" aria-label="Download format">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

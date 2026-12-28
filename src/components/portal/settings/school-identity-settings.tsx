@@ -148,46 +148,42 @@ export function SchoolIdentitySettings() {
   };
   const handleLogoUpload = async (file: File) => {
     setBusy("logo");
-    try {
-      const out = await resizeAndCompress(file, {
-        maxDim: LOGO_MAX,
-        quality: 0.92,
-        mime: "image/png",
-        maxBytes: LOGO_MAX_BYTES,
-        square: true,
-      });
-      set("logoDataUrl", out.dataUrl);
-      toast.success("Logo ready", {
-        description: `${out.width}×${out.height} · ${formatBytes(out.bytes)}`,
-      });
-    } catch (e) {
-      toast.error("Logo upload failed", {
-        description: e instanceof Error ? e.message : "Unknown error.",
-      });
-    } finally {
-      setBusy(null);
-    }
+    const out = await runAction({
+      working: "Processing your logo...",
+      success: "Logo ready.",
+      errorHint: "The logo was not changed. Use a smaller image and try again.",
+      action: async () => {
+        const processed = await resizeAndCompress(file, {
+          maxDim: LOGO_MAX,
+          quality: 0.92,
+          mime: "image/png",
+          maxBytes: LOGO_MAX_BYTES,
+          square: true,
+        });
+        set("logoDataUrl", processed.dataUrl);
+      },
+    });
+    if (!out) toast.error("Logo upload failed");
+    setBusy(null);
   };
   const handleHeroUpload = async (file: File) => {
     setBusy("hero");
-    try {
-      const out = await resizeAndCompress(file, {
-        maxDim: HERO_MAX_DIM,
-        quality: 0.82,
-        mime: "image/jpeg",
-        maxBytes: HERO_MAX_BYTES,
-      });
-      set("heroImage", out.dataUrl);
-      toast.success("Hero image ready", {
-        description: `${out.width}×${out.height} · ${formatBytes(out.bytes)}`,
-      });
-    } catch (e) {
-      toast.error("Hero image upload failed", {
-        description: e instanceof Error ? e.message : "Unknown error.",
-      });
-    } finally {
-      setBusy(null);
-    }
+    const out = await runAction({
+      working: "Processing your banner image...",
+      success: "Banner image ready.",
+      errorHint: "The banner was not changed. Use a smaller image and try again.",
+      action: async () => {
+        const processed = await resizeAndCompress(file, {
+          maxDim: HERO_MAX_DIM,
+          quality: 0.82,
+          mime: "image/jpeg",
+          maxBytes: HERO_MAX_BYTES,
+        });
+        set("heroImage", processed.dataUrl);
+      },
+    });
+    if (!out) toast.error("Hero image upload failed");
+    setBusy(null);
   };
   const themeColors = resolveSchoolTheme(draft);
   return (
