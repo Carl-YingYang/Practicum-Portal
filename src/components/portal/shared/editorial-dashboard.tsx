@@ -18,6 +18,7 @@ import {
 } from "@/lib/selectors";
 import { ROLE_LABELS, type Role, type ViewKey } from "@/lib/types";
 import { SchoolIdentityModal } from "./school-identity-modal";
+import { FirstUseChecklist } from "./first-use-checklist";
 
 export function EditorialDashboard({ role }: { role: Role }) {
   const state = useAppStore();
@@ -280,6 +281,7 @@ export function EditorialDashboard({ role }: { role: Role }) {
           </div>
         )}
       </section>
+      <FirstUseChecklist role={role} />
       <div className="grid border-y border-border sm:grid-cols-3">
         {stats.map((s) => (
           <div
