@@ -36,10 +36,29 @@ export function EditorialDashboard({ role }: { role: Role }) {
   } = state;
   const [now, setNow] = useState(() => Date.now());
   const [schoolOpen, setSchoolOpen] = useState(false);
+  const [linkRequests, setLinkRequests] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  // Supervisors: number of students waiting to be accepted/declined.
+  useEffect(() => {
+    if (role !== "supervisor") return;
+    let alive = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/link-requests", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (alive) setLinkRequests((payload.requests ?? []).length);
+      } catch {
+        // The task card simply does not appear when the request fails.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [role]);
   if (!user) return null;
   const student = students.find((s) => s.id === user.studentId);
   const cohort = students.filter((s) =>
@@ -109,80 +128,106 @@ export function EditorialDashboard({ role }: { role: Role }) {
             detail: "from completed attendance",
           },
         ];
-  const actionView: ViewKey =
-    role === "student"
-      ? "student.journal-new"
-      : role === "supervisor"
-        ? "supervisor.journals"
-        : "coordinator.students";
-  const actionText =
-    role === "student"
-      ? "Write a journal"
-      : role === "supervisor"
-        ? "Review journals"
-        : "Manage students";
-  const queues: {
+  // ------------------------------------------------------------------
+  // "What do I do now?" — the role's pending tasks, one button each.
+  // ------------------------------------------------------------------
+  const unassignedStudents = students.filter((s) => !s.supervisorId);
+  const pendingAccounts = [
+    ...students,
+    ...state.supervisors,
+    ...state.coordinators,
+  ].filter((a) => a.accountStatus === "pending").length;
+  const missingForms = formAssignments.filter(
+    (a) =>
+      !a.retired &&
+      !formSubmissions.some(
+        (s) =>
+          s.assignmentId === a.id &&
+          ["submitted", "under_review", "approved"].includes(s.status),
+      ),
+  ).length;
+  const internsNeedingEval = cohort.filter(
+    (s) => !myEvals.some((e) => e.studentId === s.id),
+  ).length;
+  const tasks: {
     label: string;
     detail: string;
     view: ViewKey;
-    params?: { journalId?: string; formId?: string };
-  }[] =
-    role === "student"
-      ? [
-          ...revisions.map((j) => ({
-            label: "Revise your journal",
-            detail: j.rejectionReason || j.date,
-            view: "student.journal-new" as ViewKey,
-            params: { journalId: j.id },
-          })),
-          ...outstandingForms.map(({ form, assignment }) => ({
-            label: form.title,
-            detail: assignment.dueDate
-              ? `${Date.parse(assignment.dueDate) < now ? "Overdue" : "Due"} ${assignment.dueDate.slice(0, 10)}`
-              : "Ready to complete",
-            view: "student.form-view" as ViewKey,
-            params: { formId: form.id },
-          })),
-          ...myJournals
-            .filter((j) => j.status === "draft")
-            .slice(0, 2)
-            .map((j) => ({
-              label: "Continue saved draft",
-              detail: j.tasks || j.date,
-              view: "student.journal-new" as ViewKey,
-              params: { journalId: j.id },
-            })),
-        ]
-      : role === "supervisor"
-        ? [
-            {
-              label: `${pending.length} journals await review`,
-              detail: "Feedback helps your interns move forward.",
-              view: "supervisor.journals",
-            },
-            {
-              label: `${cohort.filter((s) => !myEvals.some((e) => e.studentId === s.id)).length} interns need an evaluation`,
-              detail: "Review performance and recommendations.",
-              view: "supervisor.evaluations",
-            },
-            {
-              label: `${outstandingForms.length} shared forms to complete`,
-              detail: "Open your assigned forms.",
-              view: "supervisor.forms",
-            },
-          ]
-        : [
-            {
-              label: `${students.filter((s) => !s.supervisorId).length} students need deployment`,
-              detail: "Assign a company and supervisor.",
-              view: "coordinator.students",
-            },
-            {
-              label: "Accounts & invitations",
-              detail: "Provision access and reset temporary credentials.",
-              view: "coordinator.user-management",
-            },
-          ];
+    params?: Record<string, string>;
+  }[] = [];
+  if (role === "student") {
+    tasks.push({
+      label: session ? "Clock out" : "Clock in",
+      detail: session
+        ? "Your session is running right now."
+        : "Start today's work session.",
+      view: "student.time-clock",
+    });
+    tasks.push({
+      label: "Write your journal",
+      detail: myJournals.some((j) => j.status === "draft")
+        ? "You have a saved draft to continue."
+        : "A short entry for today's work.",
+      view: "student.journal-new",
+    });
+    if (outstandingForms.length)
+      tasks.push({
+        label: "Answer your forms",
+        detail: `${outstandingForms.length} form${outstandingForms.length === 1 ? "" : "s"} waiting for your answers.`,
+        view: "student.forms",
+      });
+    for (const j of revisions.slice(0, 2))
+      tasks.push({
+        label: "Fix your journal",
+        detail: j.rejectionReason || j.date,
+        view: "student.journal-new",
+        params: { journalId: j.id },
+      });
+  } else if (role === "supervisor") {
+    if (linkRequests)
+      tasks.push({
+        label: "Review student requests",
+        detail: `${linkRequests} student${linkRequests === 1 ? "" : "s"} waiting for your answer.`,
+        view: "supervisor.requests",
+      });
+    if (pending.length)
+      tasks.push({
+        label: "Review journals",
+        detail: `${pending.length} journal${pending.length === 1 ? "" : "s"} waiting for your approval.`,
+        view: "supervisor.journals",
+      });
+    if (outstandingForms.length)
+      tasks.push({
+        label: "Answer your forms",
+        detail: `${outstandingForms.length} form${outstandingForms.length === 1 ? "" : "s"} assigned to you.`,
+        view: "supervisor.forms",
+      });
+    if (internsNeedingEval)
+      tasks.push({
+        label: "Write evaluations",
+        detail: `${internsNeedingEval} intern${internsNeedingEval === 1 ? "" : "s"} without one.`,
+        view: "supervisor.evaluations",
+      });
+  } else {
+    if (pendingAccounts)
+      tasks.push({
+        label: "Approve new accounts",
+        detail: `${pendingAccounts} sign-up${pendingAccounts === 1 ? "" : "s"} waiting for your approval.`,
+        view: "coordinator.user-management",
+      });
+    if (unassignedStudents.length)
+      tasks.push({
+        label: "Place students with a supervisor",
+        detail: `${unassignedStudents.length} student${unassignedStudents.length === 1 ? "" : "s"} without one.`,
+        view: "coordinator.students",
+      });
+    if (missingForms)
+      tasks.push({
+        label: "Follow up on forms without answers",
+        detail: `${missingForms} form${missingForms === 1 ? "" : "s"} still waiting.`,
+        view: "coordinator.forms",
+      });
+  }
 
   return (
     <div className="space-y-7">
@@ -204,13 +249,36 @@ export function EditorialDashboard({ role }: { role: Role }) {
               : "A clear view of the work, and what comes next."}
           </p>
         </div>
-        <Button
-          onClick={() => navigate(actionView)}
-          className="shrink-0 self-start sm:self-auto"
-        >
-          {actionText}
-          <ArrowUpRight className="size-4" />
-        </Button>
+      </section>
+      <section className="editorial-sheet">
+        <div className="editorial-section-heading">
+          <h2>What do I do now?</h2>
+          <span>01 / To-do</span>
+        </div>
+        {tasks.length ? (
+          tasks.map((t, i) => (
+            <button
+              key={`${t.label}-${i}`}
+              className="editorial-item"
+              onClick={() => navigate(t.view, t.params)}
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{t.label}</p>
+                <p className="mt-1 truncate text-xs text-muted-foreground">
+                  {t.detail}
+                </p>
+              </div>
+              <ArrowUpRight className="size-4 shrink-0" />
+            </button>
+          ))
+        ) : (
+          <div className="p-6">
+            <p className="text-sm font-medium">You're all caught up.</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              New tasks will appear here.
+            </p>
+          </div>
+        )}
       </section>
       <div className="grid border-y border-border sm:grid-cols-3">
         {stats.map((s) => (
@@ -228,38 +296,6 @@ export function EditorialDashboard({ role }: { role: Role }) {
       </div>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-6">
-          {(role !== "student" || visible?.draftingRoom !== false) && (
-            <section className="editorial-sheet">
-              <div className="editorial-section-heading">
-                <h2>Next in your workspace</h2>
-                <span>01 / Action list</span>
-              </div>
-              {queues.length ? (
-                queues.slice(0, 5).map((q, i) => (
-                  <button
-                    key={`${q.label}-${i}`}
-                    className="editorial-item"
-                    onClick={() => navigate(q.view, q.params)}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium">{q.label}</p>
-                      <p className="mt-1 truncate text-xs text-muted-foreground">
-                        {q.detail}
-                      </p>
-                    </div>
-                    <ArrowUpRight className="size-4 shrink-0" />
-                  </button>
-                ))
-              ) : (
-                <div className="p-6">
-                  <p className="text-sm font-medium">You’re all caught up.</p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Your next assignment will appear here.
-                  </p>
-                </div>
-              )}
-            </section>
-          )}
           {(role !== "student" || visible?.timesheet !== false) && (
             <section className="editorial-sheet">
               <div className="editorial-section-heading">
