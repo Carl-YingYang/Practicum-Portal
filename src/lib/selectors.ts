@@ -756,6 +756,8 @@ export function buildFormAutoFillContext(ctx: {
   supervisorName?: string;
   supervisorTitle?: string;
   requiredHours?: number;
+  /** Real logged work hours (breaks excluded) for "Cumulative No. of Hours". */
+  cumulativeHours?: number;
   term?: string;
   today?: string; // pre-formatted date string
 }): Record<string, string> {
@@ -779,6 +781,21 @@ export function buildFormAutoFillContext(ctx: {
         "name of trainee",
       ],
       value: ctx.studentName ?? "",
+    },
+    {
+      key: "cumulativeHours",
+      fragments: [
+        "cumulative no. of hours",
+        "cumulative number of hours",
+        "total hours rendered",
+        "cumulative hours",
+        "hours rendered",
+        "total hours",
+      ],
+      value:
+        ctx.cumulativeHours !== undefined && ctx.cumulativeHours !== null
+          ? String(ctx.cumulativeHours)
+          : "",
     },
     {
       key: "studentNumber",

@@ -116,12 +116,24 @@ const blockPatch = z
         "supervisorTitle",
         "requiredHours",
         "date",
+        "cumulativeHours",
       ])
       .nullable()
       .transform((value) => value ?? undefined)
       .optional(),
     multiline: z.boolean().optional(),
     required: z.boolean().optional(),
+    options: z.array(z.string().max(500)).max(100).optional(),
+    rows: z.array(z.string().max(500)).max(100).optional(),
+    columns: z.array(z.string().max(500)).max(50).optional(),
+    min: z.number().min(-1000000).max(1000000).optional(),
+    max: z.number().min(-1000000).max(1000000).optional(),
+    step: z.number().min(0.01).max(1000000).optional(),
+    helpText: optionalText,
+    items: z.array(z.string().max(2000)).max(100).optional(),
+    src: z.string().max(1200000).optional(),
+    alignment: z.enum(["left", "center", "right"]).optional(),
+    numeric: z.boolean().optional(),
     scaleLabels: z.array(text).max(10).optional(),
     criteria: z
       .array(
@@ -336,6 +348,10 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
   deleteFormDocument: z.tuple([id]),
   restoreFormDocument: z.tuple([id]),
   purgeFormDocument: z.tuple([id]),
+  setFormBlocks: z.tuple([
+    id,
+    z.array(blockPatch.extend({ id, type: blockType })).max(200),
+  ]),
   replaceFormDraft: z.tuple([
     id,
     z.string().max(500000),

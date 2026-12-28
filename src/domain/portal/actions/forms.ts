@@ -22,7 +22,7 @@ export function createFormsActions(
   uuid: () => string,
 ): Pick<
   AppState,
-  | "editFormBlocks" | "createFormDocument"
+  | "editFormBlocks" | "setFormBlocks" | "createFormDocument"
   | "updateFormMeta"
   | "updateFormBlock"
   | "addFormBlock"
@@ -178,6 +178,8 @@ export function createFormsActions(
       });
       return newId;
     },
+    setFormBlocks: (formId, blocks) =>
+      get().editFormBlocks(formId, () => structuredClone(blocks)),
     publishFormDocument: (id) => {
       const form = get().formDocuments.find((f) => f.id === id);
       if (!form) throw new DomainError("Form not found.");

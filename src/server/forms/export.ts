@@ -156,7 +156,7 @@ function identityFor(
       | {
           name: string; studentNumber: string; course: string; section?: string;
           schoolYear?: string; companyId: string; supervisorId?: string | null;
-          requiredHours: number;
+          requiredHours: number; loggedHours: number;
         }
       | undefined;
     if (!student) return { };
@@ -179,6 +179,7 @@ function identityFor(
       supervisorName: supervisor?.name,
       supervisorTitle: supervisor?.title,
       requiredHours: student.requiredHours,
+      cumulativeHours: student.loggedHours,
     };
   }
   if (actor.role === "supervisor" && actor.supervisorId) {

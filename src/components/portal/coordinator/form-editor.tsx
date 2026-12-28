@@ -58,6 +58,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { FormCodeTab } from "./form-code-tab";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -85,6 +86,24 @@ import {
   X,
   FileText,
   MoreVertical,
+  Type,
+  Hash,
+  CircleDot,
+  ListChecks,
+  Gauge,
+  List,
+  ListOrdered,
+  Image as ImageIcon,
+  Scissors,
+  PanelTop,
+  PanelBottom,
+  CalendarDays,
+  Clock,
+  Square,
+  Play,
+  Undo2,
+  Redo2,
+  Loader2,
 } from "lucide-react";
 import {
   type FormBlock,
@@ -140,9 +159,31 @@ const BLOCK_TYPES: BlockTypeMeta[] = [
     icon: PenLine,
     hint: "Signature line + caption",
   },
+  { type: "short-answer", label: "Short answer", icon: Type, hint: "One-line question" },
+  { type: "long-answer", label: "Long answer", icon: AlignLeft, hint: "Multi-line question" },
+  { type: "number", label: "Number", icon: Hash, hint: "Numeric answer (validated)" },
+  { type: "date", label: "Date", icon: CalendarDays, hint: "Date picker" },
+  { type: "time", label: "Time", icon: Clock, hint: "Time picker" },
+  { type: "multiple-choice", label: "Multiple choice", icon: CircleDot, hint: "Pick exactly one" },
+  { type: "checkboxes", label: "Checkboxes", icon: ListChecks, hint: "Pick any number" },
+  { type: "dropdown", label: "Dropdown", icon: ChevronDown, hint: "Compact picker" },
+  { type: "linear-scale", label: "Linear scale", icon: Gauge, hint: "1..N rating row" },
+  { type: "table", label: "Custom table", icon: Table2, hint: "Rows x columns grid" },
+  { type: "bulleted-list", label: "Bulleted list", icon: List, hint: "Static bullet items" },
+  { type: "numbered-list", label: "Numbered list", icon: ListOrdered, hint: "Static numbered steps" },
+  { type: "image", label: "Image / logo", icon: ImageIcon, hint: "Embedded picture" },
+  { type: "page-break", label: "Page break", icon: Scissors, hint: "New page in print/Word" },
+  { type: "header", label: "Header", icon: PanelTop, hint: "Top banner" },
+  { type: "footer", label: "Footer", icon: PanelBottom, hint: "Bottom banner" },
 ];
 
 export function FormEditor({ formId }: { formId?: string }) {
+  const [editorTab, setEditorTab] = React.useState<"visual" | "code">("visual");
+  const PRINT_SELECTS: [string, "font" | "paper" | "margins", [string, string][]][] = [
+    ["Font", "font", [["default", "Default"], ["serif", "Serif"], ["sans", "Sans"]]],
+    ["Paper", "paper", [["letter", "Letter"], ["a4", "A4"], ["legal", "Legal"]]],
+    ["Margins", "margins", [["narrow", "Narrow"], ["normal", "Normal"], ["wide", "Wide"]]],
+  ];
   const runAction = useActionRunner();
   const { toast } = useToast();
   const { pending, error: actionError, run } = useAsyncAction();
@@ -161,6 +202,7 @@ export function FormEditor({ formId }: { formId?: string }) {
     : liveForm;
   const editorHistory = useFormEditorHistory(form);
   const updateFormMeta = useAppStore((s) => s.updateFormMeta);
+  const setFormBlocks = useAppStore((s) => s.setFormBlocks);
   const updateFormBlock = useAppStore((s) => s.updateFormBlock);
   const addFormBlock = useAppStore((s) => s.addFormBlock);
   const removeFormBlock = useAppStore((s) => s.removeFormBlock);
@@ -284,6 +326,74 @@ export function FormEditor({ formId }: { formId?: string }) {
   return (
     <TooltipProvider delayDuration={250}>
       <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5" role="tablist" aria-label="Editor mode">
+            {(["visual", "code"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={editorTab === t}
+                onClick={() => setEditorTab(t)}
+                className={cn(
+                  "min-h-11 rounded-md px-4 text-[13px] font-medium",
+                  editorTab === t
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted/50 text-foreground hover:bg-muted",
+                )}
+              >
+                {t === "visual" ? "Visual builder" : "Form code"}
+              </button>
+            ))}
+          </div>
+          {editorTab === "visual" && (
+            <details className="rounded-md border border-border bg-card px-3 py-1.5">
+              <summary className="cursor-pointer text-[12.5px] font-medium">Print setup</summary>
+              <div className="mt-2 grid gap-2 sm:grid-cols-4">
+                {PRINT_SELECTS.map(([label, key, opts]) => (
+                  <label key={key} className="text-[12px]">
+                    {label}
+                    <select
+                      value={(form.print?.[key] as string) ?? (key === "margins" ? "normal" : "default")}
+                      onChange={(e) =>
+                        updateFormMeta(form.id, {
+                          print: { ...form.print, [key]: e.target.value } as FormDocument["print"],
+                        })
+                      }
+                      className="mt-0.5 h-10 w-full rounded-md border border-border bg-background px-2 text-[13px]"
+                    >
+                      {opts.map(([v, l]) => (
+                        <option key={v} value={v}>{l}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                <label className="text-[12px]">
+                  Base size (pt)
+                  <input
+                    type="number"
+                    min={8}
+                    max={18}
+                    value={form.print?.size ?? 11}
+                    onChange={(e) =>
+                      updateFormMeta(form.id, {
+                        print: { ...form.print, size: Number(e.target.value) } as FormDocument["print"],
+                      })
+                    }
+                    className="mt-0.5 h-10 w-full rounded-md border border-border bg-background px-2 text-[13px]"
+                  />
+                </label>
+              </div>
+            </details>
+          )}
+        </div>
+        {editorTab === "code" && (
+          <FormCodeTab
+            form={form}
+            onApply={(blocks) => setFormBlocks(form.id, blocks)}
+            className="mx-auto w-full max-w-3xl"
+          />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
@@ -432,7 +542,12 @@ export function FormEditor({ formId }: { formId?: string }) {
               : "Archived form — read only."}
           </p>
         )}
-        <div className="grid min-w-0 gap-3 xl:grid-cols-[180px_minmax(0,1fr)_180px]">
+        <div
+        className={cn(
+          "grid min-w-0 gap-3 xl:grid-cols-[180px_minmax(0,1fr)_180px]",
+          editorTab === "code" && "hidden",
+        )}
+      >
           {/* Left: outline */}
           <aside className="hidden min-w-0 xl:block">
             <SectionCard title="Outline" className="sticky top-36">
@@ -1109,6 +1224,183 @@ function BlockInlineEditor({
             </div>
           </div>
         </div>
+      );
+
+    // --- C: expanded builder editors (shared question shell) ---
+    case "short-answer":
+    case "long-answer":
+    case "number":
+    case "date":
+    case "time":
+    case "multiple-choice":
+    case "checkboxes":
+    case "dropdown":
+    case "linear-scale":
+    case "table": {
+      const needsOptions = ["multiple-choice", "checkboxes", "dropdown"].includes(block.type);
+      const needsScale = block.type === "linear-scale";
+      const needsRows = block.type === "table";
+      const needsItems = ["bulleted-list", "numbered-list"].includes(block.type);
+      return (
+        <div className="space-y-2">
+          <Input
+            value={block.label ?? ""}
+            onChange={(e) => onChange({ label: e.target.value })}
+            placeholder="Question label"
+            className="h-9 border-0 bg-transparent px-0 focus-visible:ring-0"
+          />
+          <Input
+            value={block.helpText ?? ""}
+            onChange={(e) => onChange({ helpText: e.target.value })}
+            placeholder="Help text (optional)"
+            className="h-8 border-0 bg-transparent px-0 text-[12px] text-muted-foreground focus-visible:ring-0"
+          />
+          <div className="flex flex-wrap items-center gap-3 text-[12px]">
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={!!block.required}
+                onChange={(e) => onChange({ required: e.target.checked })}
+                className="size-4"
+              />
+              Required
+            </label>
+            {(block.type === "number" || needsScale) && (
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={!!block.numeric}
+                  onChange={(e) => onChange({ numeric: e.target.checked })}
+                  className="size-4"
+                />
+                Must be a number
+              </label>
+            )}
+          </div>
+          {needsOptions && (
+            <Textarea
+              rows={3}
+              value={(block.options ?? []).join("\n")}
+              onChange={(e) =>
+                onChange({ options: e.target.value.split("\n").map((x) => x.trimStart()).filter(Boolean) })
+              }
+              placeholder="One option per line"
+              className="border-0 bg-muted/30 px-2 text-[12.5px] focus-visible:ring-0"
+            />
+          )}
+          {needsScale && (
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <label className="flex items-center gap-1">
+                Min
+                <input
+                  type="number"
+                  value={block.min ?? 1}
+                  onChange={(e) => onChange({ min: Number(e.target.value) })}
+                  className="h-8 w-16 rounded-md border border-border bg-background px-2"
+                />
+              </label>
+              <label className="flex items-center gap-1">
+                Max
+                <input
+                  type="number"
+                  value={block.max ?? 5}
+                  onChange={(e) => onChange({ max: Number(e.target.value) })}
+                  className="h-8 w-16 rounded-md border border-border bg-background px-2"
+                />
+              </label>
+              <label className="flex items-center gap-1">
+                Step
+                <input
+                  type="number"
+                  step="0.5"
+                  value={block.step ?? 1}
+                  onChange={(e) => onChange({ step: Number(e.target.value) })}
+                  className="h-8 w-16 rounded-md border border-border bg-background px-2"
+                />
+              </label>
+            </div>
+          )}
+          {needsRows && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Textarea
+                rows={3}
+                value={(block.rows ?? []).join("\n")}
+                onChange={(e) => onChange({ rows: e.target.value.split("\n").map((x) => x.trimStart()).filter(Boolean) })}
+                placeholder="Rows (one per line)"
+                className="border-0 bg-muted/30 px-2 text-[12.5px] focus-visible:ring-0"
+              />
+              <Textarea
+                rows={3}
+                value={(block.columns ?? []).join("\n")}
+                onChange={(e) => onChange({ columns: e.target.value.split("\n").map((x) => x.trimStart()).filter(Boolean) })}
+                placeholder="Columns (one per line)"
+                className="border-0 bg-muted/30 px-2 text-[12.5px] focus-visible:ring-0"
+              />
+            </div>
+          )}
+          {needsItems && (
+            <Textarea
+              rows={4}
+              value={(block.items ?? []).join("\n")}
+              onChange={(e) => onChange({ items: e.target.value.split("\n").filter((x) => x.trim()) })}
+              placeholder="One item per line"
+              className="border-0 bg-muted/30 px-2 text-[12.5px] focus-visible:ring-0"
+            />
+          )}
+        </div>
+      );
+    }
+
+    case "image": {
+      return (
+        <div className="space-y-2">
+          <label className="flex cursor-pointer items-center gap-2 text-[12.5px]">
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (file.size > 900_000) {
+                  alert("Please use an image under 900 KB.");
+                  return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => onChange({ src: String(reader.result) });
+                reader.readAsDataURL(file);
+              }}
+            />
+            <span className="rounded-md border border-border bg-muted/40 px-3 py-2">
+              {block.src ? "Replace image" : "Upload image (max 900 KB)"}
+            </span>
+          </label>
+          <Input
+            value={block.caption ?? ""}
+            onChange={(e) => onChange({ caption: e.target.value })}
+            placeholder="Caption (optional)"
+            className="h-8 border-0 bg-transparent px-0 text-[12px] text-muted-foreground focus-visible:ring-0"
+          />
+        </div>
+      );
+    }
+
+    case "page-break":
+      return (
+        <p className="text-[12px] text-muted-foreground">
+          Starts a new page in the printed and Word versions.
+        </p>
+      );
+
+    case "header":
+    case "footer":
+      return (
+        <Input
+          value={block.text ?? ""}
+          onChange={(e) => onChange({ text: e.target.value })}
+          placeholder={block.type === "header" ? "Header text" : "Footer text"}
+          className="h-9 border-0 bg-transparent px-0 focus-visible:ring-0"
+        />
       );
 
     default:

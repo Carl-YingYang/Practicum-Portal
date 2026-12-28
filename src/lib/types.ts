@@ -686,7 +686,24 @@ export type FormBlockType =
   | "info-field"
   | "fill-in"
   | "rating-table"
-  | "signature";
+  | "signature"
+  // C: expanded builder block types
+  | "short-answer"
+  | "long-answer"
+  | "number"
+  | "date"
+  | "time"
+  | "multiple-choice"
+  | "checkboxes"
+  | "dropdown"
+  | "linear-scale"
+  | "table"
+  | "bulleted-list"
+  | "numbered-list"
+  | "image"
+  | "page-break"
+  | "header"
+  | "footer";
 export interface FormRatingCriterion {
   role?: "criterion" | "heading";
   id: string;
@@ -710,7 +727,9 @@ export type FormAutoFillKey =
   | "supervisorName"
   | "supervisorTitle"
   | "requiredHours"
-  | "date";
+  | "date"
+  /** The student's real logged hours (work time, breaks excluded). */
+  | "cumulativeHours";
 
 export interface FormBlock {
   showIf?: { blockId: string; equals: string } | null;
@@ -742,6 +761,29 @@ export interface FormBlock {
   summaryMode?: "none" | "total" | "average";
   /** signature: caption under the line (e.g. "Signature over Printed Name") */
   caption?: string;
+  // --- C: expanded builder fields ---
+  /** choice blocks: the options a respondent picks from */
+  options?: string[];
+  /** table blocks: row labels (and column labels via `columns`) */
+  rows?: string[];
+  columns?: string[];
+  /** linear-scale bounds */
+  min?: number;
+  max?: number;
+  step?: number;
+  /** help text under the question label */
+  helpText?: string;
+  /** static list items for bulleted/numbered lists */
+  items?: string[];
+  /** image/logo block: data URL (stored with the form) */
+  src?: string;
+  /** heading/list alignment */
+  alignment?: "left" | "center" | "right";
+  /** values must be a valid number (e.g. "Week #" fields) */
+  numeric?: boolean;
+  /** table answers: Record<row, Record<column, string>> */
+  tableValues?: Record<string, Record<string, string>>;
+
 }
 export type FormStatus = "draft" | "published" | "archived";
 export type FormCategory =
@@ -781,6 +823,14 @@ export interface FormDocument {
   draftBlocks?: FormBlock[];
   draftDirty?: boolean;
   draftUpdatedAt?: string;
+
+  /** C2: per-form print/paper settings honoured by preview, print and Word. */
+  print?: {
+    font?: "default" | "serif" | "sans";
+    size?: number;
+    paper?: "letter" | "a4" | "legal";
+    margins?: "narrow" | "normal" | "wide";
+  };
 
 }
 export const FORM_CATEGORY_LABELS: Record<FormCategory, string> = {

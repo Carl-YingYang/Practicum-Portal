@@ -83,6 +83,7 @@ export const mutationNames = [
   "restoreFormDocument",
   "purgeFormDocument",
   "replaceFormDraft",
+  "setFormBlocks",
   "duplicateFormDocument",
   "assignForm",
   "unassignForm",

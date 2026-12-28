@@ -124,6 +124,7 @@ export function StudentFormWorkspace({
         : undefined,
       supervisorName: supervisor?.name,
       supervisorTitle: supervisor?.title,
+      cumulativeHours: student?.loggedHours,
       term: context?.cycle || currentAcademicTerm(),
     });
   }, [

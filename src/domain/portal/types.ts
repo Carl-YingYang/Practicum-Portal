@@ -358,7 +358,7 @@ export interface AppState {
   }) => string;
   updateFormMeta: (
     id: string,
-    input: Partial<Pick<FormDocument, "title" | "description" | "category">>,
+    input: Partial<Pick<FormDocument, "title" | "description" | "category" | "print">>,
   ) => void;
   updateFormBlock: (
     formId: string,
@@ -383,6 +383,8 @@ export interface AppState {
     formId: string,
     mutate: (blocks: FormBlock[]) => FormBlock[],
   ) => void;
+  /** C4: replace all blocks (visual builder / form-code tab). Draft-aware. */
+  setFormBlocks: (formId: string, blocks: FormBlock[]) => void;
   publishFormDocument: (id: string) => void;
   /** Coordinator: ask a respondent to redo a submitted response after a form update. */
   askToRedo: (submissionId: string) => void;

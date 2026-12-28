@@ -466,6 +466,7 @@ export function authorizeCommand(
     ]);
   if (
     [
+      "setFormBlocks",
       "updateFormMeta",
       "updateFormBlock",
       "addFormBlock",
@@ -493,6 +494,7 @@ export function authorizeCommand(
       "moveFormBlock",
       "reorderFormBlocks",
       "duplicateFormBlock",
+      "setFormBlocks",
       "replaceFormDraft",
     ].includes(action) &&
     exists(data.formDocuments, a[0]).status === "archived"

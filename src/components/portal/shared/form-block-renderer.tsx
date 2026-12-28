@@ -167,6 +167,313 @@ export function FormBlockRenderer({
         />
       );
 
+    // ---------- C: expanded builder block types ----------
+    case "short-answer":
+    case "number":
+    case "date":
+    case "time": {
+      const inputType =
+        block.type === "number" ? "number" : block.type === "date" ? "date" : block.type === "time" ? "time" : "text";
+      return (
+        <div className={cn("space-y-1", className)}>
+          <label className="text-[13px] font-medium text-foreground">
+            {block.label || "Question"}
+            {block.required ?? block.type === "short-answer" ? (
+              <span className="ml-1 text-destructive">*</span>
+            ) : null}
+          </label>
+          {block.helpText ? (
+            <p className="text-[12px] text-muted-foreground">{block.helpText}</p>
+          ) : null}
+          <input
+            type={inputType}
+            disabled={!interactive}
+            min={block.type === "number" ? block.min : undefined}
+            max={block.type === "number" ? block.max : undefined}
+            step={block.type === "number" ? block.step : undefined}
+            placeholder={block.placeholder || (block.type === "number" ? "0" : "")}
+            value={(typeof value === "string" ? value : "") || ""}
+            onChange={(e) => onValueChange?.(block.id, e.target.value)}
+            className="h-10 w-full max-w-md rounded-md border border-border bg-background px-3 text-[14px] disabled:bg-muted/30"
+          />
+        </div>
+      );
+    }
+
+    case "long-answer":
+      return (
+        <div className={cn("space-y-1", className)}>
+          <label className="text-[13px] font-medium text-foreground">
+            {block.label || "Question"}
+            <span className="ml-1 text-destructive">*</span>
+          </label>
+          {block.helpText ? (
+            <p className="text-[12px] text-muted-foreground">{block.helpText}</p>
+          ) : null}
+          <textarea
+            rows={4}
+            disabled={!interactive}
+            placeholder={block.placeholder || "Long answer"}
+            value={(typeof value === "string" ? value : "") || ""}
+            onChange={(e) => onValueChange?.(block.id, e.target.value)}
+            className="w-full rounded-md border border-border bg-background p-3 text-[14px] disabled:bg-muted/30"
+          />
+        </div>
+      );
+
+    case "multiple-choice":
+    case "dropdown": {
+      const options = block.options ?? [];
+      if (block.type === "dropdown") {
+        return (
+          <div className={cn("space-y-1", className)}>
+            <label className="text-[13px] font-medium text-foreground">
+              {block.label || "Select"}
+              {block.required ? <span className="ml-1 text-destructive">*</span> : null}
+            </label>
+            {block.helpText ? <p className="text-[12px] text-muted-foreground">{block.helpText}</p> : null}
+            <select
+              disabled={!interactive}
+              value={(typeof value === "string" ? value : "") || ""}
+              onChange={(e) => onValueChange?.(block.id, e.target.value)}
+              className="h-10 w-full max-w-md rounded-md border border-border bg-background px-3 text-[14px] disabled:bg-muted/30"
+            >
+              <option value="">Choose…</option>
+              {options.map((o) => (
+                <option key={o} value={o}>{o}</option>
+              ))}
+            </select>
+          </div>
+        );
+      }
+      return (
+        <div className={cn("space-y-1", className)}>
+          <label className="text-[13px] font-medium text-foreground">
+            {block.label || "Choose one"}
+            {block.required ? <span className="ml-1 text-destructive">*</span> : null}
+          </label>
+          {block.helpText ? <p className="text-[12px] text-muted-foreground">{block.helpText}</p> : null}
+          <div className="space-y-1.5">
+            {options.map((o) => (
+              <label key={o} className="flex min-h-11 items-center gap-2.5 text-[14px]">
+                <input
+                  type="radio"
+                  disabled={!interactive}
+                  checked={(typeof value === "string" ? value : "") === o}
+                  onChange={() => onValueChange?.(block.id, o)}
+                  className="size-4"
+                />
+                {o}
+              </label>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case "checkboxes": {
+      const options = block.options ?? [];
+      const chosen = new Set(
+        (typeof value === "string" ? value : "")
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean),
+      );
+      return (
+        <div className={cn("space-y-1", className)}>
+          <label className="text-[13px] font-medium text-foreground">
+            {block.label || "Choose all that apply"}
+            {block.required ? <span className="ml-1 text-destructive">*</span> : null}
+          </label>
+          {block.helpText ? <p className="text-[12px] text-muted-foreground">{block.helpText}</p> : null}
+          <div className="space-y-1.5">
+            {options.map((o) => (
+              <label key={o} className="flex min-h-11 items-center gap-2.5 text-[14px]">
+                <input
+                  type="checkbox"
+                  disabled={!interactive}
+                  checked={chosen.has(o)}
+                  onChange={(e) => {
+                    const next = new Set(chosen);
+                    if (e.target.checked) next.add(o);
+                    else next.delete(o);
+                    onValueChange?.(block.id, Array.from(next).join(", "));
+                  }}
+                  className="size-4"
+                />
+                {o}
+              </label>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case "linear-scale": {
+      const min = block.min ?? 1;
+      const max = block.max ?? 5;
+      const step = block.step ?? 1;
+      const levels: number[] = [];
+      for (let v = min; v <= max; v += step) levels.push(v);
+      return (
+        <div className={cn("space-y-1", className)}>
+          <label className="text-[13px] font-medium text-foreground">
+            {block.label || "Rate"}
+            {block.required ? <span className="ml-1 text-destructive">*</span> : null}
+          </label>
+          {block.helpText ? <p className="text-[12px] text-muted-foreground">{block.helpText}</p> : null}
+          <div className="flex flex-wrap gap-1.5">
+            {levels.map((v) => (
+              <button
+                key={v}
+                type="button"
+                disabled={!interactive}
+                onClick={() => onValueChange?.(block.id, String(v))}
+                className={cn(
+                  "min-h-11 min-w-11 rounded-md border px-3 text-[14px]",
+                  (typeof value === "string" ? value : "") === String(v)
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background",
+                )}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case "table": {
+      const rows = block.rows ?? [];
+      const columns = block.columns ?? [];
+      const record = (typeof value === "object" && value ? value : {}) as Record<string, string>;
+      const cellKey = (r: string, c: string) => `${r}|${c}`;
+      return (
+        <div className={cn("space-y-1", className)}>
+          <label className="text-[13px] font-medium text-foreground">{block.label || "Table"}</label>
+          {block.helpText ? <p className="text-[12px] text-muted-foreground">{block.helpText}</p> : null}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px] border-collapse text-[13px]">
+              <thead>
+                <tr>
+                  <th className="border border-border bg-muted/40 px-2 py-1.5 text-left" />
+                  {columns.map((c) => (
+                    <th key={c} className="border border-border bg-muted/40 px-2 py-1.5 text-left font-medium">{c}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r}>
+                    <td className="border border-border px-2 py-1.5 font-medium">{r}</td>
+                    {columns.map((c) => (
+                      <td key={c} className="border border-border p-0">
+                        <input
+                          disabled={!interactive}
+                          value={record[cellKey(r, c)] ?? ""}
+                          onChange={(e) =>
+                            onValueChange?.(block.id, {
+                              ...record,
+                              [cellKey(r, c)]: e.target.value,
+                            })
+                          }
+                          className="h-9 w-full bg-background px-2 disabled:bg-muted/30"
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    case "bulleted-list":
+    case "numbered-list": {
+      const items = block.items ?? [];
+      const List = block.type === "bulleted-list" ? "ul" : "ol";
+      return (
+        <div className={cn("space-y-1", className)}>
+          {block.text ? (
+            <p className="text-[13.5px] font-medium text-foreground">{block.text}</p>
+          ) : null}
+          <List
+            className={cn(
+              "ml-5 space-y-1 text-[13.5px] text-foreground/90",
+              block.type === "bulleted-list" ? "list-disc" : "list-decimal",
+            )}
+            style={{ textAlign: block.alignment ?? "left" }}
+          >
+            {items.map((it, i) => (
+              <li key={i}>{it}</li>
+            ))}
+          </List>
+        </div>
+      );
+    }
+
+    case "image":
+      return block.src ? (
+        <figure className={cn("space-y-1", className)} style={{ textAlign: block.alignment ?? "left" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={block.src}
+            alt={block.caption || "Form image"}
+            className="max-h-72 max-w-full rounded-md border border-border/60"
+          />
+          {block.caption ? (
+            <figcaption className="text-[12px] text-muted-foreground">{block.caption}</figcaption>
+          ) : null}
+        </figure>
+      ) : (
+        <p className={cn("text-[12px] italic text-muted-foreground/70", className)}>
+          [Image placeholder{block.caption ? `: ${block.caption}` : ""}]
+        </p>
+      );
+
+    case "page-break":
+      return (
+        <div
+          className={cn(
+            "my-3 flex items-center gap-2 text-[11px] uppercase tracking-wide text-muted-foreground/60 print:break-after-page",
+            className,
+          )}
+        >
+          <span className="h-px flex-1 bg-border" />
+          page break
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      );
+
+    case "header":
+      return (
+        <div
+          className={cn(
+            "rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-[13px] font-semibold text-foreground",
+            className,
+          )}
+          style={{ textAlign: block.alignment ?? "left" }}
+        >
+          {block.text || "Header"}
+        </div>
+      );
+
+    case "footer":
+      return (
+        <div
+          className={cn(
+            "rounded-md border-border/60 border-t bg-muted/20 px-3 py-2 text-[12px] text-muted-foreground",
+            className,
+          )}
+          style={{ textAlign: block.alignment ?? "left" }}
+        >
+          {block.text || "Footer"}
+        </div>
+      );
+
     default:
       return null;
   }

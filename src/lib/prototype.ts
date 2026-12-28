@@ -147,6 +147,13 @@ export function responseErrors(
     )
       return [`Complete ${b.label ?? b.caption ?? "the required field"}.`];
     if (b.type === "rating-table") return ratingResponseErrors(b, value);
-    return [];
+      if (
+        (b.type === "number" || b.numeric) &&
+        typeof value === "string" &&
+        value.trim() !== "" &&
+        Number.isNaN(Number(value))
+      )
+        return [`${b.label ?? "This field"} must be a number.`];
+      return [];
   });
 }
