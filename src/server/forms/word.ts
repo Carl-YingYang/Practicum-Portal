@@ -11,7 +11,13 @@ import {
   VerticalAlign,
   AlignmentType,
   HeadingLevel,
+  PageBreak,
+  ImageRun,
+  Header,
+  Footer,
+  BorderStyle,
   type FileChild,
+  type ISectionOptions,
 } from "docx";
 import {
   formBlockVisible,
@@ -205,6 +211,138 @@ function formRatingTable(block: FormBlock, value: FormFieldValue | undefined) {
     rows,
   });
 }
+/** C2: one consistent font family for the whole document. */
+export function formFont(form: FormDocument): string {
+  return form.print?.font === "sans" ? "Arial" : "Times New Roman";
+}
+export function formFontSizeHalfPoints(form: FormDocument): number {
+  const pt = form.print?.size;
+  return pt && pt >= 8 && pt <= 18 ? Math.round(pt * 2) : 24;
+}
+
+const AL = {
+  left: AlignmentType.LEFT,
+  center: AlignmentType.CENTER,
+  right: AlignmentType.RIGHT,
+} as const;
+
+/** Question line "Label: answer" shared by all answer-style blocks. */
+function qaLine(block: FormBlock, value: FormFieldValue | undefined): FileChild {
+  const answer =
+    typeof value === "string" ? value : value ? JSON.stringify(value) : "";
+  return p(`${block.label ?? block.caption ?? "Field"}: ${answer}`, {
+    alignment: AL[block.alignment ?? "left"],
+    spacing: { after: 120 },
+  });
+}
+
+/** Custom table block: header row from `columns`, one row per `rows` entry. */
+function formTable(block: FormBlock, value: FormFieldValue | undefined): Table {
+  const record = typeof value === "object" && value ? value : {};
+  const columns = block.columns ?? [];
+  const rows = block.rows ?? [];
+  const header = new TableRow({
+    tableHeader: true,
+    children: [
+      new TableCell({ children: [p("")], margins: { top: 80, bottom: 80, left: 100, right: 100 } }),
+      ...columns.map(
+        (c) =>
+          new TableCell({
+            children: [p(c, { alignment: AlignmentType.CENTER })],
+            margins: { top: 80, bottom: 80, left: 100, right: 100 },
+          }),
+      ),
+    ],
+  });
+  const body = rows.map(
+    (r) =>
+      new TableRow({
+        children: [
+          new TableCell({
+            children: [p(r)],
+            margins: { top: 80, bottom: 80, left: 100, right: 100 },
+          }),
+          ...columns.map(
+            (c) =>
+              new TableCell({
+                children: [p(String(record[`${r}|${c}`] ?? ""))],
+                margins: { top: 80, bottom: 80, left: 100, right: 100 },
+              }),
+          ),
+        ],
+      }),
+  );
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [header, ...body],
+  });
+}
+
+function listParagraphs(block: FormBlock): FileChild[] {
+  const items = block.items ?? [];
+  const out: FileChild[] = [];
+  if (block.text) out.push(heading(block.text, 2));
+  for (const item of items) {
+    out.push(
+      new Paragraph({
+        children: [new TextRun(item)],
+        ...(block.type === "bulleted-list"
+          ? { bullet: { level: 0 } }
+          : { numbering: { reference: "fmtnum", level: 0 } }),
+        spacing: { after: 80 },
+        alignment: AL[block.alignment ?? "left"],
+      }),
+    );
+  }
+  return out;
+}
+
+function imageChildren(block: FormBlock): FileChild[] {
+  const out: FileChild[] = [];
+  const dataUrl = block.src ?? "";
+  const match = /^data:(image\/[a-zA-Z+]+);base64,(.+)$/.exec(dataUrl);
+  if (match) {
+    try {
+      const buffer = Buffer.from(match[2], "base64");
+      out.push(
+        new Paragraph({
+          alignment: AL[block.alignment ?? "left"],
+          children: [
+            new ImageRun({
+              type: "png",
+              data: buffer,
+              transformation: { width: 420, height: 260 },
+            }),
+          ],
+        }),
+      );
+    } catch {
+      out.push(p("[Image could not be embedded]"));
+    }
+  } else {
+    out.push(p("[Image placeholder]"));
+  }
+  if (block.caption) out.push(p(block.caption, { alignment: AL[block.alignment ?? "left"] }));
+  return out;
+}
+
+/** Header/footer text for every page (C1 header/footer blocks). */
+export function formHeaderFooter(form: FormDocument): {
+  header?: Header;
+  footer?: Footer;
+} {
+  const headerBlock = form.blocks.find((b) => b.type === "header");
+  const footerBlock = form.blocks.find((b) => b.type === "footer");
+  return {
+    header: headerBlock
+      ? new Header({ children: [p(headerBlock.text ?? "")] })
+      : undefined,
+    footer: footerBlock
+      ? new Footer({ children: [p(footerBlock.text ?? "")] })
+      : undefined,
+  };
+}
+
 export function formWordBlocks(
   form: FormDocument,
   values: Record<string, FormFieldValue>,
@@ -219,22 +357,92 @@ export function formWordBlocks(
     )
       continue;
     const value = values[block.id];
-    if (block.type === "heading") children.push(heading(block.text ?? "", 2));
-    else if (block.type === "rating-table")
-      children.push(formRatingTable(block, value));
-    else if (block.type === "signature")
-      children.push(
-        p(
-          `${block.caption ?? "Signature over printed name"}: ____________________`,
-        ),
-      );
-    else if (["fill-in", "info-field"].includes(block.type))
-      children.push(
-        p(
-          `${block.label ?? "Field"}: ${typeof value === "string" ? value : ""}`,
-        ),
-      );
-    else if (block.text) children.push(...narrative(block.text));
+    const align = AL[block.alignment ?? "left"];
+    switch (block.type) {
+      case "header":
+      case "footer":
+        // Page furniture: rendered in the section header/footer instead.
+        continue;
+      case "heading":
+        children.push(
+          p(block.text ?? "", {
+            heading:
+              (block.level ?? 2) === 1
+                ? HeadingLevel.HEADING_1
+                : (block.level ?? 2) === 2
+                  ? HeadingLevel.HEADING_2
+                  : HeadingLevel.HEADING_3,
+            alignment: align,
+            keepNext: true,
+            spacing: { before: 240, after: 120 },
+          }),
+        );
+        break;
+      case "paragraph":
+        children.push(
+          ...narrative(block.text ?? "").map((x) => x),
+        );
+        break;
+      case "instruction":
+        children.push(
+          new Paragraph({
+            children: [new TextRun({ text: block.text ?? "", italics: true })],
+            alignment: align,
+            spacing: { after: 100 },
+          }),
+        );
+        break;
+      case "divider":
+        children.push(
+          new Paragraph({
+            border: {
+              bottom: { style: BorderStyle.SINGLE, size: 6, color: "999999" },
+            },
+            spacing: { after: 160 },
+          }),
+        );
+        break;
+      case "rating-table":
+        children.push(formRatingTable(block, value));
+        break;
+      case "signature":
+        children.push(
+          p(
+            `${block.caption ?? "Signature over printed name"}: ____________________`,
+            { alignment: align },
+          ),
+        );
+        break;
+      case "fill-in":
+      case "info-field":
+      case "short-answer":
+      case "long-answer":
+      case "number":
+      case "date":
+      case "time":
+      case "multiple-choice":
+      case "checkboxes":
+      case "dropdown":
+      case "linear-scale":
+        children.push(qaLine(block, value));
+        break;
+      case "table":
+        children.push(formTable(block, value));
+        break;
+      case "bulleted-list":
+      case "numbered-list":
+        children.push(...listParagraphs(block));
+        break;
+      case "image":
+        children.push(...imageChildren(block));
+        break;
+      case "page-break":
+        children.push(new Paragraph({ children: [new PageBreak()] }));
+        break;
+      default:
+        // Never silently skip a block: unknown/legacy types stay visible.
+        children.push(p(`[${block.type}] ${block.text ?? block.label ?? ""}`));
+    }
   }
   return children;
 }

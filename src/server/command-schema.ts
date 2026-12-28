@@ -81,12 +81,38 @@ const blockType = z.enum([
   "fill-in",
   "rating-table",
   "signature",
+  "short-answer",
+  "long-answer",
+  "number",
+  "date",
+  "time",
+  "multiple-choice",
+  "checkboxes",
+  "dropdown",
+  "linear-scale",
+  "table",
+  "bulleted-list",
+  "numbered-list",
+  "image",
+  "page-break",
+  "header",
+  "footer",
 ]);
 const formMeta = z
   .object({
     title: z.string().min(1).max(200),
     description: text,
     category,
+    /** C2: per-form print/paper settings (additive). */
+    print: z
+      .object({
+        font: z.enum(["default", "serif", "sans"]).optional(),
+        size: z.number().min(8).max(18).optional(),
+        paper: z.enum(["letter", "a4", "legal"]).optional(),
+        margins: z.enum(["narrow", "normal", "wide"]).optional(),
+      })
+      .strict()
+      .optional(),
     /** Reference-only published forms are viewable, never action-required. */
     referenceOnly: z.boolean().optional(),
   })

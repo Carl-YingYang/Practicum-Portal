@@ -444,7 +444,7 @@ export function authorizeCommand(
       throw new HttpError(400, "Choose a valid journal schedule.");
   }
   if (action === "updateFormMeta")
-    safePatch(a[1], ["title", "description", "category"]);
+    safePatch(a[1], ["title", "description", "category", "print"]);
   if (action === "updateFormBlock")
     safePatch(a[2], [
       "text",

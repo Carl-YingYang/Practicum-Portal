@@ -1,5 +1,12 @@
 import type { PortalAccount } from "@prisma/client";
-import { Document, Packer, Paragraph, TextRun } from "docx";
+import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  LevelFormat,
+} from "docx";
+import { formFont, formFontSizeHalfPoints, formHeaderFooter } from "./word";
 import { formWordBlocks } from "@/server/forms/word";
 import { db } from "@/server/database";
 import { decodeSchoolState } from "@/server/persistence/school-state";
@@ -92,7 +99,11 @@ export async function exportFormWord(
       styles: {
         default: {
           document: {
-            run: { font: "Times New Roman", size: 24, color: "000000" },
+            run: {
+            font: formFont(form),
+            size: formFontSizeHalfPoints(form),
+            color: "000000",
+          },
             paragraph: { spacing: { after: 140 } },
           },
         },
@@ -101,22 +112,56 @@ export async function exportFormWord(
           name: `heading ${level}`,
           basedOn: "Normal",
           next: "Normal",
-          run: { font: "Times New Roman", color: "000000", bold: true },
+          run: { font: formFont(form), color: "000000", bold: true },
           paragraph: { keepNext: true },
         })),
+      },
+      numbering: {
+        config: [
+          {
+            reference: "fmtnum",
+            levels: [
+              {
+                level: 0,
+                format: LevelFormat.DECIMAL,
+                text: "%1.",
+                alignment: "start",
+              },
+            ],
+          },
+        ],
       },
       sections: [
         {
           properties: {
             page: {
-              size: { width: 12240, height: 15840 },
-              margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 },
+              size: form.print?.paper === "a4"
+                ? { width: 11906, height: 16838 }
+                : form.print?.paper === "legal"
+                  ? { width: 12240, height: 20160 }
+                  : { width: 12240, height: 15840 },
+              margin: form.print?.margins === "narrow"
+                ? { top: 720, bottom: 720, left: 720, right: 720 }
+                : form.print?.margins === "wide"
+                  ? { top: 2160, bottom: 2160, left: 2160, right: 2160 }
+                  : { top: 1440, bottom: 1440, left: 1440, right: 1440 },
             },
           },
+          ...(formHeaderFooter(form).header
+            ? { headers: { default: formHeaderFooter(form).header } }
+            : {}),
+          ...(formHeaderFooter(form).footer
+            ? { footers: { default: formHeaderFooter(form).footer } }
+            : {}),
           children: [
             new Paragraph({
               children: [
-                new TextRun({ text: form.title, bold: true, size: 28 }),
+                new TextRun({
+                text: form.title,
+                bold: true,
+                size: formFontSizeHalfPoints(form) + 4,
+                font: formFont(form),
+              }),
               ],
             }),
             new Paragraph(
