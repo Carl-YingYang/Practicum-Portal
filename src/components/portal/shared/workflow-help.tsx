@@ -10,33 +10,45 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { CircleHelp } from "lucide-react";
+
+/**
+ * Short how-to guide for the features that exist today.
+ * Max 5 steps per role, plain words, no developer terms.
+ */
+const STEPS: Record<string, string[]> = {
+  coordinator: [
+    "Add students and supervisors in Accounts. New sign-ups also wait for your approval there.",
+    "Choose who works with whom in Students & Supervisors. Each student needs one supervisor.",
+    "Build forms in Forms, then send them to students or supervisors.",
+    "Watch progress in Students. You can see total hours and who has no supervisor yet.",
+    "Review work in Journals, Evaluations and Timesheets. On a phone, find them under More.",
+  ],
+  supervisor: [
+    "Accept or decline student requests in Requests. Students you accept appear in My Interns.",
+    "Open My Interns to see each student's hours and records.",
+    "Review journals in Journals. Approve them, or send them back with a comment.",
+    "Open Forms to answer anything assigned to you.",
+    "Write an evaluation for each intern in Evaluations.",
+  ],
+  student: [
+    "Add your supervisor in Connect. Send the request and wait for their approval.",
+    "Clock in and out every workday in Time Clock. Add your breaks — they do not count as work time.",
+    "Write a short journal for each workday in Journals. Your supervisor reads and approves it.",
+    "Open Forms to answer anything assigned to you. See your scores in Evaluations.",
+    "Keep your Profile up to date.",
+  ],
+};
+
+const ROLE_LABEL: Record<string, string> = {
+  coordinator: "Coordinator",
+  supervisor: "Supervisor",
+  student: "Student",
+};
+
 export function WorkflowHelp() {
   const [open, setOpen] = useState(false);
   const role = useAppStore((s) => s.currentUser?.role);
-  const coordinator = role === "coordinator";
-  const steps = coordinator
-    ? [
-        "Open Practicum → Set up format. Start from the pilot and adjust sections, instructions and who answers each one.",
-        "Create and publish an evaluation in Form Library. Choose Add to practicum report, then select its destination section and respondent.",
-        "Check or publish saves the draft and synchronizes Word section placeholders. Follow any Fix link to the setting, inspect Sample Word, then confirm publication.",
-        "Ready active students are selected by default. Review the recipients and any missing account/supervisor, then confirm assignment. Linked forms go to the correct accounts together.",
-        "Review form responses in Form Library → Submissions. Then review the assembled report sections in Practicum → Review & export.",
-        "Build the final Word report after required checks pass. Draft exports need an explicit choice. Wet signatures and grammarian review happen outside the portal.",
-      ]
-    : role === "supervisor"
-      ? [
-          "Open My Interns, choose the intern and select Review practicum report.",
-          "Open Forms for one checklist per intern. To do is work remaining; Awaiting review means submitted; Approved means complete. Check the intern and cycle before answering.",
-          "Save answers, then submit for coordinator review. Drafts remain editable; submitted answers stay locked until revision is requested.",
-          "Review student sections that are ready. You cannot approve your own supervisor response.",
-        ]
-      : [
-          "Open My Practicum Report and choose the official assigned format. Independent drafts are separate from official assignments.",
-          "Write your own sections. Journals and attendance use saved records in the report's placement period; do not manually add their hours.",
-          "Answer your linked forms. From your supervisor shows readonly submitted responses with Word/PDF downloads; approved assigned responses join the matching report section.",
-          "For image sections, write a placeholder description and caption. Student evidence uploads are disabled; add photos to the final offline Word document if your professor requires them. Save and mark sections ready for review.",
-          "Preview the report, resolve its checklist and export Word. Upload the grammarian-reviewed DOCX against the export they checked.",
-        ];
+  const steps = STEPS[role ?? "student"] ?? STEPS.student;
   return (
     <>
       <Button
@@ -53,12 +65,8 @@ export function WorkflowHelp() {
           <DialogHeader>
             <DialogTitle>How to use Practo</DialogTitle>
             <DialogDescription>
-              {coordinator
-                ? "Coordinator"
-                : role === "supervisor"
-                  ? "Supervisor"
-                  : "Student"}{" "}
-              workflow. You can reopen this guide anytime.
+              {ROLE_LABEL[role ?? "student"] ?? "Student"} guide. You can open
+              this again anytime under the question mark button.
             </DialogDescription>
           </DialogHeader>
           <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed">
@@ -69,17 +77,13 @@ export function WorkflowHelp() {
           <div className="rounded-lg bg-muted p-3 text-sm">
             <strong>Forgot what a status means?</strong>
             <p className="mt-1">
-              Draft = still editing. Submitted = waiting for a form review.
-              Approved = accepted form response. For review = report section
-              awaiting its reviewer. Reviewed = section checked against its
-              current sources.
+              Draft = still editing. Pending = waiting for a review. Approved =
+              done and accepted. Needs revision = fix it and send it again.
             </p>
           </div>
           <p className="text-xs text-muted-foreground">
-            Changes to a published format need a new version. Existing
-            assignments and downloaded Word files do not change automatically.
-            If a save fails, keep the page open and retry; your local draft
-            recovery remains available.
+            Your answers and journals save while you type. If you lose
+            connection, your text is kept and you can try again.
           </p>
         </DialogContent>
       </Dialog>
