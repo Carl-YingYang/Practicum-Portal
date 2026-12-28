@@ -1,6 +1,12 @@
 "use client";
 // DEFERRED: not reachable in the MVP, see docs/DEFERRED.md
 
+import { sessionWorkMs } from "@/lib/types";
+import type {
+  Student,
+  StudentStatus,
+  TimeLog,
+} from "@/lib/types";
 import * as React from "react";
 import { useAppStore } from "@/store/use-app-store";
 import {
@@ -10,7 +16,7 @@ import {
   schoolYearOptions,
   sectionOptions,
 } from "@/lib/selectors";
-import type { Student, StudentStatus, TimeLog } from "@/lib/types";
+
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { DataTable, type Column } from "@/components/portal/shared/data-table";
 import { SectionCard } from "@/components/portal/shared/section-card";
@@ -118,9 +124,9 @@ export function CoordinatorTimesheets() {
             t.userId === st.id &&
             t.role === "student" &&
             t.clockOutAt !== null &&
-            t.durationMs,
+            Math.round(sessionWorkMs(t) / 60000),
         );
-        const totalMs = sessions.reduce((sum, t) => sum + (t.durationMs ?? 0), 0);
+        const totalMs = sessions.reduce((sum, t) => sum + sessionWorkMs(t), 0);
         return {
           student: st,
           companyName: company?.name ?? "—",
@@ -263,7 +269,7 @@ export function CoordinatorTimesheets() {
                 hour12: true,
               })
             : "—";
-        const ms = t.durationMs ?? 0;
+        const ms = sessionWorkMs(t);
         const min = Math.round(ms / 60000);
         return [
           fmtDate,

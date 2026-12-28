@@ -1,5 +1,10 @@
 "use client";
 
+import { sessionWorkMs } from "@/lib/types";
+import type {
+  Student,
+  TimeLog,
+} from "@/lib/types";
 import * as React from "react";
 import {
   Dialog,
@@ -21,7 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDuration } from "@/lib/selectors";
-import type { Student, TimeLog } from "@/lib/types";
+
 import { downloadCsv, downloadPdfReport } from "@/lib/client-pdf";
 import { toast } from "sonner";
 
@@ -138,7 +143,7 @@ export function CentralizedTimesheetLauncher({
   }, [sessions, range]);
 
   const totalMs = filteredSessions.reduce(
-    (s, t) => s + (t.durationMs ?? 0),
+    (s, t) => s + sessionWorkMs(t),
     0,
   );
   const rangeLabel =
@@ -162,7 +167,7 @@ export function CentralizedTimesheetLauncher({
   const buildPdf = async () => {
     // Group by month for the PDF.
     const completed = filteredSessions
-      .filter((t) => t.clockOutAt !== null && t.durationMs)
+      .filter((t) => t.clockOutAt !== null)
       .sort((a, b) => (a.clockInAt < b.clockInAt ? -1 : 1));
     const monthMap = new Map<
       string,
@@ -185,7 +190,7 @@ export function CentralizedTimesheetLauncher({
       }
       const g = monthMap.get(key)!;
       g.logs.push(t);
-      g.totalMs += t.durationMs ?? 0;
+      g.totalMs += sessionWorkMs(t);
     }
     const months = Array.from(monthMap.values());
     const grandTotalMs = months.reduce((s, m) => s + m.totalMs, 0);
@@ -244,7 +249,7 @@ export function CentralizedTimesheetLauncher({
               fmtDay(t.clockInAt),
               fmtClock(t.clockInAt),
               fmtClock(t.clockOutAt),
-              fmtHours(t.durationMs ?? 0),
+              fmtHours(sessionWorkMs(t)),
             ]),
             foot: [
               "TOTAL",
@@ -293,7 +298,7 @@ export function CentralizedTimesheetLauncher({
   // ---- CSV download ----
   const buildCsv = () => {
     const completed = filteredSessions
-      .filter((t) => t.clockOutAt !== null && t.durationMs)
+      .filter((t) => t.clockOutAt !== null)
       .sort((a, b) => (a.clockInAt < b.clockInAt ? -1 : 1));
 
     const head = ["Date", "Day", "Time In", "Time Out", "Hours Rendered"];
@@ -319,7 +324,7 @@ export function CentralizedTimesheetLauncher({
             })
           : "—",
         (() => {
-          const ms = t.durationMs ?? 0;
+          const ms = sessionWorkMs(t);
           const min = Math.round(ms / 60000);
           return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m`;
         })(),

@@ -187,6 +187,11 @@ export function createAttendanceActions(
                   ...t,
                   clockOutAt: now.toISOString(),
                   durationMs,
+                  // Ending the day while on break closes the break here —
+                  // the record stays honest and work time is unchanged.
+                  breaks: (t.breaks ?? []).map((b) =>
+                    b.endAt ? b : { ...b, endAt: now.toISOString() },
+                  ),
                   note: note ?? t.note,
                 }
               : t,

@@ -225,7 +225,7 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
       {
         confirm: {
           title: "Delete this session?",
-          description: `This will permanently remove the session from ${formatDate(log.clockInAt)} (${formatDuration(log.durationMs ?? 0)}). This action cannot be undone.`,
+          description: `This will permanently remove the session from ${formatDate(log.clockInAt)} (${formatDuration(sessionWorkMs(log))} work). This action cannot be undone.`,
           confirmLabel: "Delete session",
           destructive: true,
         },
@@ -262,10 +262,10 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
       header: "Duration",
       cell: (t) => (
         <span className="font-mono text-sm font-medium tabular-nums text-foreground">
-          {formatDuration(t.durationMs ?? 0)}
+          {formatDuration(sessionWorkMs(t))}
         </span>
       ),
-      sortValue: (t) => t.durationMs ?? 0,
+      sortValue: (t) => sessionWorkMs(t),
       align: "right",
     },
     {
@@ -393,7 +393,7 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
                     .sort((a, b) => a.clockInAt.localeCompare(b.clockInAt))
                     .map((log) => {
                       const d = new Date(log.clockInAt);
-                      const ms = log.durationMs ?? 0;
+                      const ms = sessionWorkMs(log);
                       const min = Math.round(ms / 60000);
                       return [
                         d.toLocaleDateString("en-US", {
@@ -752,7 +752,7 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
                     </div>
                     <div className="text-right">
                       <p className="font-mono text-sm font-bold tabular-nums text-foreground">
-                        {formatDuration(t.durationMs ?? 0)}
+                        {formatDuration(sessionWorkMs(t))}
                       </p>
                       <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                         Duration

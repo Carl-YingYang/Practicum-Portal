@@ -12,6 +12,7 @@ import type {
   User,
 } from "./types";
 import { currentAcademicTerm, PORTAL_TIME_ZONE } from "./prototype";
+import { sessionWorkMs, totalMinutes } from "@/domain/attendance/hours";
 
 // ============================================================
 // Pure selectors & formatting helpers.
@@ -377,27 +378,32 @@ export function cohortWeeklyTimeMs(
   now = Date.now(),
 ): number {
   const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
-  return timeLogs
-    .filter(
-      (t) =>
-        t.role === "student" &&
-        new Date(t.clockInAt).getTime() >= weekAgo &&
-        new Date(t.clockInAt).getTime() <= now,
-    )
-    .reduce((sum, t) => {
-      if (t.clockOutAt !== null && t.durationMs !== null)
-        return sum + t.durationMs;
-      return sum + Math.max(0, now - new Date(t.clockInAt).getTime());
-    }, 0);
+  const byStudent = new Map<string, TimeLog[]>();
+  for (const t of timeLogs) {
+    if (t.role !== "student") continue;
+    if (new Date(t.clockInAt).getTime() > now) continue;
+    const list = byStudent.get(t.userId) ?? [];
+    list.push(t);
+    byStudent.set(t.userId, list);
+  }
+  let total = 0;
+  for (const logs of byStudent.values())
+    total += totalMinutes(logs, { from: weekAgo, until: now }) * 60000;
+  return total;
 }
 
-/** Total completed hours across ALL students (for cohort KPIs). */
+/** Total completed WORK hours across ALL students (for cohort KPIs). */
 export function cohortTotalHours(timeLogs: TimeLog[]): number {
-  return (
-    timeLogs
-      .filter((t) => t.role === "student" && t.clockOutAt && t.durationMs)
-      .reduce((sum, t) => sum + (t.durationMs ?? 0), 0) / 3600_000
-  );
+  const byStudent = new Map<string, TimeLog[]>();
+  for (const t of timeLogs) {
+    if (t.role !== "student") continue;
+    const list = byStudent.get(t.userId) ?? [];
+    list.push(t);
+    byStudent.set(t.userId, list);
+  }
+  let minutes = 0;
+  for (const logs of byStudent.values()) minutes += totalMinutes(logs);
+  return minutes / 60;
 }
 
 /** All time logs for a user, newest first. */
@@ -454,35 +460,25 @@ export function weeklyTimeMs(
   now = Date.now(),
 ): number {
   const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
-  return timeLogsForUser(timeLogs, userId)
-    .filter(
-      (t) =>
-        new Date(t.clockInAt).getTime() >= weekAgo &&
-        new Date(t.clockInAt).getTime() <= now,
-    )
-    .reduce((sum, t) => {
-      if (t.clockOutAt !== null && t.durationMs !== null)
-        return sum + t.durationMs;
-      // include the active session up to "now"
-      return sum + Math.max(0, now - new Date(t.clockInAt).getTime());
-    }, 0);
+  const userLogs = timeLogsForUser(timeLogs, userId).filter(
+    (t) =>
+      new Date(t.clockInAt).getTime() >= weekAgo &&
+      new Date(t.clockInAt).getTime() <= now,
+  );
+  return totalMinutes(userLogs, { from: weekAgo, until: now }) * 60000;
 }
 
-/** Sum of completed session durations for a user (ms). */
+/** Sum of completed WORK time for a user (ms; breaks excluded). */
 export function totalCompletedTimeMs(
   timeLogs: TimeLog[],
   userId: string,
 ): number {
-  return completedTimeLogsForUser(timeLogs, userId).reduce(
-    (sum, t) => sum + (t.durationMs ?? 0),
-    0,
-  );
+  return totalMinutes(completedTimeLogsForUser(timeLogs, userId)) * 60000;
 }
 
-/** Elapsed ms for a single time log (finalised duration, or live elapsed if active). */
+/** WORK ms of a log (finalised, or live elapsed with open breaks paused). */
 export function elapsedMs(t: TimeLog, now = Date.now()): number {
-  if (t.clockOutAt !== null && t.durationMs !== null) return t.durationMs;
-  return Math.max(0, now - new Date(t.clockInAt).getTime());
+  return sessionWorkMs(t, now);
 }
 
 /** Format a duration in ms as `Hh Mm` (e.g. 7h 30m) or `Mm` when under an hour. */

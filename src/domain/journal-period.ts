@@ -1,5 +1,5 @@
 import type { Journal, TimeLog } from "@/lib/types";
-import { minutesBetween, totalMinutes } from "@/domain/attendance/hours";
+import { totalMinutes } from "@/domain/attendance/hours";
 export type JournalCadence = "daily" | "weekly" | "twice-weekly";
 export const cadenceLabels: Record<JournalCadence, string> = {
   daily: "Daily",
@@ -53,15 +53,12 @@ export function journalHours(
   const studentLogs = logs.filter(
     (log) => log.userId === studentId && log.role === "student",
   );
-  // Hours inside the period: clip each completed log at both period bounds.
-  let periodMinutes = 0;
-  for (const log of studentLogs) {
-    if (!log.clockOutAt) continue;
-    const end = Math.min(Date.parse(log.clockOutAt), period.endMs);
-    const start = Math.max(Date.parse(log.clockInAt), period.startMs);
-    if (end > start) periodMinutes += Math.floor((end - start) / 60000);
-  }
-  // Cumulative hours as of the period end, overlapping sessions merged once.
+  // Hours inside the period: WORK minutes only (breaks excluded), each log
+  // clipped at both period bounds, overlapping sessions merged once.
+  const periodMinutes = totalMinutes(studentLogs, {
+    from: period.startMs,
+    until: period.endMs,
+  });
   const cumulativeMinutes = totalMinutes(studentLogs, { until: period.endMs });
   const hours = (minutes: number) => Math.round(minutes / 6) / 10;
   return {

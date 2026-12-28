@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { sessionWorkMs } from "@/lib/types";
 import { Clock } from "lucide-react";
 import {
   formatDate,
@@ -70,7 +71,7 @@ export function TimeLogReportDocument({
     (s, r) =>
       s +
       r.sessions.reduce(
-        (ms, t) => ms + (t.durationMs ?? 0),
+        (ms, t) => ms + sessionWorkMs(t),
         0
       ),
     0
@@ -161,7 +162,7 @@ function StudentTimeSection({
 }) {
   // Group completed sessions by week (Monday-based), oldest first.
   const completed = sessions
-    .filter((t) => t.clockOutAt !== null && t.durationMs)
+    .filter((t) => t.clockOutAt !== null)
     .sort((a, b) => (a.clockInAt < b.clockInAt ? -1 : 1));
 
   const weeklyGroups = React.useMemo(() => {
@@ -175,11 +176,11 @@ function StudentTimeSection({
       key,
       label: weekLabelFromKey(key),
       logs,
-      subtotalMs: logs.reduce((s, t) => s + (t.durationMs ?? 0), 0),
+      subtotalMs: logs.reduce((s, t) => s + sessionWorkMs(t), 0),
     }));
   }, [completed]);
 
-  const totalMs = completed.reduce((s, t) => s + (t.durationMs ?? 0), 0);
+  const totalMs = completed.reduce((s, t) => s + sessionWorkMs(t), 0);
   const totalHours = totalMs / 3600_000;
   const pct =
     student.requiredHours > 0
@@ -249,7 +250,7 @@ function StudentTimeSection({
                       {formatTime(t.clockOutAt)}
                     </td>
                     <td className="py-1 pr-2 text-right font-medium tabular-nums">
-                      {formatDuration(t.durationMs ?? 0)}
+                      {formatDuration(sessionWorkMs(t))}
                     </td>
                   </tr>
                 ))}

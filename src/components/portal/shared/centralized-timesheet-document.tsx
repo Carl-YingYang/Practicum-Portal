@@ -1,9 +1,14 @@
 "use client";
 
+import { sessionWorkMs } from "@/lib/types";
+import type {
+  Student,
+  TimeLog,
+} from "@/lib/types";
 import * as React from "react";
 import { Clock } from "lucide-react";
 import { formatDate, formatDuration, formatTime } from "@/lib/selectors";
-import type { Student, TimeLog } from "@/lib/types";
+
 
 // ============================================================
 // Centralized Intern Timesheet Document
@@ -99,7 +104,7 @@ interface MonthGroup {
 /** Group completed sessions by calendar month, oldest first. */
 function groupByMonth(sessions: TimeLog[]): MonthGroup[] {
   const completed = sessions
-    .filter((t) => t.clockOutAt !== null && t.durationMs)
+    .filter((t) => t.clockOutAt !== null)
     .sort((a, b) => (a.clockInAt < b.clockInAt ? -1 : 1));
   const map = new Map<string, MonthGroup>();
   for (const t of completed) {
@@ -115,7 +120,7 @@ function groupByMonth(sessions: TimeLog[]): MonthGroup[] {
     }
     const g = map.get(key)!;
     g.logs.push(t);
-    g.totalMs += t.durationMs ?? 0;
+    g.totalMs += sessionWorkMs(t);
   }
   return Array.from(map.values());
 }
@@ -319,7 +324,7 @@ function MonthTable({ group }: { group: MonthGroup }) {
                 {fmtClock(t.clockOutAt)}
               </td>
               <td className="border border-slate-300 px-2 py-1 text-right font-mono font-semibold tabular-nums">
-                {fmtHours(t.durationMs ?? 0)}
+                {fmtHours(sessionWorkMs(t))}
               </td>
             </tr>
           ))}

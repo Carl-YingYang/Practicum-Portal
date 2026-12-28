@@ -1,6 +1,8 @@
 "use client";
 
+import { sessionWorkMs } from "@/lib/types";
 import * as React from "react";
+
 import {
   Dialog,
   DialogContent,
@@ -120,7 +122,7 @@ export function TimeLogReportLauncher({
   const filteredMs = filteredRows.reduce(
     (ms, r) =>
       ms +
-      r.sessions.reduce((s, t) => s + (t.durationMs ?? 0), 0),
+      r.sessions.reduce((s, t) => s + sessionWorkMs(t), 0),
     0
   );
 
@@ -167,7 +169,7 @@ export function TimeLogReportLauncher({
       meta: effectiveStats,
       sections: filteredRows.map((r) => {
         const studentTotalMs = r.sessions.reduce(
-          (s, t) => s + (t.durationMs ?? 0),
+          (s, t) => s + sessionWorkMs(t),
           0,
         );
         return {
@@ -206,7 +208,7 @@ export function TimeLogReportLauncher({
                       weekOf(t.clockInAt),
                       formatTime(t.clockInAt),
                       t.clockOutAt ? formatTime(t.clockOutAt) : "—",
-                      t.durationMs ? formatDuration(t.durationMs) : "—",
+                      sessionWorkMs(t) ? formatDuration(sessionWorkMs(t)) : "—",
                     ]),
                   foot: [
                     "Total",

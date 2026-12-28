@@ -1,5 +1,10 @@
 "use client";
 
+import { sessionWorkMs } from "@/lib/types";
+import type {
+  TimeLog,
+  Role,
+} from "@/lib/types";
 import * as React from "react";
 import {
   CalendarDays,
@@ -29,7 +34,7 @@ import {
 } from "@/components/portal/shared/action-feedback";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
-import type { TimeLog, Role } from "@/lib/types";
+
 import { useAppStore } from "@/store/use-app-store";
 
 /**
@@ -92,7 +97,7 @@ function sessionsForDay(sessions: TimeLog[], key: string): TimeLog[] {
 /** Sum durations for sessions whose clockIn falls on the given day key. */
 function hoursForDay(sessions: TimeLog[], key: string): number {
   return sessionsForDay(sessions, key).reduce(
-    (sum, s) => sum + (s.durationMs ?? 0),
+    (sum, s) => sum + sessionWorkMs(s),
     0,
   );
 }
@@ -191,7 +196,7 @@ export function JibbleTimesheetGrid({
         d.toLocaleDateString("en-US", { weekday: "short" }),
         formatTime(s.clockInAt),
         s.clockOutAt ? formatTime(s.clockOutAt) : "— (active)",
-        formatHours(s.durationMs ?? 0),
+        formatHours(sessionWorkMs(s)),
         s.note ?? "",
       ];
     });
@@ -511,7 +516,7 @@ function DayDetailDialog({
       })
     : "";
 
-  const totalMs = sessions.reduce((sum, s) => sum + (s.durationMs ?? 0), 0);
+  const totalMs = sessions.reduce((sum, s) => sum + sessionWorkMs(s), 0);
 
   const runAction = useActionRunner();
   const handleDelete = (id: string) => {
@@ -573,7 +578,7 @@ function DayDetailDialog({
                     </span>
                   </div>
                   <span className="font-mono text-xs font-semibold text-foreground">
-                    {formatHours(s.durationMs ?? 0)}
+                    {formatHours(sessionWorkMs(s))}
                   </span>
                 </div>
                 {s.note && (
