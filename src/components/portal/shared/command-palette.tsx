@@ -11,7 +11,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { useAppStore } from "@/store/use-app-store";
-import { navConfig, getNavIcon, secondaryNavItems } from "@/lib/nav";
+import { navConfig, getNavIcon } from "@/lib/nav";
 import type { NavItem, Role, ViewKey } from "@/lib/types";
 import {
   LogOut,
@@ -48,16 +48,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const items = React.useMemo(() => {
     if (!role) return [];
     const primary = navConfig[role] ?? [];
-    const secondary = secondaryNavItems[role] ?? [];
-    // Combine, dedupe by view key, preserve section.
+    // Combine (the side menu already covers every screen), dedupe by view key.
     const seen = new Set<string>();
     const merged: (NavItem & { group: string })[] = [];
     for (const it of primary) {
-      if (seen.has(it.view)) continue;
-      seen.add(it.view);
-      merged.push({ ...it, group: it.section ?? "Navigation" });
-    }
-    for (const it of secondary) {
       if (seen.has(it.view)) continue;
       seen.add(it.view);
       merged.push({ ...it, group: it.section ?? "Navigation" });

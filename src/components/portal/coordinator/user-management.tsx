@@ -737,9 +737,8 @@ export function UserManagement() {
   return (
     <div>
       <PageHeader
-        title="Account Directory"
         description={`${totalUsers} users — ${activeCount} active.`}
-        breadcrumb="User Management"
+        breadcrumb="Accounts"
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Button

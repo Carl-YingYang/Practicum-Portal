@@ -3,7 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/use-app-store";
-import { navConfig, getNavIcon, secondaryNavItems, isNavViewActive } from "@/lib/nav";
+import { navConfig, getNavIcon, moreNavItems, isNavViewActive } from "@/lib/nav";
 import { ROLE_LABELS, type Role, type NavItem, type ViewKey } from "@/lib/types";
 import { Avatar } from "@/components/portal/shared/avatar";
 import {
@@ -338,12 +338,8 @@ export function MobileSidebar({
 
   if (!role || !currentUser) return null;
 
-  const allItems = navConfig[role];
-  const secondaryItems = secondaryNavItems[role] ?? [];
-  const primaryItems = allItems.filter(
-    (item) => !secondaryItems.some((s) => s.key === item.key)
-  );
-  const groupedPrimary = groupBySection(primaryItems);
+  // The drawer carries everything that is not in the bottom bar, under "More".
+  const moreItems = moreNavItems(role);
   const badgeFor = (badgeKey?: string): number | undefined => {
     if (!badgeKey) return undefined;
     if (badgeKey === "pendingEvaluations") {
@@ -468,29 +464,21 @@ export function MobileSidebar({
 
         <div data-navigation-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-area-custom">
           <div className="px-2.5 py-3">
-            {groupedPrimary.map((group, gi) => (
-              <div key={gi} className={gi > 0 ? "mt-4" : ""}>
+            <p className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-sidebar-foreground/70">
+              More
+            </p>
+            {groupBySection(moreItems).map((group, gi) => (
+              <div key={gi} className={gi > 0 ? "mt-4" : "mt-1"}>
                 {group.section && (
                   <p className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-sidebar-foreground/70">
                     {group.section}
                   </p>
                 )}
-                <nav className="space-y-0.5" aria-label={group.section ?? "Primary"}>
+                <nav className="space-y-0.5" aria-label={group.section ?? "More"}>
                   {group.items.map(renderItem)}
                 </nav>
               </div>
             ))}
-
-            {secondaryItems.length > 0 && (
-              <div className="mt-4">
-                <p className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-sidebar-foreground/70">
-                  More
-                </p>
-                <nav className="space-y-0.5" aria-label="More sections">
-                  {secondaryItems.map(renderItem)}
-                </nav>
-              </div>
-            )}
           </div>
         </div>
 

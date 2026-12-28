@@ -421,7 +421,7 @@ export function CoordinatorTimesheets() {
   return (
     <div>
       <PageHeader
-        title="Intern Timesheets"
+        
         description="Centralized timesheets auto-generated from each intern's clock-in/out data."
         breadcrumb="Timesheets"
         actions={

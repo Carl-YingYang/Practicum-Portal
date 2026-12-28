@@ -168,7 +168,6 @@ export function JournalApprovalQueue() {
   return (
     <div>
       <PageHeader
-        title="Journal Approvals"
         description={`${pending.length} pending review · ${all.length} total`}
       />
 

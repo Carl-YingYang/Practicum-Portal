@@ -44,7 +44,7 @@ export const navConfig: Record<Role, NavItem[]> = {
   student: [
     {
       key: "dashboard",
-      label: "Dashboard",
+      label: "Home",
       shortLabel: "Home",
       view: "student.dashboard",
       icon: "dashboard",
@@ -102,7 +102,7 @@ export const navConfig: Record<Role, NavItem[]> = {
   supervisor: [
     {
       key: "dashboard",
-      label: "Dashboard",
+      label: "Home",
       shortLabel: "Home",
       view: "supervisor.dashboard",
       icon: "dashboard",
@@ -127,7 +127,7 @@ export const navConfig: Record<Role, NavItem[]> = {
     },
     {
       key: "journals",
-      label: "Journal Approvals",
+      label: "Journals",
       shortLabel: "Journals",
       view: "supervisor.journals",
       icon: "approvals",
@@ -163,7 +163,7 @@ export const navConfig: Record<Role, NavItem[]> = {
   coordinator: [
     {
       key: "dashboard",
-      label: "Dashboard",
+      label: "Home",
       shortLabel: "Home",
       view: "coordinator.dashboard",
       icon: "dashboard",
@@ -205,10 +205,18 @@ export const navConfig: Record<Role, NavItem[]> = {
     {
       key: "users",
       label: "Accounts",
-      shortLabel: "Users",
+      shortLabel: "Accounts",
       view: "coordinator.user-management",
       icon: "users",
       section: "People",
+    },
+    {
+      key: "timesheets",
+      label: "Timesheets",
+      shortLabel: "Timesheets",
+      view: "coordinator.timesheets",
+      icon: "timeClock",
+      section: "Workflow",
     },
     {
       key: "settings",
@@ -231,7 +239,7 @@ export const roleHomeView: Record<Role, ViewKey> = {
 /** Friendly page titles per view (for topbar + breadcrumb). */
 export const viewTitles: Record<ViewKey, string> = {
   login: "Sign in",
-  "student.dashboard": "Dashboard",
+  "student.dashboard": "Home",
   "student.journals": "My Journals",
   "student.journal-new": "New Journal",
   "student.journal-view": "Journal",
@@ -242,13 +250,13 @@ export const viewTitles: Record<ViewKey, string> = {
   "student.forms": "Forms",
   "student.form-view": "Form",
   "student.connect": "Connect to supervisor",
-  "supervisor.dashboard": "Dashboard",
+  "supervisor.dashboard": "Home",
   "supervisor.interns": "My Interns",
   "supervisor.intern-view": "Intern Detail",
   "supervisor.evaluations": "Evaluations",
   "supervisor.evaluation-new": "Create Evaluation",
   "supervisor.evaluation-view": "Evaluation",
-  "supervisor.journals": "Journal Approvals",
+  "supervisor.journals": "Journals",
   "supervisor.journal-review": "Review Journal",
       "supervisor.time-monitor": "My Interns",
   "supervisor.time-clock": "Time Clock",
@@ -256,7 +264,7 @@ export const viewTitles: Record<ViewKey, string> = {
   "supervisor.forms": "Forms",
   "supervisor.form-view": "View Form",
   "supervisor.profile": "My Profile",
-  "coordinator.dashboard": "Dashboard",
+  "coordinator.dashboard": "Home",
   "coordinator.students": "Students",
   "coordinator.who": "Students & Supervisors",
   "coordinator.forms": "Forms",
@@ -271,9 +279,9 @@ export const viewTitles: Record<ViewKey, string> = {
   "coordinator.journals": "All Journals",
   "coordinator.journal-view": "Journal",
     "coordinator.time-monitor": "Time Tracking",
-  "coordinator.timesheets": "Intern Timesheets",
+  "coordinator.timesheets": "Timesheets",
   "coordinator.time-clock": "Time Clock",
-      "coordinator.user-management": "Account Directory",
+      "coordinator.user-management": "Accounts",
   "coordinator.bulk-create": "Bulk Create Users",
   "coordinator.coordinator-new": "Add Coordinator",
   "coordinator.settings-school": "School Settings",
@@ -317,140 +325,99 @@ export const roleBreadcrumbs: Record<Role, string> = {
 };
 
 /**
- * Bottom tab bar items — shown only on mobile (<lg). Max 4 tabs, one of which
- * is always Profile so the user can always reach their account / switch role.
- * Primary navigation is here; the drawer is for secondary items.
+ * Bottom tab bar items — shown only on mobile (<lg). Home, Forms and the
+ * role's main tasks; everything else lives in the drawer under "More".
+ * Labels are the SAME words used in the side menu and page titles.
  */
 export const bottomTabs: Record<Role, NavItem[]> = {
   student: [
     {
       key: "dashboard",
-      label: "Dashboard",
-      shortLabel: "Home",
+      label: "Home",
       view: "student.dashboard",
       icon: "dashboard",
     },
     {
-      key: "journals",
-      label: "Journals",
-      shortLabel: "Journals",
-      view: "student.journals",
-      icon: "journals",
-    },
-    {
       key: "timeClock",
       label: "Time Clock",
-      shortLabel: "Time",
       view: "student.time-clock",
       icon: "timeClock",
     },
     {
-      key: "profile",
-      label: "Profile",
-      shortLabel: "Profile",
-      view: "student.profile",
-      icon: "profile",
+      key: "journals",
+      label: "Journals",
+      view: "student.journals",
+      icon: "journals",
+    },
+    {
+      key: "forms",
+      label: "Forms",
+      view: "student.forms",
+      icon: "forms",
     },
   ],
   supervisor: [
     {
       key: "dashboard",
-      label: "Dashboard",
-      shortLabel: "Home",
+      label: "Home",
       view: "supervisor.dashboard",
       icon: "dashboard",
     },
     {
+      key: "requests",
+      label: "Requests",
+      view: "supervisor.requests",
+      icon: "students",
+      badgeKey: "pendingLinkRequests",
+    },
+    {
       key: "journals",
-      label: "Journal Approvals",
-      shortLabel: "Queue",
+      label: "Journals",
       view: "supervisor.journals",
       icon: "approvals",
       badgeKey: "pendingJournals",
     },
     {
-      key: "interns",
-      label: "My Interns",
-      shortLabel: "Interns",
-      view: "supervisor.interns",
-      icon: "students",
-    },
-    {
-      key: "profile",
-      label: "Profile",
-      shortLabel: "Profile",
-      view: "supervisor.profile",
-      icon: "profile",
+      key: "forms",
+      label: "Forms",
+      view: "supervisor.forms",
+      icon: "forms",
     },
   ],
   coordinator: [
     {
       key: "dashboard",
-      label: "Dashboard",
-      shortLabel: "Home",
+      label: "Home",
       view: "coordinator.dashboard",
       icon: "dashboard",
     },
     {
+      key: "users",
+      label: "Accounts",
+      view: "coordinator.user-management",
+      icon: "users",
+    },
+    {
       key: "students",
       label: "Students",
-      shortLabel: "Students",
       view: "coordinator.students",
       icon: "students",
       badgeKey: "unassignedStudents",
     },
     {
-      key: "profile",
-      label: "Profile",
-      shortLabel: "Profile",
-      view: "coordinator.profile",
-      icon: "profile",
+      key: "forms",
+      label: "Forms",
+      view: "coordinator.forms",
+      icon: "forms",
     },
   ],
 };
 
-/** Secondary nav items — shown in the mobile drawer only (not the bottom bar). */
-export const secondaryNavItems: Record<Role, NavItem[]> = {
-  student: [
-    {
-      key: "evaluations",
-      label: "Evaluations",
-      shortLabel: "Evals",
-      view: "student.evaluations",
-      icon: "evaluations",
-    },
-  ],
-  supervisor: [
-    {
-      key: "evaluations",
-      label: "Evaluations",
-      shortLabel: "Evals",
-      view: "supervisor.evaluations",
-      icon: "evaluations",
-      badgeKey: "pendingEvaluations",
-    },
-  ],
-  coordinator: [
-    {
-      key: "evaluations",
-      label: "Evaluations",
-      shortLabel: "Evals",
-      view: "coordinator.evaluations",
-      icon: "allEvaluations",
-    },
-    {
-      key: "journals",
-      label: "Journals",
-      shortLabel: "Journals",
-      view: "coordinator.journals",
-      icon: "allJournals",
-    },
-    {
-      key: "timesheets",
-      label: "Timesheets",
-      shortLabel: "Timesheets",
-      view: "coordinator.timesheets",
-      icon: "timeClock",
-    },
-  ],
-};
+/**
+ * Drawer items — everything NOT in the bottom bar, under "More". Derived
+ * from the side menu so the names always match.
+ */
+export function moreNavItems(role: Role): NavItem[] {
+  const inBar = new Set(bottomTabs[role].map((t) => t.view));
+  return navConfig[role].filter((item) => !inBar.has(item.view));
+}

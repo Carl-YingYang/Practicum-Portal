@@ -68,7 +68,7 @@ export function JournalReview() {
       <div>
         <PageHeader
           showBack
-          breadcrumb="Journal Approvals"
+          breadcrumb="Journals"
           title="Journal not found"
         />
         <EmptyState
@@ -137,7 +137,7 @@ export function JournalReview() {
     <div>
       <PageHeader
         showBack
-        breadcrumb="Journal Approvals"
+        breadcrumb="Journals"
         title="Review Journal"
         description={journalPeriodLabel(journal)}
         actions={<JournalStatusBadge status={journal.status} />}

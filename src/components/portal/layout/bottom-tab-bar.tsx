@@ -25,6 +25,26 @@ export function BottomTabBar() {
   const students = useAppStore((s) => s.students);
   const evaluations = useAppStore((s) => s.evaluations);
   const journals = useAppStore((s) => s.journals);
+  const [linkRequests, setLinkRequests] = React.useState(0);
+
+  // Supervisor Requests badge — the pending count lives on the server.
+  React.useEffect(() => {
+    if (role !== "supervisor") return;
+    let alive = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/link-requests", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (alive) setLinkRequests((payload.requests ?? []).length);
+      } catch {
+        // The badge simply stays at 0.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [role, view]);
 
   if (!role || !currentUser) return null;
   const tabs = bottomTabs[role];
@@ -56,6 +76,9 @@ export function BottomTabBar() {
     }
     if (badgeKey === "unassignedStudents") {
       return students.filter((s) => !s.supervisorId).length;
+    }
+    if (badgeKey === "pendingLinkRequests") {
+      return linkRequests;
     }
     return undefined;
   };
