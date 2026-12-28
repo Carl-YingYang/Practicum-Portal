@@ -1,0 +1,4 @@
+skip - student/student.form-view: no data to open this screen (no record id)
+skip - supervisor/supervisor.interns: no visible trigger for "timesheet" [3 in DOM]
+skip - coordinator/coordinator.students: no visible trigger for "reassign-supervisor" (step 0) [10 in DOM]
+skip - coordinator/coordinator.timesheets: no visible trigger for "timesheet"

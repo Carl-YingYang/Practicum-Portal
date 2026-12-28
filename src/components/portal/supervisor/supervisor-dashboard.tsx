@@ -2,6 +2,7 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { EditorialDashboard } from "@/components/portal/shared/editorial-dashboard";
+import { IS_DEVELOPMENT } from "@/lib/runtime";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, Copy, Printer, QrCode } from "lucide-react";
 
@@ -67,7 +68,7 @@ function InviteMyStudentsBody() {
             Print QR
           </Button>
         </div>
-        {invite.linkHostIsLocal && (
+        {IS_DEVELOPMENT && invite.linkHostIsLocal && (
           <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
             Warning: this link points to this machine (localhost). Set
             APP_ORIGIN to your school&apos;s address so students can open it.

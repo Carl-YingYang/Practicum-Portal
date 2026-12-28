@@ -256,7 +256,7 @@ const { startServer } = require("./server-harness.cjs");
       .first()
       .click();
     await page
-      .getByRole("heading", { name: "Account Directory", exact: true })
+      .getByRole("heading", { name: "Accounts", exact: true })
       .waitFor();
     await page
       .getByRole("button", { name: "Invite people", exact: true })
@@ -318,7 +318,7 @@ const { startServer } = require("./server-harness.cjs");
       .last()
       .click();
     await page
-      .getByRole("heading", { name: "Account Directory", exact: true })
+      .getByRole("heading", { name: "Accounts", exact: true })
       .waitFor();
     await noOverflow("Mobile user management");
     await screenshot("coordinator-users-mobile");

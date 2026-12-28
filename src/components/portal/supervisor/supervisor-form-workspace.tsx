@@ -315,7 +315,7 @@ export function SupervisorFormWorkspace({
         onOpenChange={setSubmitOpen}
         title="Submit these responses?"
         description="Check your answers before submitting. The coordinator can review them and request revisions; submitted responses are locked."
-        confirmLabel="Submit responses"
+        confirmLabel="Send my answers"
         onConfirm={handleSubmit}
       />
       <ConfirmDialog
@@ -657,7 +657,7 @@ export function SupervisorFormWorkspace({
             <Send className="h-3.5 w-3.5" />
             {status === "needs_revision"
               ? "Resubmit responses"
-              : "Submit responses"}
+              : "Send my answers"}
           </Button>
         </div>
       )}

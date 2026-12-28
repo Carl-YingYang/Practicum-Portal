@@ -123,7 +123,7 @@ export function EditorialDashboard({ role }: { role: Role }) {
             detail: "awaiting supervisor review",
           },
           {
-            label: "Cohort hours",
+            label: "Total student hours",
             value: `${totalHours.toFixed(1)}`,
             detail: "from completed attendance",
           },
@@ -472,8 +472,9 @@ export function EditorialDashboard({ role }: { role: Role }) {
               {configuredTerm()}
             </p>
             <p className="mt-4 text-xs leading-6 text-muted-foreground">
-              Local prototype. Changes are saved in this browser. Use the
-              profile menu to explore another demo role.
+              Your changes are saved automatically.
+              {state.demoAccounts.length > 0 &&
+                " Use the profile menu to try another demo role."}
             </p>
           </div>
         </aside>

@@ -153,24 +153,21 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           </div>
         </main>
-        {/* Footer — desktop only. Sticky to bottom via mt-auto. Bottom tab bar
-            replaces it on mobile (<lg). Clean: brand + user agreement link. */}
-        <footer className="mt-auto hidden border-t border-border/60 bg-background/50 px-4 py-2.5 sm:px-6 lg:block lg:px-8">
-          <div className="mx-auto flex w-full max-w-7xl items-center justify-end gap-2 text-xs text-muted-foreground">
-            <div className="flex items-center gap-4">
-              <span>Connected test platform</span>
-              {canReset && (
-                <button
-                  type="button"
-                  className="underline underline-offset-4"
-                  onClick={() => setResetOpen(true)}
-                >
-                  Reset test data
-                </button>
-              )}
+        {/* Footer — desktop only, and only for the test-data reset in demo
+            mode. Bottom tab bar replaces it on mobile (<lg). */}
+        {canReset && (
+          <footer className="mt-auto hidden border-t border-border/60 bg-background/50 px-4 py-2.5 sm:px-6 lg:block lg:px-8">
+            <div className="mx-auto flex w-full max-w-7xl items-center justify-end gap-2 text-xs text-muted-foreground">
+              <button
+                type="button"
+                className="underline underline-offset-4"
+                onClick={() => setResetOpen(true)}
+              >
+                Reset test data
+              </button>
             </div>
-          </div>
-        </footer>
+          </footer>
+        )}
       </div>
 
       {/* Mobile primary navigation — sticky bottom tab bar (<lg only). */}

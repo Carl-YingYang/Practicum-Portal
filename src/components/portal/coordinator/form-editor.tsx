@@ -259,7 +259,7 @@ export function FormEditor({ formId }: { formId?: string }) {
     if (!form || form.status !== "draft" || pending) return;
     addFormBlock(form.id, type, afterBlockId);
     toast({
-      title: "Block added",
+      title: "Question added",
       description: BLOCK_TYPES.find((b) => b.type === type)?.label,
     });
   }
@@ -272,7 +272,7 @@ export function FormEditor({ formId }: { formId?: string }) {
     if (form.blocks.length === 0) {
       toast({
         title: "Cannot publish empty form",
-        description: "Add at least one block first.",
+        description: "Add at least one question first.",
         variant: "destructive",
       });
       return;
@@ -648,7 +648,7 @@ export function FormEditor({ formId }: { formId?: string }) {
                   </div>
                   <div className="space-y-1">
                     <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                      Blocks
+                      Questions
                     </Label>
                     <div className="flex h-9 items-center rounded-md border border-input bg-muted/30 px-2.5 text-[13px] text-muted-foreground">
                       {form.blocks.length} total
@@ -729,7 +729,7 @@ export function FormEditor({ formId }: { formId?: string }) {
                   ))}
                   {form.blocks.length === 0 && (
                     <p className="text-[12.5px] text-muted-foreground">
-                      No blocks yet — switch to Edit to add some.
+                      No questions yet — switch to Edit to add some.
                     </p>
                   )}
                 </div>
@@ -767,7 +767,7 @@ export function FormEditor({ formId }: { formId?: string }) {
                     {form.blocks.length === 0 && (
                       <div className="rounded-lg border border-dashed border-border/70 bg-muted/20 p-6 text-center">
                         <p className="text-[13px] text-muted-foreground">
-                          Start by inserting a block above.
+                          Start by adding a question.
                         </p>
                       </div>
                     )}
@@ -786,7 +786,7 @@ export function FormEditor({ formId }: { formId?: string }) {
                       size="sm"
                       className="gap-1.5 text-muted-foreground"
                     >
-                      <Plus className="h-3.5 w-3.5" /> Add block at end
+                      <Plus className="h-3.5 w-3.5" /> Add a question at the end
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="center" className="w-56">
@@ -806,7 +806,7 @@ export function FormEditor({ formId }: { formId?: string }) {
 
           {/* Right: insert helper / tips */}
           <aside className="hidden min-w-0 xl:block">
-            <SectionCard title="Block types" className="sticky top-36">
+            <SectionCard title="Question types" className="sticky top-36">
               <ul className="space-y-1.5">
                 {BLOCK_TYPES.map((b) => (
                   <li key={b.type}>
@@ -931,7 +931,7 @@ function SortableBlock({
             variant="ghost"
             size="icon"
             className="size-11"
-            aria-label="Move block up"
+            aria-label="Move question up"
             onClick={onMoveUp}
             disabled={index === 0}
           >
@@ -941,7 +941,7 @@ function SortableBlock({
             variant="ghost"
             size="icon"
             className="size-11"
-            aria-label="Move block down"
+            aria-label="Move question down"
             onClick={onMoveDown}
             disabled={index === total - 1}
           >
@@ -951,7 +951,7 @@ function SortableBlock({
             variant="ghost"
             size="icon"
             className="size-11"
-            aria-label="Duplicate block"
+            aria-label="Duplicate question"
             onClick={onDuplicate}
           >
             <Copy className="h-3.5 w-3.5" />
@@ -960,7 +960,7 @@ function SortableBlock({
             variant="ghost"
             size="icon"
             className="size-11 text-muted-foreground hover:text-destructive"
-            aria-label="Remove block"
+            aria-label="Remove question"
             onClick={onRemove}
           >
             <Trash2 className="h-3.5 w-3.5" />

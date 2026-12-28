@@ -177,7 +177,7 @@ export function PageActions({
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Prototype: switch demo role
+                    Switch demo role
                   </DropdownMenuLabel>
                   {demoUsers
                     .filter(

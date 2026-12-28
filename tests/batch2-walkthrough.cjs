@@ -270,14 +270,14 @@ const RUN = Math.random().toString(36).slice(2, 8);
     });
     await page.evaluate(() => {
       const btn = Array.from(document.querySelectorAll("button")).find((b) =>
-        /Submit responses/.test(b.textContent || ""),
+        /Send my answers/.test(b.textContent || ""),
       );
       btn?.click();
     });
     await page.waitForTimeout(700);
     await page.evaluate(() => {
       const btn = Array.from(document.querySelectorAll("button")).find((b) =>
-        /Submit responses/.test(b.textContent || ""),
+        /Send my answers/.test(b.textContent || ""),
       );
       btn?.click();
     });

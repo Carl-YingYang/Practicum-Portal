@@ -3,6 +3,7 @@ import * as React from "react";
 import { flushChanges } from "@/client/portal-client";
 import { useAppStore } from "@/store/use-app-store";
 import { formatDate, getCompany } from "@/lib/selectors";
+import { IS_DEVELOPMENT } from "@/lib/runtime";
 import { ACCOUNT_STATUS_LABELS } from "@/lib/types";
 import type {
   AccountStatus,
@@ -1060,7 +1061,7 @@ export function UserManagement() {
                       {inviteInfo.joinCode}
                     </span>
                   </p>
-                  {inviteInfo.linkHostIsLocal && (
+                  {IS_DEVELOPMENT && inviteInfo.linkHostIsLocal && (
                     <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
                       Warning: this link points to this machine (localhost).
                       Set APP_ORIGIN to your school&apos;s address so students

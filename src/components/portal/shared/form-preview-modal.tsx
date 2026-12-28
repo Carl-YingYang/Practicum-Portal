@@ -99,7 +99,7 @@ export function FormPreviewModal({
         {/* Meta strip */}
         <div className="flex flex-wrap items-center gap-3 border-b border-border/60 bg-muted/20 px-5 py-2 text-[11.5px] text-muted-foreground">
           <span className="inline-flex items-center gap-1">
-            <Layers className="h-3 w-3" /> {blockCount} {blockCount === 1 ? "block" : "blocks"}
+            <Layers className="h-3 w-3" /> {blockCount} {blockCount === 1 ? "question" : "questions"}
           </span>
           {ratingTables > 0 && (
             <span className="inline-flex items-center gap-1">
@@ -123,7 +123,7 @@ export function FormPreviewModal({
           <div className="print-area space-y-3.5 px-5 py-4">
             {form.blocks.length === 0 ? (
               <div className="rounded-md border border-dashed border-border/70 px-4 py-8 text-center text-[12px] text-muted-foreground">
-                This form has no blocks yet. Open the editor to add questions, rating tables, and signature fields.
+                This form has no questions yet. Open the editor to add questions, rating tables, and signature fields.
               </div>
             ) : (
               form.blocks.map((b) => (

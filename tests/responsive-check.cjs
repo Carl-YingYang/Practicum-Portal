@@ -52,7 +52,6 @@ const SCREENS = {
     "coordinator.supervisor-view",
     "coordinator.evaluation-view",
     "coordinator.journal-view",
-    "coordinator.timesheets",
   ],
 };
 
