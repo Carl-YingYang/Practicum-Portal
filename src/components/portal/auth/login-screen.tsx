@@ -108,7 +108,7 @@ export function LoginScreen() {
       setInvite(await previewInvitation(token));
     } catch (e) {
       setInvite(null);
-      setError(e instanceof Error ? e.message : "This link is not valid.");
+      setError(e instanceof Error ? e.message : "This link is not valid. Ask your school for a new one.");
     } finally {
       authLock.current = false;
       setBusy(false);
@@ -131,7 +131,7 @@ export function LoginScreen() {
         : raw;
       await activateInvitation(token, newPassword);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Activation failed.");
+      setError(e instanceof Error ? e.message : "Could not set the password. Ask your school for a new invite link.");
     } finally {
       authLock.current = false;
       setBusy(false);
@@ -145,7 +145,7 @@ export function LoginScreen() {
     try {
       await demoSignIn(userId);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Preview failed.");
+      setError(error instanceof Error ? error.message : "Could not open the demo. Check your connection and try again.");
     } finally {
       authLock.current = false;
       setBusy(false);

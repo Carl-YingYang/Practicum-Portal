@@ -222,7 +222,7 @@ export function RegistrationScreen() {
         message: payload.message,
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Registration failed.");
+      setError(e instanceof Error ? e.message : "Could not create the account. Check the highlighted fields and try again.");
     } finally {
       setBusy(false);
     }
@@ -239,7 +239,7 @@ export function RegistrationScreen() {
       });
       const payload = await response.json();
       if (!response.ok)
-        throw new Error(payload?.error ?? "The join request failed.");
+        throw new Error(payload?.error ?? "Your request was not sent. Check the code and your connection, then try again.");
       setStage({
         kind: "done",
         title: "Request sent!",
@@ -247,7 +247,7 @@ export function RegistrationScreen() {
       });
     } catch (e) {
       // A failed request is shown as a failure, never as success.
-      setError(e instanceof Error ? e.message : "The join request failed.");
+      setError(e instanceof Error ? e.message : "Your request was not sent. Check the code and your connection, then try again.");
     } finally {
       setBusy(false);
     }
@@ -284,7 +284,7 @@ export function RegistrationScreen() {
       // Session is live — go straight into the new workspace.
       window.location.href = "/";
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Sign-up failed.");
+      setError(e instanceof Error ? e.message : "Could not create the account. Check your connection and try again.");
     } finally {
       setBusy(false);
     }

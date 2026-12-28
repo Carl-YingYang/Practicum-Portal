@@ -170,7 +170,7 @@ export function StudentConnect() {
                     ? "Accepted"
                     : r.status === "declined"
                       ? "Declined"
-                      : "Waiting"}
+                      : "Pending"}
                 </Badge>
               </li>
             ))}

@@ -58,10 +58,10 @@ export function CoordinatorLinks() {
       const response = await fetch("/api/school-links", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok)
-        throw new Error(payload?.error ?? "Could not load the join links.");
+        throw new Error(payload?.error ?? "Could not load the join links. Check your connection, then try again.");
       setData(payload);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load the join links.");
+      setError(e instanceof Error ? e.message : "Could not load the join links. Check your connection, then try again.");
     }
   }, []);
 
@@ -83,7 +83,7 @@ export function CoordinatorLinks() {
       toast.success("New code created. Old stops working.");
       void load();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not regenerate.");
+      toast.error(e instanceof Error ? e.message : "Could not make a new code. Check your connection, then try again.");
     } finally {
       setRegenBusy(null);
     }
@@ -230,7 +230,7 @@ export function ResetLinkMenuItem({
       onClick={(event) => {
         event.stopPropagation();
         void createResetLink(accountId, label).catch((e: unknown) =>
-          toast.error(e instanceof Error ? e.message : "Could not create the link."),
+          toast.error(e instanceof Error ? e.message : "Could not create the link. Check your connection, then try again."),
         );
       }}
     >

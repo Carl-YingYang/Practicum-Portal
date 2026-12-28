@@ -234,7 +234,7 @@ export function CreateFormWizard({
         navigate("coordinator.forms");
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save form. Retry.");
+      setError(e instanceof Error ? e.message : "The form was not saved. Check your connection, then try again.");
     } finally {
       setPending(false);
     }

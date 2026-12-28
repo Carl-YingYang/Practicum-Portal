@@ -161,7 +161,7 @@ export function AttendanceCorrections({
               {saving
                 ? "Saving request…"
                 : selected.corrections?.some((c) => c.status === "pending")
-                  ? "Awaiting supervisor review"
+                  ? "Pending"
                   : "Request correction"}
             </Button>
           </fieldset>

@@ -4,7 +4,9 @@ import * as React from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
+import { EmptyState } from "@/components/portal/shared/empty-state";
 import { Badge } from "@/components/portal/shared/badges";
+import { Users } from "lucide-react";
 import { UnassignedBadge } from "@/components/portal/shared/badges";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -215,6 +217,18 @@ export function WhoIsWithWhom() {
         </p>
       </div>
 
+      {students.length === 0 ? (
+        <SectionCard>
+          <EmptyState
+            icon={Users}
+            title="No students yet"
+            description="Add students first — open Accounts, or use the Add Student button on the Students page. Once a student has a supervisor, their placement shows here."
+            actionLabel="Go to Students"
+            onAction={() => navigate("coordinator.students")}
+          />
+        </SectionCard>
+      ) : (
+        <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative w-full sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -280,6 +294,8 @@ export function WhoIsWithWhom() {
           </SectionCard>
         );
       })}
+        </>
+      )}
 
       {/* Assign / Move dialog: one obvious action. */}
       {assignTarget && (

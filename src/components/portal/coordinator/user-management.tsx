@@ -292,7 +292,7 @@ export function UserManagement() {
         );
       }
     } catch (e) {
-      setRegError(e instanceof Error ? e.message : "Something went wrong.");
+      setRegError(e instanceof Error ? e.message : "Something went wrong. Check your connection, then try again.");
     } finally {
       setRegBusy(false);
     }
@@ -318,14 +318,14 @@ export function UserManagement() {
       });
       const payload = await response.json();
       if (!response.ok)
-        throw new Error(payload?.error ?? "The invitation could not be sent.");
+        throw new Error(payload?.error ?? "The invite was not sent. Check the email address and your connection, then try again.");
       setInviteLink({
         url: payload.url,
         expiresAt: payload.expiresAt,
       });
     } catch (e) {
       setInviteError(
-        e instanceof Error ? e.message : "The invitation could not be sent.",
+        e instanceof Error ? e.message : "The invite was not sent. Check the email address and your connection, then try again.",
       );
     } finally {
       setInviteBusy(false);
@@ -865,7 +865,7 @@ export function UserManagement() {
           )}
         </div>
 
-        {/* Account tabs: Active / Waiting for approval / Disabled */}
+        {/* Account tabs: Active / Pending approval / Disabled */}
         <Tabs
           value={tab}
           onValueChange={(value) =>
@@ -878,7 +878,7 @@ export function UserManagement() {
                 Active
               </TabsTrigger>
               <TabsTrigger value="pending" className="flex-1 sm:flex-none">
-                Waiting for approval
+                Pending approval
                 {pendingCount > 0 ? ` (${pendingCount})` : ""}
               </TabsTrigger>
               <TabsTrigger value="disabled" className="flex-1 sm:flex-none">
