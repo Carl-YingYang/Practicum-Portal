@@ -4,7 +4,7 @@ import {
   runQueuedAction,
   useActionRunner,
 } from "@/components/portal/shared/action-feedback";
-import { AttendanceCorrections } from "./attendance-corrections";
+import { AttendanceCorrections, CorrectionRequestModal } from "./attendance-corrections";
 import { useAppStore } from "@/store/use-app-store";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
@@ -33,6 +33,7 @@ import {
   FileSpreadsheet,
   FileType2,
   Coffee,
+  Pencil,
 } from "lucide-react";
 import {
   activeTimeLog,
@@ -109,6 +110,7 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const companies = useAppStore((s) => s.companies);
   const supervisors = useAppStore((s) => s.supervisors);
   const timeLogs = useAppStore((s) => s.timeLogs);
+  const schoolAutoOut = useAppStore((s) => s.schoolIdentity.autoOutTime);
   const clockIn = useAppStore((s) => s.clockIn);
   const clockOut = useAppStore((s) => s.clockOut);
   const deleteTimeLog = useAppStore((s) => s.deleteTimeLog);
@@ -123,9 +125,13 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const [note, setNote] = React.useState("");
   const [outNote, setOutNote] = React.useState("");
   const [tab, setTab] = React.useState<"clock" | "timesheet">("clock");
-  // "Automatically time me out at" — defaults to 8:00 PM; the server also
-  // enforces a hard stop if the browser never comes back.
-  const [autoOut, setAutoOut] = React.useState("20:00");
+  // "Automatically time me out at" — the coordinator's school default; the
+  // server also enforces a hard stop if the browser never comes back.
+  const [autoOut, setAutoOut] = React.useState(schoolAutoOut ?? "20:00");
+  // A tapped log opens the centered clock-out correction modal.
+  const [correctionTarget, setCorrectionTarget] = React.useState<TimeLog | null>(
+    null,
+  );
   // Hooks must run on EVERY render — declared before the early returns below.
   const runAction = useActionRunner();
   if (!entity) {
@@ -822,16 +828,30 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
             <WeeklyGroupedSessions
               sessions={allLogs}
               renderRowAction={(t) => (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                  disabled={!!t.corrections?.length || saving}
-                  onClick={() => void handleDelete(t)}
-                  aria-label="Delete session"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                    disabled={!!t.corrections?.some(
+                      (c) => c.status === "pending",
+                    )}
+                    onClick={() => setCorrectionTarget(t)}
+                    aria-label="Request clock-out correction"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    disabled={!!t.corrections?.length || saving}
+                    onClick={() => void handleDelete(t)}
+                    aria-label="Delete session"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </>
               )}
               emptyState={
                 <div className="p-5">
@@ -848,6 +868,17 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
       )}
 
       {isStudent && <AttendanceCorrections userId={userId} />}
+
+      {isStudent && (
+        <CorrectionRequestModal
+          key={correctionTarget?.id ?? "none"}
+          log={correctionTarget}
+          open={correctionTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setCorrectionTarget(null);
+          }}
+        />
+      )}
     </>
   );
 }

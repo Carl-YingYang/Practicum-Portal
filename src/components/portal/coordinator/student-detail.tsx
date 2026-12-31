@@ -44,7 +44,6 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import {
-  Pencil,
   FileText,
   Eye,
   Building2,
@@ -57,8 +56,16 @@ import {
   CalendarRange,
   UserCog,
   Award,
+  UserRoundX,
+  UserRoundCheck,
 } from "lucide-react";
 import { ReassignSupervisorSheet } from "@/components/portal/shared/reassign-supervisor-sheet";
+import { ConfirmDialog } from "@/components/portal/shared/confirm-dialog";
+import {
+  runQueuedAction,
+  useActionRunner,
+} from "@/components/portal/shared/action-feedback";
+import { cn } from "@/lib/utils";
 
 export function StudentDetail({ studentId }: { studentId?: string }) {
   const navigate = useAppStore((s) => s.navigate);
@@ -74,6 +81,9 @@ export function StudentDetail({ studentId }: { studentId?: string }) {
   const [pdfOpen, setPdfOpen] = React.useState(false);
   const [accreditationOpen, setAccreditationOpen] = React.useState(false);
   const [reassignOpen, setReassignOpen] = React.useState(false);
+  const [statusOpen, setStatusOpen] = React.useState(false);
+  const updateStudent = useAppStore((s) => s.updateStudent);
+  const runAction = useActionRunner();
   const [now, setNow] = React.useState(() => Date.now());
   React.useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -216,16 +226,6 @@ export function StudentDetail({ studentId }: { studentId?: string }) {
         showBack
         actions={
           <>
-            <Button
-              variant="outline"
-              className="w-full sm:w-auto"
-              onClick={() =>
-                navigate("coordinator.student-new", { studentId: student.id })
-              }
-            >
-              <Pencil className="h-4 w-4" />
-              Edit
-            </Button>
             <Button onClick={() => setPdfOpen(true)} className="w-full sm:w-auto">
               <FileText className="h-4 w-4" />
               Generate PDF
@@ -244,6 +244,23 @@ export function StudentDetail({ studentId }: { studentId?: string }) {
             >
               <UserCog className="h-4 w-4" />
               Reassign
+            </Button>
+            <Button
+              variant="outline"
+              className={cn(
+                "w-full sm:w-auto",
+                student.status === "active"
+                  ? "text-destructive hover:text-destructive"
+                  : "text-emerald-700 hover:text-emerald-700",
+              )}
+              onClick={() => setStatusOpen(true)}
+            >
+              {student.status === "active" ? (
+                <UserRoundX className="h-4 w-4" />
+              ) : (
+                <UserRoundCheck className="h-4 w-4" />
+              )}
+              {student.status === "active" ? "Deactivate" : "Reactivate"}
             </Button>
           </>
         }
@@ -594,6 +611,44 @@ export function StudentDetail({ studentId }: { studentId?: string }) {
         open={reassignOpen}
         onOpenChange={setReassignOpen}
         student={student}
+      />
+
+      <ConfirmDialog
+        open={statusOpen}
+        onOpenChange={setStatusOpen}
+        title={
+          student.status === "active"
+            ? `Deactivate ${student.name}?`
+            : `Reactivate ${student.name}?`
+        }
+        description={
+          student.status === "active"
+            ? "The student can no longer sign in. Their journals, forms and hours are kept and can be reviewed anytime. Students edit their own details from their profile."
+            : "The student can sign in again and continue their practicum."
+        }
+        confirmLabel={student.status === "active" ? "Deactivate" : "Reactivate"}
+        destructive={student.status === "active"}
+        onConfirm={() =>
+          void runQueuedAction(
+            runAction,
+            {
+              working:
+                student.status === "active"
+                  ? `Deactivating ${student.name}...`
+                  : `Reactivating ${student.name}...`,
+              success:
+                student.status === "active"
+                  ? `${student.name} deactivated. The student can no longer sign in.`
+                  : `${student.name} reactivated.`,
+              errorHint:
+                "The status was not changed. Check your connection, then try again.",
+            },
+            () =>
+              updateStudent(student.id, {
+                status: student.status === "active" ? "inactive" : "active",
+              }),
+          )
+        }
       />
     </div>
   );

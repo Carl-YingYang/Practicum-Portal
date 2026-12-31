@@ -432,14 +432,6 @@ export function StudentsList() {
               <Eye className="h-4 w-4" />
               View
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                navigate("coordinator.student-new", { studentId: r.student.id })
-              }
-            >
-              <Pencil className="h-4 w-4" />
-              Edit
-            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setReassignTarget(r.student)}>
               <UserCog className="h-4 w-4" />
               Reassign supervisor

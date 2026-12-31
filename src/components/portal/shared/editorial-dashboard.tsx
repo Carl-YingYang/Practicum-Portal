@@ -17,7 +17,6 @@ import {
   submissionFor,
 } from "@/lib/selectors";
 import { ROLE_LABELS, type Role, type ViewKey } from "@/lib/types";
-import { SchoolIdentityModal } from "./school-identity-modal";
 import { FirstUseChecklist } from "./first-use-checklist";
 
 export function EditorialDashboard({ role }: { role: Role }) {
@@ -36,7 +35,6 @@ export function EditorialDashboard({ role }: { role: Role }) {
     navigate,
   } = state;
   const [now, setNow] = useState(() => Date.now());
-  const [schoolOpen, setSchoolOpen] = useState(false);
   const [linkRequests, setLinkRequests] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -232,6 +230,37 @@ export function EditorialDashboard({ role }: { role: Role }) {
 
   return (
     <div className="space-y-7">
+      {/* Student cover — the coordinator-assigned school banner, applied
+          automatically. No per-user configuration, so nothing conflicts. */}
+      {role === "student" && schoolIdentity.heroImage && (
+        <div className="relative overflow-hidden rounded-xl border border-border">
+          <img
+            src={schoolIdentity.heroImage}
+            alt=""
+            className="h-36 w-full object-cover sm:h-44"
+          />
+          <div className="absolute inset-0 bg-slate-950/30" />
+          <div className="absolute bottom-0 left-0 flex items-center gap-2 p-3">
+            {schoolIdentity.logoDataUrl && (
+              <img
+                src={schoolIdentity.logoDataUrl}
+                alt=""
+                className="h-9 w-9 rounded-lg bg-white/90 object-contain p-1"
+              />
+            )}
+            <div>
+              <p className="text-sm font-semibold text-white">
+                {schoolIdentity.name}
+              </p>
+              {schoolIdentity.tagline && (
+                <p className="text-[11px] text-white/80">
+                  {schoolIdentity.tagline}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       <section className="flex flex-col justify-between gap-5 border-b border-border pb-7 sm:flex-row sm:items-end">
         <div>
           <p className="editorial-eyebrow">{ROLE_LABELS[role]} / Overview</p>
@@ -401,7 +430,7 @@ export function EditorialDashboard({ role }: { role: Role }) {
               />
             )}
             <div className="p-5">
-              <p className="editorial-eyebrow">Your institution</p>
+              <p className="editorial-eyebrow">Your school</p>
               <h2 className="mt-3 text-xl font-semibold tracking-tight">
                 {schoolIdentity.name}
               </h2>
@@ -409,12 +438,6 @@ export function EditorialDashboard({ role }: { role: Role }) {
                 {schoolIdentity.address ||
                   "A shared space for your practicum community."}
               </p>
-              <button
-                onClick={() => setSchoolOpen(true)}
-                className="mt-4 inline-flex items-center gap-2 text-xs font-medium"
-              >
-                School details <ArrowUpRight className="size-3" />
-              </button>
             </div>
           </section>
           {student && visible?.timeClock !== false && (
@@ -481,7 +504,6 @@ export function EditorialDashboard({ role }: { role: Role }) {
           </div>
         </aside>
       </div>
-      <SchoolIdentityModal open={schoolOpen} onOpenChange={setSchoolOpen} />
     </div>
   );
 }

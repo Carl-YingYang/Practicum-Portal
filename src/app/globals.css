@@ -423,32 +423,20 @@
   /* Blue gradient — hero panels, login left side, footer
      Monochromatic blue: deep navy → vibrant blue → darker navy */
   .bg-ici-navy-gradient {
-    background-image:
-      radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--blue-lightest) 14%, transparent) 0, transparent 42%),
-      radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--blue) 22%, transparent) 0, transparent 38%),
-      linear-gradient(135deg, var(--blue-deep) 0%, var(--blue) 55%, var(--blue-darker) 100%);
+    background: var(--blue-deep);
   }
 
   .dark .bg-ici-navy-gradient {
-    background-image:
-      radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--blue-lightest) 12%, transparent) 0, transparent 42%),
-      radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--blue) 18%, transparent) 0, transparent 38%),
-      linear-gradient(135deg, var(--blue-darker) 0%, var(--blue-deep) 55%, var(--blue-darkest) 100%);
+    background: var(--blue-darker);
   }
 
   /* Backwards-compat alias */
   .bg-brand-gradient {
-    background-image:
-      radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--blue-lightest) 14%, transparent) 0, transparent 42%),
-      radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--blue) 22%, transparent) 0, transparent 38%),
-      linear-gradient(135deg, var(--blue-deep) 0%, var(--blue) 55%, var(--blue-darker) 100%);
+    background: var(--blue-deep);
   }
 
   .dark .bg-brand-gradient {
-    background-image:
-      radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--blue-lightest) 12%, transparent) 0, transparent 42%),
-      radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--blue) 18%, transparent) 0, transparent 38%),
-      linear-gradient(135deg, var(--blue-darker) 0%, var(--blue-deep) 55%, var(--blue-darkest) 100%);
+    background: var(--blue-darker);
   }
 
   /* Glassmorphism — sticky surfaces */
@@ -881,20 +869,16 @@
   transform: translateY(-50%);
   width: 3px;
   height: 70%;
-  background: linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 50%, transparent));
+  background: var(--primary);
   border-radius: 2px;
 }
 
-/* Gradient surface tint — adds a subtle primary-tinted wash to a container */
+/* Former gradient surface tint — now flat by design (no gradients). */
 .gradient-tint {
-  background-image:
-    radial-gradient(ellipse at top left, color-mix(in srgb, var(--primary) 6%, transparent), transparent 50%),
-    radial-gradient(ellipse at bottom right, color-mix(in srgb, var(--primary) 4%, transparent), transparent 50%);
+  background-image: none;
 }
 .dark .gradient-tint {
-  background-image:
-    radial-gradient(ellipse at top left, color-mix(in srgb, var(--primary) 14%, transparent), transparent 50%),
-    radial-gradient(ellipse at bottom right, color-mix(in srgb, var(--primary) 8%, transparent), transparent 50%);
+  background-image: none;
 }
 
 /* Soft pulse animation for live indicators (e.g. active clock-in dot) */
@@ -915,33 +899,25 @@
   animation: portal-item-rise 320ms var(--ease-calm) backwards;
 }
 
-/* Empty state illustration accent — gentle gradient halo behind the icon */
+/* Empty state accent — flat, no halo */
 .empty-halo {
   position: relative;
 }
 .empty-halo::before {
-  content: "";
-  position: absolute;
-  inset: -20% -10%;
-  background: radial-gradient(circle at center, color-mix(in srgb, var(--primary) 10%, transparent), transparent 65%);
-  filter: blur(12px);
-  z-index: -1;
-  pointer-events: none;
+  content: none;
 }
 
-/* Stat number — gradient text for emphasis */
+/* Stat number — solid color (gradients removed by design request). */
 .stat-number-gradient {
-  background: linear-gradient(135deg, var(--foreground), color-mix(in srgb, var(--primary) 70%, var(--foreground)));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: inherit;
 }
 
-/* Subtle gradient divider */
+/* Flat divider */
 .gradient-divider {
   height: 1px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 35%, var(--border)), transparent);
+  background: var(--border);
 }
 
 /* Practo editorial system: neutral surfaces; school colors are secondary. */
