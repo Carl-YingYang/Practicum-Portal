@@ -126,6 +126,8 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   // "Automatically time me out at" — defaults to 8:00 PM; the server also
   // enforces a hard stop if the browser never comes back.
   const [autoOut, setAutoOut] = React.useState("20:00");
+  // Hooks must run on EVERY render — declared before the early returns below.
+  const runAction = useActionRunner();
   if (!entity) {
     return (
       <EmptyState
@@ -159,7 +161,6 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const defaultDescription = isStudent
     ? "Track your practicum hours with clock-in and clock-out sessions."
     : `Track your ${roleLabel.toLowerCase()} work hours with clock-in and clock-out sessions.`;
-  const runAction = useActionRunner();
   async function saveClock(action: () => void, success: string, working: string) {
     if (saveLock.current) return false;
     saveLock.current = true;

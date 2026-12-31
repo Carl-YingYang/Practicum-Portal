@@ -11,16 +11,12 @@ import {
   createPasswordReset,
   consumePasswordReset,
 } from "@/server/links";
+import { appOriginFromRequest as appOrigin } from "@/server/app-origin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function appOrigin(request: Request) {
-  const protocol =
-    request.headers.get("x-forwarded-proto") ??
-    new URL(request.url).protocol.replace(":", "");
-  return process.env.APP_ORIGIN ?? `${protocol}//${request.headers.get("host")}`;
-}
+
 
 /** Coordinator creates a single-use reset link for any account (no email
  * service — the coordinator hands the link to the person). */

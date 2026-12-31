@@ -19,6 +19,22 @@ import { buildFormAutoFillContext, resolveAutoFillForBlock } from "@/lib/selecto
 import type { PortalData } from "@/domain/portal/snapshot";
 import { getCompany, getSupervisor } from "@/lib/selectors";
 import { canReadSupervisorResponse } from "@/domain/forms/response-access";
+/**
+ * Match the signed-in account to its profile record the way actorFor does:
+ * by profileId AND role (an account's own UUID is random and never a
+ * profile id). Returns undefined when there is no matching profile.
+ */
+export function profileForAccount(
+  data: PortalData,
+  account: { profileId: string; role: string },
+) {
+  return accountUsers(data).find(
+    (u) =>
+      (u.studentId ?? u.supervisorId ?? u.coordinatorId) ===
+        account.profileId && u.role === account.role,
+  );
+}
+
 export async function exportFormWord(
   account: PortalAccount,
   formId: string,
@@ -37,8 +53,16 @@ export async function exportFormWord(
   });
   if (!school) throw new HttpError(404, "School not found.");
   const data = decodeSchoolState(school.stateJson);
-  const actor = accountUsers(data).find((u) => u.id === accountRow.id);
-  if (!actor) throw new HttpError(403, "This account has no profile record.");
+  // Match the profile the way actorFor does — by profileId AND role. A
+  // coordinator who signed up themselves (and every invited account) has a
+  // random account UUID that no profile record's own id uses, so matching
+  // u.id === accountRow.id used to throw 403 here.
+  const profile = profileForAccount(data, accountRow);
+  if (!profile)
+    throw new HttpError(403, "This account has no profile record.");
+  // Submission ownership compares against the ACCOUNT id (that is what the
+  // portal service stores as userId), so keep actorFor's id override.
+  const actor = { ...profile, id: accountRow.id };
   const sub = submissionId
     ? data.formSubmissions.find(
         (s) => s.id === submissionId && s.formId === formId,

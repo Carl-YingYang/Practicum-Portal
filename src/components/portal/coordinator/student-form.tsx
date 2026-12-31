@@ -130,6 +130,8 @@ export function StudentForm({
       setSupervisorId(existing.supervisorId);
     }
   }, [existing, companies]);
+  // Hooks must run on EVERY render — declared before the early return below.
+  const runAction = useActionRunner();
   if (isEdit && !existing) {
     return (
       <div>
@@ -185,7 +187,6 @@ export function StudentForm({
     setErrors(next);
     return Object.keys(next).length === 0;
   };
-  const runAction = useActionRunner();
   const handleSave = async () => {
     const duplicate = accountUsers(useAppStore.getState()).some(
       (u) =>

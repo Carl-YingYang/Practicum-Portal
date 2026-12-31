@@ -5,6 +5,46 @@ import { HttpError } from "@/server/security";
 import { DEFAULT_EVALUATION_SHEETS } from "@/domain/evaluations/sheets";
 /** Aggregate JSON boundary. Prisma on PostgreSQL persists the school state;
  * domain snapshots stay JSON inside the PortalSchool aggregate row. */
+
+/** Remove rows whose `id` was already seen, keeping the FIRST occurrence.
+ * A saved state that somehow carries the same record twice (an older import
+ * path or a manual merge) made React render lists with duplicate keys —
+ * e.g. two children with the key `form-1` in the coordinator's Forms hub —
+ * and twice-counted rows. Deduping at the aggregate boundary fixes every
+ * list at once and never touches the stored JSON. */
+function dedupeById<T extends { id?: unknown }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const row of rows ?? []) {
+    const id = typeof row?.id === "string" ? row.id : undefined;
+    if (id === undefined) {
+      out.push(row);
+      continue;
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(row);
+  }
+  return out;
+}
+
+const DEDUPED_COLLECTIONS = [
+  "students",
+  "supervisors",
+  "coordinators",
+  "companies",
+  "journals",
+  "timeLogs",
+  "evaluations",
+  "evaluationSheets",
+  "activity",
+  "formDocuments",
+  "formAssignments",
+  "formSubmissions",
+  "placementGroups",
+  "sharedProjects",
+] as const;
+
 export function decodeSchoolState(stateJson: string): PortalData {
   try {
     const data = JSON.parse(stateJson);
@@ -25,6 +65,8 @@ export function decodeSchoolState(stateJson: string): PortalData {
       if (!Array.isArray(data[key])) data[key] = [];
     if (!Array.isArray(data.evaluationSheets) || !data.evaluationSheets.length)
       data.evaluationSheets = DEFAULT_EVALUATION_SHEETS;
+    for (const key of DEDUPED_COLLECTIONS)
+      if (Array.isArray(data[key])) data[key] = dedupeById(data[key]);
     return data;
   } catch {
     throw new HttpError(
