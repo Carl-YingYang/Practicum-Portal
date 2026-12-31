@@ -53,6 +53,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -200,6 +207,113 @@ const BLOCK_TYPES: BlockTypeMeta[] = [
   { type: "footer", label: "Footer", icon: PanelBottom, hint: "Bottom banner" },
 ];
 
+/** Word-style gallery: the 24 types grouped the way a document thinks. */
+const INSERT_GROUPS: { label: string; types: FormBlockType[] }[] = [
+  {
+    label: "Questions",
+    types: [
+      "short-answer",
+      "long-answer",
+      "number",
+      "date",
+      "time",
+      "multiple-choice",
+      "checkboxes",
+      "dropdown",
+      "linear-scale",
+      "rating-table",
+    ],
+  },
+  {
+    label: "Answer & identity fields",
+    types: ["info-field", "fill-in", "signature", "table"],
+  },
+  {
+    label: "Content",
+    types: [
+      "heading",
+      "paragraph",
+      "instruction",
+      "divider",
+      "image",
+      "bulleted-list",
+      "numbered-list",
+    ],
+  },
+  {
+    label: "Page layout",
+    types: ["header", "footer", "page-break"],
+  },
+];
+
+/**
+ * Word-style "Insert" gallery — a centered modal with a grid of question
+ * tiles instead of a long dropdown or sidebar. One click inserts and closes.
+ */
+function QuestionTypePicker({
+  open,
+  onOpenChange,
+  disabled,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  disabled?: boolean;
+  onPick: (type: FormBlockType) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Insert a question</DialogTitle>
+          <DialogDescription>
+            Pick a block — it is added below the selected question, or at the
+            end of the form.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-5 pb-2">
+          {INSERT_GROUPS.map((group) => (
+            <div key={group.label}>
+              <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                {group.label}
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {group.types.map((type) => {
+                  const meta = BLOCK_TYPES.find((b) => b.type === type);
+                  if (!meta) return null;
+                  const Icon = meta.icon;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        onOpenChange(false);
+                        onPick(type);
+                      }}
+                      className="flex items-start gap-2.5 rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/50 disabled:opacity-50"
+                    >
+                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-medium text-foreground">
+                          {meta.label}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                          {meta.hint}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function FormEditor({ formId }: { formId?: string }) {
   const [editorTab, setEditorTab] = React.useState<"visual" | "code">("visual");
   const PRINT_SELECTS: [string, "font" | "paper" | "margins", [string, string][]][] = [
@@ -240,6 +354,12 @@ export function FormEditor({ formId }: { formId?: string }) {
     "publish" | "archive" | null
   >(null);
   const [previewMode, setPreviewMode] = React.useState(false);
+  // Word-style insert gallery state. `after` pins the block the new question
+  // goes below; undefined = append at the end.
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [pickerAfter, setPickerAfter] = React.useState<string | undefined>(
+    undefined,
+  );
   const [previewValues, setPreviewValues] = React.useState<
     Record<string, string | Record<string, string>>
   >({});
@@ -636,7 +756,7 @@ export function FormEditor({ formId }: { formId?: string }) {
         )}
         <div
         className={cn(
-          "grid min-w-0 gap-3 xl:grid-cols-[180px_minmax(0,1fr)_180px]",
+          "grid min-w-0 gap-3 xl:grid-cols-[180px_minmax(0,1fr)]",
           editorTab === "code" && "hidden",
         )}
       >
@@ -752,51 +872,20 @@ export function FormEditor({ formId }: { formId?: string }) {
             {/* Toolbar */}
             {!showingPreview && (
               <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/60 bg-card p-2">
-                <span className="px-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Insert:
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1.5"
+                  onClick={() => {
+                    setPickerAfter(undefined);
+                    setPickerOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Insert question
+                </Button>
+                <span className="px-1 text-[11px] text-muted-foreground">
+                  {form.blocks.length} block{form.blocks.length === 1 ? "" : "s"}
                 </span>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-7 gap-1.5">
-                      <Plus className="h-3.5 w-3.5" /> Block
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-56">
-                    {BLOCK_TYPES.map((b) => (
-                      <DropdownMenuItem
-                        key={b.type}
-                        onClick={() => handleAddBlock(b.type)}
-                      >
-                        <b.icon className="mr-2 h-3.5 w-3.5" />
-                        <div className="flex flex-col">
-                          <span className="text-[13px] font-medium">
-                            {b.label}
-                          </span>
-                          <span className="text-[11px] text-muted-foreground">
-                            {b.hint}
-                          </span>
-                        </div>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                {BLOCK_TYPES.map((b) => (
-                  <Tooltip key={b.type}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        onClick={() => handleAddBlock(b.type)}
-                      >
-                        <b.icon className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" className="text-[11px]">
-                      {b.label}
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
               </div>
             )}
 
@@ -870,60 +959,28 @@ export function FormEditor({ formId }: { formId?: string }) {
             {/* Bottom insert helper */}
             {!showingPreview && form.blocks.length > 0 && (
               <div className="flex justify-center pt-1">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5 text-muted-foreground"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> Add a question at the end
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="center" className="w-56">
-                    {BLOCK_TYPES.map((b) => (
-                      <DropdownMenuItem
-                        key={b.type}
-                        onClick={() => handleAddBlock(b.type)}
-                      >
-                        <b.icon className="mr-2 h-3.5 w-3.5" /> {b.label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5 text-muted-foreground"
+                  onClick={() => {
+                    setPickerAfter(undefined);
+                    setPickerOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add a question at the end
+                </Button>
               </div>
             )}
           </div>
-
-          {/* Right: insert helper / tips */}
-          <aside className="hidden min-w-0 xl:block">
-            <SectionCard title="Question types" className="sticky top-36">
-              <ul className="space-y-1.5">
-                {BLOCK_TYPES.map((b) => (
-                  <li key={b.type}>
-                    <button
-                      type="button"
-                      onClick={() => handleAddBlock(b.type)}
-                      disabled={showingPreview || pending}
-                      className="flex w-full items-start gap-2 disabled:opacity-50 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted/50"
-                    >
-                      <b.icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0">
-                        <div className="text-[12.5px] font-medium text-foreground">
-                          {b.label}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {b.hint}
-                        </div>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </SectionCard>
-          </aside>
         </div>
       </div>
+      <QuestionTypePicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        disabled={showingPreview || pending || form.status !== "draft"}
+        onPick={(type) => handleAddBlock(type, pickerAfter)}
+      />
       <ConfirmDialog
         open={confirmation !== null}
         onOpenChange={(open) => {
