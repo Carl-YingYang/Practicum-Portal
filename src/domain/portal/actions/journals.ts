@@ -3,6 +3,12 @@ import { legacySummary } from "@/domain/evaluations/sheets";
 import type { StoreApi } from "zustand/vanilla";
 import { createHelpers } from "../helpers";
 import { DomainError } from "@/domain/errors";
+import {
+  journalForPeriod,
+  journalPeriod,
+  snapDateToCadence,
+  type JournalCadence,
+} from "@/domain/journal-period";
 import type { AppState } from "../types";
 export function createJournalsActions(
   set: StoreApi<AppState>["setState"],
@@ -15,9 +21,38 @@ export function createJournalsActions(
   | "submitJournal"
   | "approveJournal"
   | "rejectJournal"
+  | "deleteJournal"
   | "saveEvaluation"
   | "deleteEvaluation"
 > {
+  /** One journal per student per period, in ANY status. */
+  function assertPeriodFree(
+    studentId: string,
+    date: string,
+    cadence: JournalCadence,
+    exceptId?: string,
+  ) {
+    const clash = get()
+      .journals.find(
+        (j) =>
+          j.id !== exceptId &&
+          j.studentId === studentId &&
+          (() => {
+            const a = journalPeriod(date, cadence);
+            const b = journalPeriod(j.date, j.cadence ?? cadence);
+            return a.start <= b.end && a.end >= b.start;
+          })(),
+      );
+    if (!clash) return;
+    const period = journalPeriod(date, cadence);
+    if (clash.status === "draft" || clash.status === "rejected")
+      throw new DomainError(
+        `You already have a ${clash.status} journal for ${period.start} – ${period.end}. Open it from My Journals instead of starting another one.`,
+      );
+    throw new DomainError(
+      `You already have a journal for ${period.start} – ${period.end} (${clash.status}). One journal per ${cadence === "weekly" ? "week" : "period"}.`,
+    );
+  }
   const { logActivity, genTempPassword } = createHelpers(uuid);
   return {
     createJournal: ({ studentId, date, hours, tasks, learnings, submit }) => {
@@ -26,13 +61,19 @@ export function createJournalsActions(
         throw new DomainError(
           "This internship is finished — journals are read-only.",
         );
+      const cadence = (get().schoolIdentity.journalCadence ??
+        "weekly") as JournalCadence;
+      // Weekly journals are dated Monday — the client picker already snaps;
+      // the engine repeats it so a stale client cannot bypass the rule.
+      const snapped = snapDateToCadence(date, cadence);
+      assertPeriodFree(studentId, snapped, cadence);
       const id = uuid();
       const now = new Date().toISOString();
       const status: JournalStatus = submit ? "pending" : "draft";
       const journal: Journal = {
         id,
         studentId,
-        date,
+        date: snapped,
         hours,
         tasks,
         learnings,
@@ -55,16 +96,55 @@ export function createJournalsActions(
       }
       return id;
     },
-    updateJournalDraft: (id, input) =>
-      set((s) => ({
+    updateJournalDraft: (id, input) => {
+      const current = get().journals.find((j) => j.id === id);
+      if (
+        current &&
+        ["draft", "rejected"].includes(current.status) &&
+        typeof input.date === "string" &&
+        input.date
+      ) {
+        const cadence = (current.cadence ??
+          get().schoolIdentity.journalCadence ??
+          "weekly") as JournalCadence;
+        const snapped = snapDateToCadence(input.date, cadence);
+        if (snapped !== current.date)
+          assertPeriodFree(current.studentId, snapped, cadence, id);
+        return set((s) => ({
+          journals: s.journals.map((j) =>
+            j.id === id && (j.status === "draft" || j.status === "rejected")
+              ? { ...j, ...input, date: snapped }
+              : j,
+          ),
+        }));
+      }
+      return set((s) => ({
         journals: s.journals.map((j) =>
           j.id === id && (j.status === "draft" || j.status === "rejected")
             ? { ...j, ...input }
             : j,
         ),
-      })),
-    submitJournal: (id) =>
-      set((s) => {
+      }));
+    },
+    submitJournal: (id) => {
+      const existing = get().journals.find((x) => x.id === id);
+      if (existing && ["draft", "rejected"].includes(existing.status)) {
+        const cadence = (existing.cadence ??
+          get().schoolIdentity.journalCadence ??
+          "weekly") as JournalCadence;
+        const clash = journalForPeriod(
+          get().journals,
+          existing.studentId,
+          existing.date,
+          cadence,
+          ["pending", "approved"],
+        );
+        if (clash && clash.id !== id)
+          throw new DomainError(
+            "You already have a journal for this period. One journal per period.",
+          );
+      }
+      return set((s) => {
         const j = s.journals.find((x) => x.id === id);
         if (!j || !["draft", "rejected"].includes(j.status)) return s;
         const now = new Date().toISOString();
@@ -80,7 +160,17 @@ export function createJournalsActions(
             j.studentId,
           ),
         };
-      }),
+      });
+    },
+    deleteJournal: (id) => {
+      const j = get().journals.find((x) => x.id === id);
+      if (!j) return;
+      if (!["draft", "rejected"].includes(j.status))
+        throw new DomainError(
+          "Submitted journals cannot be deleted. Ask your supervisor instead.",
+        );
+      set((s) => ({ journals: s.journals.filter((x) => x.id !== id) }));
+    },
     approveJournal: (id) =>
       set((s) => {
         const j = s.journals.find((x) => x.id === id);

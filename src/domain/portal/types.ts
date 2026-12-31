@@ -133,6 +133,8 @@ export interface AppState {
     },
   ) => void;
   submitJournal: (id: string) => void;
+  /** Students may delete their own draft or rejected journal after confirming. */
+  deleteJournal: (id: string) => void;
   approveJournal: (id: string) => void;
   rejectJournal: (id: string, reason: string) => void;
   saveEvaluation: (input: {

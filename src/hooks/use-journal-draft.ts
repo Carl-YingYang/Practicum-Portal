@@ -2,7 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushChanges, portalStore } from "@/client/portal-client";
 import { registerNavigationGuard } from "@/client/navigation-guard";
-import { journalHours, type JournalCadence } from "@/domain/journal-period";
+import {
+  journalForPeriod,
+  journalHours,
+  snapDateToCadence,
+  type JournalCadence,
+} from "@/domain/journal-period";
 import type { Journal } from "@/lib/types";
 export interface JournalDraftValues {
   date: string;
@@ -77,17 +82,17 @@ export function useJournalDraft(
     setEdited(true);
     setRecovered(true);
     // Adopt the matching server draft, if one exists, so the next save
-    // updates it instead of creating a second journal.
+    // updates it instead of creating a second journal. Matching is by
+    // PERIOD (the week), not by exact date, because weekly journals are
+    // dated Monday while older drafts may carry a mid-week date.
     if (!existing) {
-      const match = portalStore
-        .getState()
-        .journals.find(
-          (j) =>
-            j.studentId === studentId &&
-            j.cadence === cadence &&
-            ["draft", "rejected"].includes(j.status) &&
-            j.date === local.date,
-        );
+      const match = journalForPeriod(
+        portalStore.getState().journals,
+        studentId,
+        local.date || portalStore.getState().journals[0]?.date || "",
+        cadence,
+        ["draft", "rejected"],
+      );
       if (match) draftId.current = match.id;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -113,17 +118,52 @@ export function useJournalDraft(
             throw new Error(
               "This journal is locked for review. Your text has not been overwritten.",
             );
+          const snapped = snapDateToCadence(values.date, cadence);
+          // One journal per period: adopt the draft that already owns this
+          // week (a fast double click, a retry after a failed save, or an
+          // autosave racing a manual save must never create a second one).
+          if (!record) {
+            const adopt = journalForPeriod(
+              state.journals,
+              studentId,
+              snapped,
+              cadence,
+              ["draft", "rejected"],
+            );
+            if (adopt) draftId.current = adopt.id;
+          }
+          const pending = journalForPeriod(
+            portalStore.getState().journals,
+            studentId,
+            snapped,
+            cadence,
+            ["pending", "approved"],
+          );
+          if (pending)
+            throw new Error(
+              "This period already has a journal that was submitted. One journal per period — open it from My Journals.",
+            );
           const hours = journalHours(
             state.timeLogs,
             studentId,
-            values.date,
+            snapped,
             cadence,
           ).hours;
-          if (record) state.updateJournalDraft(record.id, { ...values, hours });
+          const id = draftId.current;
+          const target = portalStore
+            .getState()
+            .journals.find((journal) => journal.id === id);
+          if (target)
+            state.updateJournalDraft(target.id, {
+              ...values,
+              date: snapped,
+              hours,
+            });
           else
             draftId.current = state.createJournal({
               studentId,
               ...values,
+              date: snapped,
               hours,
               submit: false,
             });

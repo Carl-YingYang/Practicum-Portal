@@ -2,7 +2,7 @@
 import * as React from "react";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { JournalHoursSummary } from "./journal-hours-summary";
-import { journalPeriodLabel } from "@/domain/journal-period";
+import { journalForPeriod, journalPeriodLabel } from "@/domain/journal-period";
 import { SectionCard } from "@/components/portal/shared/section-card";
 import { DataTable, type Column } from "@/components/portal/shared/data-table";
 import { EmptyState } from "@/components/portal/shared/empty-state";
@@ -46,6 +46,22 @@ export function JournalsList() {
     );
   }
   const allJournals = journalsForStudent(journals, student.id);
+  // Legacy duplicates: two entries covering the same period. One journal per
+  // period is enforced now, so these can only be older records — label them
+  // so the student knows which extra draft to delete.
+  const duplicateIds = new Set(
+    allJournals
+      .filter(
+        (j) =>
+          journalForPeriod(
+            allJournals.filter((other) => other.id !== j.id),
+            j.studentId,
+            j.date,
+            j.cadence ?? "weekly",
+          ),
+      )
+      .map((j) => j.id),
+  );
   const openJournal = (journal: Journal) =>
     navigate(
       ["draft", "rejected"].includes(journal.status)
@@ -90,7 +106,16 @@ export function JournalsList() {
     {
       key: "status",
       header: "Status",
-      cell: (j) => <JournalStatusBadge status={j.status} />,
+      cell: (j) => (
+        <span className="inline-flex flex-col items-start gap-1">
+          <JournalStatusBadge status={j.status} />
+          {duplicateIds.has(j.id) && (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+              Same week as another journal
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: "actions",
@@ -178,6 +203,11 @@ export function JournalsList() {
                   <p className="text-[11px] text-muted-foreground">
                     {journalPeriodLabel(j)}
                   </p>
+                  {duplicateIds.has(j.id) && (
+                    <p className="mt-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+                      Same week as another journal
+                    </p>
+                  )}
                 </div>
                 <JournalStatusBadge status={j.status} />
               </div>

@@ -435,6 +435,7 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
   ]),
   updateJournalDraft: z.tuple([id, journalInput]),
   submitJournal: z.tuple([id]),
+  deleteJournal: z.tuple([id]),
   approveJournal: z.tuple([id]),
   rejectJournal: z.tuple([id, z.string().trim().min(1).max(3000)]),
   clockIn: z.tuple([id, role, optionalText]).or(z.tuple([id, role])),

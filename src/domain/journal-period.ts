@@ -16,6 +16,107 @@ export function calendarDay(date: string, offset: number) {
   day.setUTCDate(day.getUTCDate() + offset);
   return day.toISOString().slice(0, 10);
 }
+
+/** Monday of the week containing `date` (UTC-safe, YYYY-MM-DD). */
+export function weekMonday(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)))
+    throw new Error("Choose a valid journal date.");
+  const weekday = (new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7;
+  return calendarDay(date, -weekday);
+}
+
+/**
+ * With weekly cadence a journal always belongs to exactly one week, so its
+ * date IS the Monday of that week. Any other weekday input snaps here.
+ */
+export function snapDateToCadence(
+  date: string,
+  cadence: JournalCadence = "weekly",
+) {
+  if (cadence !== "weekly") return date;
+  return weekMonday(date);
+}
+
+/** "Week of Mon, Dec 28, 2026 – Sun, Jan 3, 2027" — plain words, no math. */
+export function weekLabel(start: string, end: string) {
+  const fmt = (iso: string, weekday: string) =>
+    `${weekday}, ` +
+    new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  return `Week of ${fmt(start, "Mon")} – ${fmt(end, "Sun")}`;
+}
+
+/**
+ * The journal (any status) that already covers `date`'s period, or undefined.
+ * With weekly cadence this is the one-journal-per-week rule.
+ */
+export function journalForPeriod(
+  journals: Journal[],
+  studentId: string,
+  date: string,
+  cadence: JournalCadence = "weekly",
+  statuses?: Journal["status"][],
+) {
+  const period = journalPeriod(date, cadence);
+  return journals.find((j) => {
+    if (j.studentId !== studentId) return false;
+    if (statuses && !statuses.includes(j.status)) return false;
+    const own = journalPeriod(j.date, j.cadence ?? cadence);
+    return own.start <= period.end && own.end >= period.start;
+  });
+}
+
+/**
+ * Week picker rows (newest first): every week that has completed attendance,
+ * plus the current week. Label follows weekLabel; `journal` marks a week that
+ * already has an entry so the picker can say so.
+ */
+export function weekPickerOptions(
+  logs: TimeLog[],
+  journals: Journal[],
+  studentId: string,
+  today: string,
+  cadence: JournalCadence = "weekly",
+) {
+  const monday = weekMonday(today);
+  const days = new Set<string>([today]);
+  for (const log of logs) {
+    if (log.userId !== studentId || log.role !== "student") continue;
+    if (!log.clockOutAt) continue;
+    let day = new Date(log.clockInAt).toLocaleDateString("en-CA", {
+      timeZone: "Asia/Manila",
+    });
+    const end = new Date(Date.parse(log.clockOutAt) - 1).toLocaleDateString(
+      "en-CA",
+      { timeZone: "Asia/Manila" },
+    );
+    for (
+      let i = 0;
+      day <= end && day <= today && i < 366;
+      day = calendarDay(day, 1), i++
+    )
+      days.add(day);
+  }
+  const mondays = new Set<string>([monday]);
+  for (const day of days) mondays.add(weekMonday(day));
+  return [...mondays]
+    .sort((a, b) => b.localeCompare(a))
+    .slice(0, 30)
+    .map((start) => {
+      const end = calendarDay(start, 6);
+      const journal = journalForPeriod(journals, studentId, start, cadence);
+      return {
+        date: start,
+        end,
+        label: weekLabel(start, end),
+        journal,
+      };
+    });
+}
 export function journalPeriod(
   date: string,
   cadence: JournalCadence = "weekly",
@@ -74,12 +175,10 @@ export function nextJournalDate(
   today: string,
   cadence: JournalCadence = "weekly",
 ) {
+  // One journal per period in ANY status — a draft also occupies its week,
+  // so "New Journal" proposes the first week that has no entry at all.
   const occupied = journals
-    .filter(
-      (journal) =>
-        journal.studentId === studentId &&
-        ["pending", "approved"].includes(journal.status),
-    )
+    .filter((journal) => journal.studentId === studentId)
     .map((journal) => journalPeriod(journal.date, journal.cadence ?? cadence));
   const dates = logs
     .filter(

@@ -7,7 +7,7 @@ export { commandSchema } from "./command-schema";
 import type { User } from "@/lib/types";
 import { responseErrors } from "@/lib/prototype";
 import { assignmentAppliesTo } from "@/lib/selectors";
-import { journalHours, journalPeriod } from "@/domain/journal-period";
+import { journalHours, journalPeriod, weekMonday } from "@/domain/journal-period";
 import { todayISODate } from "@/lib/selectors";
 import { HttpError } from "./security";
 function deny(
@@ -63,6 +63,7 @@ export function authorizeCommand(
       "createJournal",
       "updateJournalDraft",
       "submitJournal",
+      "deleteJournal",
       "approveJournal",
       "rejectJournal",
     ].includes(action)
@@ -72,6 +73,19 @@ export function authorizeCommand(
     ownStudent(journal?.studentId ?? input.studentId);
     if (["approveJournal", "rejectJournal"].includes(action)) {
       if (actor.role !== "supervisor" || journal?.status !== "pending") deny();
+    } else if (action === "deleteJournal") {
+      // Students may delete their own draft or rejected journal; anything
+      // already submitted stays for supervisor review.
+      if (
+        actor.role !== "student" ||
+        !journal ||
+        !["draft", "rejected"].includes(journal.status)
+      )
+        deny(
+          journal && journal.status !== "draft" && journal.status !== "rejected"
+            ? "Submitted journals cannot be deleted. Ask your supervisor instead."
+            : undefined,
+        );
     } else {
       if (
         actor.role !== "student" ||
@@ -95,12 +109,35 @@ export function authorizeCommand(
         throw new HttpError(400, "Journal dates cannot be in the future.");
       const cadence =
         journal?.cadence ?? data.schoolIdentity.journalCadence ?? "weekly";
+      // Weekly journals are always dated the Monday of their week. The
+      // week picker sends Monday already; the server snaps any stray date
+      // so an old client cannot bypass the rule.
+      if (cadence === "weekly") payload.date = weekMonday(payload.date);
       payload.hours = journalHours(
         data.timeLogs,
         actor.studentId!,
         payload.date,
         cadence,
       ).hours;
+      if (["createJournal", "updateJournalDraft"].includes(action)) {
+        // One journal per student per period, in ANY status — create and
+        // update are the two doors a duplicate could come through.
+        const period = journalPeriod(payload.date, cadence);
+        const clash = data.journals.find(
+          (j) =>
+            j.id !== journal?.id &&
+            j.studentId === actor.studentId &&
+            journalPeriod(j.date, j.cadence ?? cadence).start <= period.end &&
+            journalPeriod(j.date, j.cadence ?? cadence).end >= period.start,
+        );
+        if (clash)
+          throw new HttpError(
+            409,
+            clash.status === "draft" || clash.status === "rejected"
+              ? `You already have a ${clash.status} journal for ${period.start} – ${period.end}. Open it from My Journals instead of starting another one.`
+              : `You already have a journal for ${period.start} – ${period.end}. One journal per week.`,
+          );
+      }
       if (
         action === "submitJournal" ||
         (action === "createJournal" && payload.submit)

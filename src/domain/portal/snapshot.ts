@@ -42,6 +42,7 @@ export const mutationNames = [
   "createJournal",
   "updateJournalDraft",
   "submitJournal",
+  "deleteJournal",
   "approveJournal",
   "rejectJournal",
   "saveEvaluation",
