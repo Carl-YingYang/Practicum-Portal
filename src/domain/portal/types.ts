@@ -316,7 +316,12 @@ export interface AppState {
   }) => string;
   deleteSharedProject: (id: string) => void;
   // --- time clock actions (available to ALL roles) ---
-  clockIn: (userId: string, role: Role, note?: string) => string;
+  clockIn: (
+    userId: string,
+    role: Role,
+    note?: string,
+    autoTimeOutAt?: string,
+  ) => string;
   clockOut: (userId: string, note?: string) => void;
   /** Start a break inside the active session (break time is unpaid). */
   startBreak: (userId: string) => string;

@@ -581,6 +581,20 @@ function DayDetailDialog({
                     {formatHours(sessionWorkMs(s))}
                   </span>
                 </div>
+                {(s.autoTimedOut || s.overLimit) && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {s.autoTimedOut && (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+                        Auto timed out
+                      </span>
+                    )}
+                    {s.overLimit && (
+                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-900 dark:bg-red-950/50 dark:text-red-200">
+                        Over 16 h — needs correction
+                      </span>
+                    )}
+                  </div>
+                )}
                 {s.note && (
                   <p className="mt-2 text-xs text-muted-foreground">{s.note}</p>
                 )}

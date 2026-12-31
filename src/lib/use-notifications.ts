@@ -222,7 +222,69 @@ export function useNotifications(): NotificationItem[] {
             params: { evaluationId: e.id },
           },
         });
-    for (const t of state.timeLogs.filter((t) => ids.has(t.userId)))
+    for (const t of state.timeLogs.filter((t) => ids.has(t.userId))) {
+      // Automatic time out: tell the student (and their supervisor) that the
+      // portal closed the session at its scheduled time, so nobody is
+      // surprised by the changed hours. One notification per session.
+      if (t.autoTimedOut && t.clockOutAt) {
+        if (actor.role === "student" && t.userId === actor.studentId)
+          items.push({
+            id: `auto-out:${t.id}`,
+            category: "clock",
+            icon: Clock,
+            title: "Session auto timed out",
+            description: `You were automatically timed out at ${new Date(
+              t.clockOutAt,
+            ).toLocaleTimeString("en-US", {
+              timeZone: "Asia/Manila",
+              hour: "numeric",
+              minute: "2-digit",
+            })}. If the times are wrong, request a correction.`,
+            timestamp: t.clockOutAt,
+            action: { label: "Open attendance", view: "student.time-clock" },
+          });
+        if (actor.role === "supervisor")
+          items.push({
+            id: `auto-out:${t.id}`,
+            category: "clock",
+            icon: Clock,
+            title: "Session auto timed out",
+            description: `${students.find((s) => s.id === t.userId)?.name ?? "An intern"} was automatically timed out — check their hours with them.`,
+            timestamp: t.clockOutAt,
+            action: {
+              label: "Open attendance",
+              view: "supervisor.intern-view",
+              params: { studentId: t.userId },
+            },
+          });
+      }
+      if (t.overLimit) {
+        if (actor.role === "student" && t.userId === actor.studentId)
+          items.push({
+            id: `over-limit:${t.id}`,
+            category: "urgent",
+            icon: AlertTriangle,
+            title: "Session over 16 hours",
+            description:
+              "A past session ran longer than 16 hours. Check it and request a correction if the times are wrong.",
+            timestamp: t.clockOutAt ?? t.createdAt,
+            action: { label: "Open attendance", view: "student.time-clock" },
+          });
+        if (actor.role === "supervisor")
+          items.push({
+            id: `over-limit:${t.id}`,
+            category: "urgent",
+            icon: AlertTriangle,
+            title: "Session over 16 hours",
+            description: `${students.find((s) => s.id === t.userId)?.name ?? "An intern"} has a session over 16 hours waiting for correction.`,
+            timestamp: t.clockOutAt ?? t.createdAt,
+            action: {
+              label: "Open attendance",
+              view: "supervisor.intern-view",
+              params: { studentId: t.userId },
+            },
+          });
+      }
       for (const c of t.corrections ?? []) {
         if (actor.role === "supervisor" && c.status === "pending")
           items.push({
@@ -249,6 +311,7 @@ export function useNotifications(): NotificationItem[] {
             action: { label: "Open attendance", view: "student.time-clock" },
           });
       }
+    }
     return items
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
       .slice(0, 150);

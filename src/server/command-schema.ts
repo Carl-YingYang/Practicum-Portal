@@ -27,6 +27,8 @@ const department = z.enum([
   "Other",
 ]);
 const optionalText = text.optional();
+/** "HH:MM" 24-hour wall-clock time (the value of <input type="time">). */
+const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const studentFields = {
   studentNumber: id,
   name: z.string().min(1).max(120),
@@ -438,7 +440,10 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
   deleteJournal: z.tuple([id]),
   approveJournal: z.tuple([id]),
   rejectJournal: z.tuple([id, z.string().trim().min(1).max(3000)]),
-  clockIn: z.tuple([id, role, optionalText]).or(z.tuple([id, role])),
+  clockIn: z
+    .tuple([id, role, optionalText, timeOfDay.optional()])
+    .or(z.tuple([id, role, optionalText]))
+    .or(z.tuple([id, role])),
   clockOut: z.tuple([id, optionalText]).or(z.tuple([id])),
   startBreak: z.tuple([id]),
   endBreak: z.tuple([id]),

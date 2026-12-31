@@ -1,5 +1,6 @@
 import { DomainError } from "@/domain/errors";
 import { recalculateHours, validateTimeEntry } from "@/lib/prototype";
+import { scheduledAutoTimeOut } from "@/domain/attendance/auto-timeout";
 import { type TimeLog } from "@/lib/types";
 import type { StoreApi } from "zustand/vanilla";
 import { createHelpers } from "../helpers";
@@ -117,7 +118,7 @@ export function createAttendanceActions(
         ),
       }));
     },
-    clockIn: (userId, role, note) => {
+    clockIn: (userId, role, note, autoTimeOutAt) => {
       const person = get().students.find((st) => st.id === userId);
       if (person && person.status !== "active")
         throw new DomainError(
@@ -141,6 +142,10 @@ export function createAttendanceActions(
         clockOutAt: null,
         durationMs: null,
         note,
+        // Scheduled automatic time out (default 8:00 PM, capped at 16 h).
+        // The server closes the session at this time even if the browser
+        // never comes back.
+        autoTimeOutAt: scheduledAutoTimeOut(now, autoTimeOutAt),
         createdAt: now,
       };
       const actorName =

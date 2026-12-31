@@ -123,6 +123,9 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   const [note, setNote] = React.useState("");
   const [outNote, setOutNote] = React.useState("");
   const [tab, setTab] = React.useState<"clock" | "timesheet">("clock");
+  // "Automatically time me out at" — defaults to 8:00 PM; the server also
+  // enforces a hard stop if the browser never comes back.
+  const [autoOut, setAutoOut] = React.useState("20:00");
   if (!entity) {
     return (
       <EmptyState
@@ -172,7 +175,7 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
   }
   const handleClockIn = () =>
     void saveClock(() => {
-      clockIn(userId, role, note.trim() || undefined);
+      clockIn(userId, role, note.trim() || undefined, autoOut);
     }, "Clocked in. Your attendance is saved.", "Starting your clock-in...").then((ok) => {
       if (ok) setNote("");
     });
@@ -253,6 +256,16 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
           <span className="text-[11px] text-muted-foreground">
             {formatTime(t.clockInAt)} → {formatTime(t.clockOutAt)}
           </span>
+          {t.autoTimedOut && (
+            <span className="mt-0.5 w-fit rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+              Auto timed out
+            </span>
+          )}
+          {t.overLimit && (
+            <span className="mt-0.5 w-fit rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-900 dark:bg-red-950/50 dark:text-red-200">
+              Over 16 h — needs correction
+            </span>
+          )}
         </div>
       ),
       sortValue: (t) => t.clockInAt,
@@ -523,6 +536,13 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
                       Clocked in at {formatTime(active.clockInAt)}
                       {active.note ? ` · ${active.note}` : ""}
                     </p>
+                    {active.autoTimeOutAt && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Automatically times out at{" "}
+                        {formatTime(active.autoTimeOutAt)} — you can keep
+                        working past it by clocking out normally before then.
+                      </p>
+                    )}
                   </>
                 ) : (
                   <>
@@ -559,28 +579,50 @@ export function TimeClockView({ breadcrumb, description }: TimeClockViewProps) {
               {/* action + note */}
               <div className="mt-6 flex flex-col gap-3 sm:mx-auto sm:max-w-md">
                 {!active && (
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="in-note"
-                      className="text-[13px] font-medium"
-                    >
-                      What are you working on?{" "}
-                      <span className="text-muted-foreground/60">
-                        (optional)
-                      </span>
-                    </Label>
-                    <Input
-                      id="in-note"
-                      placeholder={
-                        isStudent
-                          ? "e.g. Feature development, onboarding…"
-                          : "e.g. Intern mentoring, evaluation review…"
-                      }
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      className="h-10"
-                    />
-                  </div>
+                  <>
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="in-note"
+                        className="text-[13px] font-medium"
+                      >
+                        What are you working on?{" "}
+                        <span className="text-muted-foreground/60">
+                          (optional)
+                        </span>
+                      </Label>
+                      <Input
+                        id="in-note"
+                        placeholder={
+                          isStudent
+                            ? "e.g. Feature development, onboarding…"
+                            : "e.g. Intern mentoring, evaluation review…"
+                        }
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        className="h-10"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="auto-out"
+                        className="text-[13px] font-medium"
+                      >
+                        Automatically time me out at
+                      </Label>
+                      <Input
+                        id="auto-out"
+                        type="time"
+                        value={autoOut}
+                        onChange={(e) => setAutoOut(e.target.value)}
+                        className="h-10"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Forgot to clock out? The portal ends the session at
+                        this time for you, so hours stay honest. Sessions can
+                        never run longer than 16 hours.
+                      </p>
+                    </div>
+                  </>
                 )}
                 {active && (
                   <div className="space-y-1.5">

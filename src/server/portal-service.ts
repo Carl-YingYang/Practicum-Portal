@@ -15,6 +15,7 @@ import {
 } from "@/domain/portal/snapshot";
 import { accountUsers, recalculateHours } from "@/lib/prototype";
 import { authorizeCommand, commandSchema, scopedData } from "./permissions";
+import { closeOverdueSessions } from "@/domain/attendance/auto-timeout";
 import { randomUUID } from "node:crypto";
 import type { User } from "@/lib/types";
 type Transaction = Prisma.TransactionClient;
@@ -41,11 +42,39 @@ export async function accountSnapshot(account: PortalAccount) {
     throw new HttpError(503, "Run database setup before opening the portal.");
   const data = withoutCredentials(decodeSchoolState(school.stateJson)),
     actor = actorFor(data, account);
+  // The server is the authority on overdue sessions: a read closes any
+  // session past its scheduled time out (even if the browser was closed
+  // since time in) and persists that correction.
+  if (closeOverdueSessions(data, Date.now()).changed)
+    await persistAutoTimeOut(account.schoolId);
   return {
     data: scopedData(data, actor),
     currentUser: actor,
     revision: school.revision,
   };
+}
+
+/** Write the auto-closed sessions found on a read. Runs the same close on a
+ * fresh decode inside the transaction so a concurrent write is never lost;
+ * losing the race is fine — the next read re-runs the close. */
+async function persistAutoTimeOut(schoolId: string) {
+  try {
+    await withSchoolWrite(schoolId, () =>
+      db.$transaction(async (tx) => {
+        const school = await tx.portalSchool.update({
+          where: { id: schoolId },
+          data: { revision: { increment: 1 } },
+        });
+        const data = decodeSchoolState(school.stateJson);
+        const result = closeOverdueSessions(data, Date.now());
+        if (!result.changed) return;
+        await writeSchoolState(tx, schoolId, school.revision, data);
+      }),
+    );
+  } catch {
+    // A concurrent command won the revision race — its own executeCommand
+    // run closes overdue sessions anyway, so nothing is lost.
+  }
 }
 export async function syncAccounts(
   tx: Transaction,
@@ -278,6 +307,11 @@ export async function executeCommand(account: PortalAccount, body: unknown) {
           return;
         const data = decodeSchoolState(school.stateJson);
         const actor = actorFor(data, liveAccount);
+        // The server is the authority: any session still open past its
+        // scheduled time out closes before this command runs, so commands
+        // always operate on honest hours (also makes the auto-close persist
+        // together with the command's own write).
+        closeOverdueSessions(data, Date.now());
         authorizeCommand(command, data, actor);
         const existingIds = new Set(
           Object.values(data).flatMap((value) =>

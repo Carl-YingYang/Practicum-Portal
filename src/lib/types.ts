@@ -533,6 +533,12 @@ export interface TimeLog {
   createdAt: string;
   breaks?: TimeLogBreak[];
   corrections?: TimeCorrection[];
+  /** Scheduled automatic time out (ISO) chosen at time in. */
+  autoTimeOutAt?: string | null;
+  /** The server closed this session automatically at its scheduled time. */
+  autoTimedOut?: boolean;
+  /** Completed session over 16 h — flagged for correction, never auto-edited. */
+  overLimit?: boolean;
 }
 
 export interface TimeCorrection {
