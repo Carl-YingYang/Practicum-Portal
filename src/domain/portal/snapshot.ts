@@ -88,6 +88,7 @@ export const mutationNames = [
   "duplicateFormDocument",
   "assignForm",
   "unassignForm",
+  "setFormAudience",
   "startFormResponse",
   "saveSubmissionDraft",
   "submitFormResponse",

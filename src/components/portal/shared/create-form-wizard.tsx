@@ -119,7 +119,7 @@ export function CreateFormWizard({
   const [recipients, setRecipients] = React.useState<string[]>([]);
   const createFormDocument = useAppStore((s) => s.createFormDocument);
   const publishFormDocument = useAppStore((s) => s.publishFormDocument);
-  const assignForm = useAppStore((s) => s.assignForm);
+  const setFormAudience = useAppStore((s) => s.setFormAudience);
   const navigate = useAppStore((s) => s.navigate);
 
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
@@ -211,11 +211,30 @@ export function CreateFormWizard({
         await flushChanges();
         published = true;
         // only assign if we published (can't assign a draft meaningfully)
-        assignForm({
+        // The audience split follows the account roles: a mixed specific
+        // list lands the students in the student group and the supervisors
+        // in the supervisor group.
+        const studentIds = recipients.filter((rid) =>
+          users.some((u) => u.id === rid && u.role === "student"),
+        );
+        const supervisorIds = recipients.filter((rid) =>
+          users.some((u) => u.id === rid && u.role === "supervisor"),
+        );
+        setFormAudience({
           formId: id,
-          target,
-          targetUserIds: recipients,
-          dueDate: dueDate ? format(dueDate, "yyyy-MM-dd") : undefined,
+          dueDate: dueDate ? format(dueDate, "yyyy-MM-dd") : null,
+          students:
+            target === "all_students"
+              ? "all"
+              : target === "specific_users" && studentIds.length
+                ? { userIds: studentIds }
+                : "none",
+          supervisors:
+            target === "all_supervisors"
+              ? "all"
+              : target === "specific_users" && supervisorIds.length
+                ? { userIds: supervisorIds }
+                : "none",
         });
       }
 

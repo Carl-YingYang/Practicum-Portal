@@ -608,6 +608,24 @@ export function authorizeCommand(
     )
       deny();
   }
+  if (action === "setFormAudience") {
+    const form = exists(data.formDocuments, input.formId);
+    if (form.trashedAt)
+      throw new HttpError(409, "Restore this form from Trash first.");
+    if (form.status !== "published")
+      throw new HttpError(409, "Publish this form before assigning it.");
+    // Recipients must belong to this school (account ids resolve through
+    // the school's profiles). Report assignments are never touched.
+    const users = [...data.students, ...data.supervisors, ...data.coordinators];
+    for (const spec of [input.students, input.supervisors]) {
+      const ids =
+        spec && typeof spec === "object"
+          ? ((spec as { userIds?: string[] }).userIds ?? [])
+          : [];
+      if (ids.some((value) => !users.some((p) => actorUserId(p.id, data) === value)))
+        deny();
+    }
+  }
   if (action === "unassignForm") {
     const assignment = exists(data.formAssignments, a[0]);
     if (assignment.reportId)
@@ -641,12 +659,22 @@ export function scopedData(data: PortalData, actor: User): PortalData {
   const sharedResponses = data.formSubmissions.filter((s) =>
     canReadSupervisorResponse(data, actor, s),
   );
+  // A form stays visible when the actor is still assigned to it, or when
+  // they have a SUBMITTED answer on it — removing an assignment must never
+  // erase what someone already turned in (they can still read their own
+  // answers, and the coordinator keeps everything).
   const forms = data.formDocuments.filter(
     (f) =>
       f.status === "published" &&
       (sharedResponses.some((s) => s.formId === f.id) ||
         data.formAssignments.some(
           (a) => a.formId === f.id && assignmentAppliesTo(a, actor),
+        ) ||
+        data.formSubmissions.some(
+          (s) =>
+            s.formId === f.id &&
+            s.userId === actor.id &&
+            ["submitted", "under_review", "approved"].includes(s.status),
         )),
   );
   return {
@@ -691,11 +719,19 @@ export function scopedData(data: PortalData, actor: User): PortalData {
         ...a,
         targetUserIds: a.targetUserIds?.filter((id) => id === actor.id) ?? [],
       })),
-    formSubmissions: data.formSubmissions.filter(
-      (s) =>
-        s.userId === actor.id ||
-        sharedResponses.some((shared) => shared.id === s.id),
-    ),
+    formSubmissions: data.formSubmissions.filter((s) => {
+      const shared = sharedResponses.some((sh) => sh.id === s.id);
+      if (s.userId !== actor.id && !shared) return false;
+      if (shared && s.userId !== actor.id) return true;
+      // Own answers: still assigned → everything stays. Assignment gone →
+      // submitted answers stay readable; unfinished drafts are hidden and
+      // come back if the person is assigned again. Nothing is deleted.
+      const stillAssigned = data.formAssignments.some(
+        (a) => a.formId === s.formId && assignmentAppliesTo(a, actor),
+      );
+      if (stillAssigned) return true;
+      return ["submitted", "under_review", "approved"].includes(s.status);
+    }),
     placementGroups: data.placementGroups.filter((g) =>
       actor.role === "student"
         ? g.studentIds.includes(actor.studentId ?? "")

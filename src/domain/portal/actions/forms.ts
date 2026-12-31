@@ -8,6 +8,7 @@ import { responseErrors } from "@/lib/prototype";
 import { assignmentAppliesTo } from "@/lib/selectors";
 import {
   type FormAssignment,
+  type FormAssignmentTarget,
   type FormBlock,
   type FormDocument,
   type FormStatus,
@@ -40,6 +41,7 @@ export function createFormsActions(
   | "duplicateFormDocument"
   | "assignForm"
   | "unassignForm"
+  | "setFormAudience"
   | "startFormResponse"
   | "saveSubmissionDraft"
   | "submitFormResponse"
@@ -427,6 +429,66 @@ export function createFormsActions(
       set((s) => ({
         formAssignments: s.formAssignments.filter((a) => a.id !== assignmentId),
       })),
+    /**
+     * Set the plain (non-report) audience of a published form to EXACTLY
+     * the groups given. Existing assignment rows for a kept group are
+     * reused (stable ids), groups switched off are removed, and removing
+     * every group unassigns the form. Report assignments are never touched
+     * and answers are never deleted — a removed person's drafts come back
+     * if they are assigned again. Idempotent, so retrying is safe.
+     */
+    setFormAudience: ({ formId, dueDate, students, supervisors }) => {
+      const form = get().formDocuments.find((f) => f.id === formId);
+      if (!form || form.status !== "published")
+        throw new DomainError("Publish the form before assigning it.");
+      // Selected people (students and supervisors together) live in ONE
+      // specific_users row, matching the historical assignment model.
+      const specificIds = [...new Set([
+        ...(students && typeof students === "object" ? students.userIds : []),
+        ...(supervisors && typeof supervisors === "object"
+          ? supervisors.userIds
+          : []),
+      ])];
+      const targets: FormAssignmentTarget[] = [
+        ...(students === "all" ? (["all_students"] as const) : []),
+        ...(supervisors === "all" ? (["all_supervisors"] as const) : []),
+        ...(specificIds.length ? (["specific_users"] as const) : []),
+      ];
+      const createdBy = get().currentUser?.id ?? "u-coord";
+      set((s) => {
+        const untouched = s.formAssignments.filter(
+          (a) => a.formId !== formId || a.reportId,
+        );
+        const next: FormAssignment[] = [...untouched];
+        const now = new Date().toISOString();
+        for (const target of targets) {
+          const existing = s.formAssignments.find(
+            (a) =>
+              a.formId === formId && !a.reportId && a.target === target,
+          );
+          if (existing) {
+            next.push({
+              ...existing,
+              targetUserIds:
+                target === "specific_users" ? specificIds : [],
+              dueDate: dueDate ?? null,
+            });
+          } else {
+            next.push({
+              id: uuid(),
+              formId,
+              target,
+              targetUserIds:
+                target === "specific_users" ? specificIds : [],
+              dueDate: dueDate ?? null,
+              createdBy,
+              createdAt: now,
+            });
+          }
+        }
+        return { formAssignments: next };
+      });
+    },
     startFormResponse: ({ formId, targetStudentId, assignmentId }) => {
       const user = get().currentUser;
       const form = get().formDocuments.find((f) => f.id === formId);

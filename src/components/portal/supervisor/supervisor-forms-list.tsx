@@ -63,6 +63,10 @@ export function SupervisorFormsList() {
       (!search ||
         form.title.toLowerCase().includes(search.toLowerCase())),
   );
+  // Evaluation/OJT forms are filled once per intern; every other form is a
+  // single response from the supervisor themselves.
+  const isPerIntern = (category: string) =>
+    ["evaluation", "ojt"].includes(category);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 px-4 pb-24 pt-4 @container">
@@ -90,17 +94,29 @@ export function SupervisorFormsList() {
           />
         </SectionCard>
       ) : (
-        visible.map(({ form, rows, done }) => (
+        visible.map(({ form, rows, done }) => {
+          const perIntern = isPerIntern(form.category);
+          const single = rows.length === 1;
+          return (
           <SectionCard
             key={form.id}
             title={form.title}
             description={
-              targetsLabel(rows.length)
+              perIntern
+                ? single
+                  ? "One row — your intern."
+                  : "One row per intern. Complete every row."
+                : "One response — yours."
             }
           >
-            <p className="mb-3 text-sm font-medium">
-              {done} of {rows.length} {rows.length === 1 ? "student" : "students"} done
-            </p>
+            {/* A single self-response has no cohort to track — the
+                "0 of 1 students done" line would only confuse. */}
+            {(perIntern || !single) && (
+              <p className="mb-3 text-sm font-medium">
+                {done} of {rows.length}{" "}
+                {rows.length === 1 ? "student" : "students"} done
+              </p>
+            )}
             <ul className="space-y-2">
               {rows.map((row) => (
                 <li
@@ -137,14 +153,9 @@ export function SupervisorFormsList() {
               </Button>
             </div>
           </SectionCard>
-        ))
+          );
+        })
       )}
     </div>
   );
-}
-
-function targetsLabel(count: number) {
-  return count === 1
-    ? "One response — yours."
-    : "One row per intern. Complete every row.";
 }

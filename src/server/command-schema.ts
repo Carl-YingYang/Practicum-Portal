@@ -34,6 +34,13 @@ const optionalNullableText = text.nullish();
 /** "HH:MM" 24-hour wall-clock time (the value of <input type="time">). */
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const optionalTimeOfDay = timeOfDay.nullish();
+/** One audience group for setFormAudience: nobody, everyone, or an exact
+ * list of account-user ids. */
+const audienceSpec = z.union([
+  z.literal("none"),
+  z.literal("all"),
+  z.object({ userIds: z.array(id).max(1000) }).strict(),
+]);
 const studentFields = {
   studentNumber: id,
   name: z.string().min(1).max(120),
@@ -404,6 +411,16 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
       .strict(),
   ]),
   unassignForm: z.tuple([id]),
+  setFormAudience: z.tuple([
+    z
+      .object({
+        formId: id,
+        dueDate: date.nullable().optional(),
+        students: audienceSpec,
+        supervisors: audienceSpec,
+      })
+      .strict(),
+  ]),
   createStudent: z.tuple([z.object(studentFields).strict()]),
   updateStudent: z.tuple([
     id,

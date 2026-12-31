@@ -849,6 +849,15 @@ export type FormAssignmentTarget =
   | "all_supervisors"
   | "all_students"
   | "specific_users";
+/**
+ * One audience group for `setFormAudience`. "none" removes the group,
+ * "all" assigns every active member, and the object lists the exact
+ * account-user ids. Save sets the audience to exactly what was shown.
+ */
+export type FormAudienceSpec =
+  | "none"
+  | "all"
+  | { userIds: string[] };
 export interface FormAssignment {
   reportId?: string;
   sectionKey?: string;

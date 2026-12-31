@@ -7,6 +7,7 @@ import {
   type FirstLoginPasswordResult,
   type FormAssignment,
   type FormAssignmentTarget,
+  type FormAudienceSpec,
   type FormBlock,
   type FormBlockType,
   type FormCategory,
@@ -419,6 +420,19 @@ export interface AppState {
   }) => string;
   /** Remove an assignment. */
   unassignForm: (assignmentId: string) => void;
+  /**
+   * Set the plain (non-report) audience of a published form to EXACTLY the
+   * groups given — adding, trimming and removing recipients in one step.
+   * Removing every group unassigns the form. Answers are never deleted:
+   * drafts come back when the person is assigned again, submitted answers
+   * stay readable. Safe to retry.
+   */
+  setFormAudience: (input: {
+    formId: string;
+    dueDate?: string | null;
+    students: FormAudienceSpec;
+    supervisors: FormAudienceSpec;
+  }) => void;
   /**
    * Get-or-create an in-progress submission for (formId, currentUser,
    * optional targetStudentId). Returns the submission id. If one already

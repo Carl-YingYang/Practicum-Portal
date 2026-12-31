@@ -1069,6 +1069,12 @@ function FormCard({
     users,
   );
   const formAssignments = assignmentsForForm(assignments, form.id);
+  // The dialog manages plain assignments; report requirements belong to the
+  // report flow. Assigned already → the button manages instead of assigns.
+  const hasPlainAssignment = formAssignments.some(
+    (a) => !a.reportId && !a.retired,
+  );
+  const assignLabel = hasPlainAssignment ? "Manage assignment" : "Assign";
   if (form.trashedAt)
     return (
       <section className="min-w-0 space-y-3 rounded-lg border p-4">
@@ -1141,7 +1147,8 @@ function FormCard({
               onClick={() => onAction("assign")}
               disabled={form.status !== "published"}
             >
-              <UserCheck className="mr-2 h-3.5 w-3.5" /> Assign to...
+              <UserCheck className="mr-2 h-3.5 w-3.5" />{" "}
+              {hasPlainAssignment ? "Manage assignment" : "Assign to..."}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => onAction("responses")}
@@ -1238,7 +1245,7 @@ function FormCard({
               className="h-7 gap-1.5"
               onClick={() => onAction("assign")}
             >
-              <UserCheck className="h-3.5 w-3.5" /> Assign
+              <UserCheck className="h-3.5 w-3.5" /> {assignLabel}
             </Button>
             {stats.submitted > 0 && (
               <Button
