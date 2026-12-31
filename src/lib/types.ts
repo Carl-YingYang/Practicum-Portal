@@ -713,7 +713,15 @@ export type FormAutoFillKey =
   | "requiredHours"
   | "date"
   /** The student's real logged hours (work time, breaks excluded). */
-  | "cumulativeHours";
+  | "cumulativeHours"
+  /** Work hours of the CURRENT week only (breaks excluded). */
+  | "weekHours"
+  /** Internship week number, counted from the placement start date. */
+  | "weekNumber"
+  /** Monday of the current week (YYYY-MM-DD). */
+  | "weekStart"
+  /** Sunday of the current week (YYYY-MM-DD). */
+  | "weekEnd";
 
 export interface FormBlock {
   showIf?: { blockId: string; equals: string } | null;

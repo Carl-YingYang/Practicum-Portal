@@ -63,7 +63,13 @@ import {
   getCompany,
   getSupervisor,
   submissionFor,
+  todayISODate,
 } from "@/lib/selectors";
+import {
+  internshipWeekNumber,
+  journalHours,
+} from "@/domain/journal-period";
+import { weekRange } from "@/domain/attendance/hours";
 type FieldValue = string | Record<string, string>;
 /**
  * SupervisorFormWorkspace — the focused form-filling experience.
@@ -102,6 +108,7 @@ export function SupervisorFormWorkspace({
   const startFormResponse = useAppStore((s) => s.startFormResponse);
   const saveSubmissionDraft = useAppStore((s) => s.saveSubmissionDraft);
   const submitFormResponse = useAppStore((s) => s.submitFormResponse);
+  const timeLogs = useAppStore((s) => s.timeLogs);
   // For evaluation/ojt forms: which intern is the supervisor currently evaluating?
   const myInterns = React.useMemo(() => {
     if (!currentUser?.supervisorId) return [];
@@ -154,6 +161,8 @@ export function SupervisorFormWorkspace({
     const supervisorCompany = supervisor
       ? getCompany(companies, supervisor.companyId)
       : undefined;
+    const today = todayISODate();
+    const week = weekRange(today, student?.startDate, student?.endDate);
     return buildFormAutoFillContext({
       studentName: student?.name,
       department: student?.department,
@@ -181,6 +190,17 @@ export function SupervisorFormWorkspace({
       supervisorName: supervisor?.name,
       supervisorTitle: supervisor?.title,
       cumulativeHours: student?.loggedHours,
+      requiredHours: student?.requiredHours,
+      // Week facts for the SELECTED intern (breaks excluded week hours,
+      // Monday/Sunday bounds, internship week number).
+      weekHours: student
+        ? journalHours(timeLogs, student.id, today, "weekly").hours
+        : undefined,
+      weekNumber: student
+        ? internshipWeekNumber(student.startDate, today)
+        : undefined,
+      weekStart: week.start,
+      weekEnd: week.end,
       term: context?.cycle || currentAcademicTerm(),
     });
   }, [
@@ -188,6 +208,7 @@ export function SupervisorFormWorkspace({
     supervisors,
     students,
     companies,
+    timeLogs,
     selectedStudentId,
     context?.cycle,
   ]);

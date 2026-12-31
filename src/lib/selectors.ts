@@ -754,6 +754,14 @@ export function buildFormAutoFillContext(ctx: {
   requiredHours?: number;
   /** Real logged work hours (breaks excluded) for "Cumulative No. of Hours". */
   cumulativeHours?: number;
+  /** Work hours (breaks excluded) of the CURRENT week only. */
+  weekHours?: number;
+  /** Internship week number (1-based), blank when the start date is unknown. */
+  weekNumber?: string;
+  /** Monday of the current week, YYYY-MM-DD. */
+  weekStart?: string;
+  /** Sunday of the current week, YYYY-MM-DD. */
+  weekEnd?: string;
   term?: string;
   today?: string; // pre-formatted date string
 }): Record<string, string> {
@@ -773,10 +781,28 @@ export function buildFormAutoFillContext(ctx: {
         "name of intern",
         "intern name",
         "name of student",
+        "name of student teacher",
         "trainee name",
         "name of trainee",
+        "full name",
+        "name of respondent",
       ],
       value: ctx.studentName ?? "",
+    },
+    {
+      // MUST stay ahead of the cumulative entry: "Total Hours Rendered This
+      // Week" is THIS week's hours, not the running total.
+      key: "weekHours",
+      fragments: [
+        "total hours rendered this week",
+        "hours rendered this week",
+        "no. of hours this week",
+        "hours this week",
+      ],
+      value:
+        ctx.weekHours !== undefined && ctx.weekHours !== null
+          ? String(ctx.weekHours)
+          : "",
     },
     {
       key: "cumulativeHours",
@@ -791,6 +817,29 @@ export function buildFormAutoFillContext(ctx: {
       value:
         ctx.cumulativeHours !== undefined && ctx.cumulativeHours !== null
           ? String(ctx.cumulativeHours)
+          : "",
+    },
+    {
+      key: "weekNumber",
+      fragments: ["week number", "week no", "week #"],
+      value: ctx.weekNumber ?? "",
+    },
+    {
+      key: "weekStart",
+      fragments: ["week start", "week starting", "week of", "week from"],
+      value: ctx.weekStart ?? "",
+    },
+    {
+      key: "weekEnd",
+      fragments: ["week end", "week ending", "week to"],
+      value: ctx.weekEnd ?? "",
+    },
+    {
+      key: "requiredHours",
+      fragments: ["required hours", "hours required", "number of hours required"],
+      value:
+        ctx.requiredHours !== undefined && ctx.requiredHours !== null
+          ? String(ctx.requiredHours)
           : "",
     },
     {
@@ -932,10 +981,52 @@ export function resolveAutoFillValue(
         "name of intern",
         "intern name",
         "name of student",
+        "name of student teacher",
         "trainee name",
         "name of trainee",
+        "full name",
       ],
       value: ctx.studentName ?? "",
+    },
+    {
+      // Must be tested before the cumulative entry: a label that says
+      // "this week" is the WEEK total, not the running total.
+      fragments: [
+        "total hours rendered this week",
+        "hours rendered this week",
+        "no. of hours this week",
+        "hours this week",
+      ],
+      value: ctx.weekHours ?? "",
+    },
+    {
+      fragments: [
+        "cumulative no. of hours",
+        "cumulative number of hours",
+        "total hours rendered",
+        "cumulative hours",
+        "hours rendered",
+        "total hours",
+      ],
+      value: ctx.cumulativeHours ?? "",
+    },
+    {
+      fragments: ["week number", "week no"],
+      value: ctx.weekNumber ?? "",
+    },
+    {
+      // Before the generic "date" entry so "week start date" stays a week
+      // bound instead of collapsing into today's date.
+      fragments: ["week start", "week starting", "week of", "week from"],
+      value: ctx.weekStart ?? "",
+    },
+    {
+      fragments: ["week end", "week ending", "week to"],
+      value: ctx.weekEnd ?? "",
+    },
+    {
+      fragments: ["required hours", "hours required", "number of hours required"],
+      value: ctx.requiredHours ?? "",
     },
     {
       fragments: ["school year", "school yr", "academic year", "batch", "sy"],
@@ -976,7 +1067,7 @@ export function resolveAutoFillValue(
         return e.value;
     }
   }
-  return /^(name|full name|name of respondent)\s*:?$/.test(l)
+  return /^(name|full name|name of respondent|student teacher)\s*:?$/.test(l)
     ? (ctx.studentName ?? "")
     : "";
 }

@@ -26,6 +26,24 @@ export function weekMonday(date: string) {
 }
 
 /**
+ * Internship week number for forms: 1 during the placement's first week,
+ * counted in whole weeks since the start date. "" when there is no start
+ * date (the form field then stays blank instead of guessing).
+ */
+export function internshipWeekNumber(
+  startDate: string | null | undefined,
+  today: string,
+): string {
+  if (!startDate || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return "";
+  const start = Date.parse(startDate + "T00:00:00+08:00");
+  const now = Date.parse(today + "T00:00:00+08:00");
+  if (!Number.isFinite(start) || !Number.isFinite(now)) return "";
+  const days = Math.floor((now - start) / 86400000);
+  if (days < 0) return "";
+  return String(Math.floor(days / 7) + 1);
+}
+
+/**
  * With weekly cadence a journal always belongs to exactly one week, so its
  * date IS the Monday of that week. Any other weekday input snaps here.
  */

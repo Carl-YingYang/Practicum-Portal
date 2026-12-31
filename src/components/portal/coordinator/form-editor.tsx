@@ -60,7 +60,30 @@ import {
 } from "@/components/ui/tooltip";
 import { FormCodeTab } from "./form-code-tab";
 import { useToast } from "@/hooks/use-toast";
+import type { FormAutoFillKey } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+/** Everything the portal can pre-fill automatically (label shown to the
+ * coordinator; value is a FormAutoFillKey). Shared by the info-field and
+ * question editors so the list stays identical everywhere. */
+export const AUTO_FILL_OPTIONS: [FormAutoFillKey, string][] = [
+  ["studentName", "Student name"],
+  ["studentNumber", "Student number"],
+  ["course", "Course"],
+  ["section", "Course and section"],
+  ["schoolYear", "School year"],
+  ["companyName", "Company name"],
+  ["companyAddress", "Company address"],
+  ["supervisorName", "Supervisor name"],
+  ["supervisorTitle", "Supervisor title"],
+  ["weekNumber", "Week number"],
+  ["weekStart", "Week start date"],
+  ["weekEnd", "Week end date"],
+  ["weekHours", "Hours this week"],
+  ["cumulativeHours", "Cumulative hours"],
+  ["requiredHours", "Required hours"],
+  ["date", "Today's date"],
+];
 import {
   GripVertical,
   Plus,
@@ -1160,17 +1183,11 @@ function BlockInlineEditor({
               className="h-8 w-full rounded-md border border-input bg-background px-2 text-[13px]"
             >
               <option value="">Nothing (type by hand)</option>
-              <option value="studentName">Student name</option>
-              <option value="studentNumber">Student number</option>
-              <option value="course">Course</option>
-              <option value="section">Section</option>
-              <option value="schoolYear">School year</option>
-              <option value="companyName">Company name</option>
-              <option value="companyAddress">Company address</option>
-              <option value="supervisorName">Supervisor name</option>
-              <option value="supervisorTitle">Supervisor title</option>
-              <option value="requiredHours">Required hours</option>
-              <option value="date">Today&apos;s date</option>
+              {AUTO_FILL_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
             <p className="text-[11px] text-muted-foreground">
               The field pre-fills from the school&apos;s records; people can
@@ -1242,6 +1259,9 @@ function BlockInlineEditor({
       const needsScale = block.type === "linear-scale";
       const needsRows = block.type === "table";
       const needsItems = ["bulleted-list", "numbered-list"].includes(block.type);
+      // Text, number and date questions can pre-fill from school records
+      // (name, week facts, hours) — the same list the info fields use.
+      const needsAutoFill = ["short-answer", "number", "date", "time"].includes(block.type);
       return (
         <div className="space-y-2">
           <Input
@@ -1256,6 +1276,34 @@ function BlockInlineEditor({
             placeholder="Help text (optional)"
             className="h-8 border-0 bg-transparent px-0 text-[12px] text-muted-foreground focus-visible:ring-0"
           />
+          {needsAutoFill && (
+            <div className="space-y-1">
+              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Fill automatically with:
+              </Label>
+              <select
+                aria-label="Fill automatically with"
+                value={block.autoFill ?? ""}
+                onChange={(e) =>
+                  onChange({
+                    autoFill: (e.target.value || undefined) as never,
+                  })
+                }
+                className="h-8 w-full rounded-md border border-input bg-background px-2 text-[13px]"
+              >
+                <option value="">Nothing (type by hand)</option>
+                {AUTO_FILL_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                The answer pre-fills from the school&apos;s records; people can
+                still edit it.
+              </p>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3 text-[12px]">
             <label className="flex items-center gap-1.5">
               <input

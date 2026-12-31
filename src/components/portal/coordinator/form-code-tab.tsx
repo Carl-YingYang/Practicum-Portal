@@ -53,7 +53,8 @@ const codeBlockSchema = z
       .enum([
         "studentName", "studentNumber", "course", "section", "schoolYear",
         "companyName", "companyAddress", "supervisorName", "supervisorTitle",
-        "requiredHours", "date", "cumulativeHours",
+        "requiredHours", "date", "cumulativeHours", "weekHours", "weekNumber",
+        "weekStart", "weekEnd",
       ])
       .optional(),
     showIf: z

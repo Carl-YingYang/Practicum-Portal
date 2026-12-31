@@ -15,7 +15,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed:demo": "node scripts/seed.cjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/prototype.test.cjs tests/permissions.test.cjs tests/account-reset.test.cjs tests/hours.test.cjs tests/hours-consistency.test.cjs tests/journal-week.test.cjs tests/auto-timeout.test.cjs",
+    "test": "node --test tests/prototype.test.cjs tests/permissions.test.cjs tests/account-reset.test.cjs tests/hours.test.cjs tests/hours-consistency.test.cjs tests/journal-week.test.cjs tests/auto-timeout.test.cjs tests/form-autofill.test.cjs",
     "test:browser": "node tests/browser-smoke.cjs",
     "test:form-quality": "node --test tests/form-quality.test.cjs && node tests/form-quality-integration.cjs",
     "db:setup": "node scripts/setup-database.cjs",

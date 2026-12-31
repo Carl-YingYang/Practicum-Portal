@@ -11,7 +11,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import type { FormBlock } from "@/lib/types";
-import { resolveAutoFillValue } from "@/lib/selectors";
+import { resolveAutoFillForBlock, resolveAutoFillValue } from "@/lib/selectors";
 
 /**
  * Read-only / interactive renderer for a single form block.
@@ -185,16 +185,14 @@ export function FormBlockRenderer({
           {block.helpText ? (
             <p className="text-[12px] text-muted-foreground">{block.helpText}</p>
           ) : null}
-          <input
-            type={inputType}
-            disabled={!interactive}
-            min={block.type === "number" ? block.min : undefined}
-            max={block.type === "number" ? block.max : undefined}
-            step={block.type === "number" ? block.step : undefined}
-            placeholder={block.placeholder || (block.type === "number" ? "0" : "")}
+          <QuestionInput
+            inputType={inputType}
+            block={block}
+            interactive={interactive}
             value={(typeof value === "string" ? value : "") || ""}
-            onChange={(e) => onValueChange?.(block.id, e.target.value)}
-            className="h-10 w-full max-w-md rounded-md border border-border bg-background px-3 text-[14px] disabled:bg-muted/30"
+            autoFill={autoFill}
+            placeholder={block.placeholder || (block.type === "number" ? "0" : "")}
+            onChange={(v) => onValueChange?.(block.id, v)}
           />
         </div>
       );
@@ -483,6 +481,59 @@ export function FormBlockRenderer({
 // Sub-components
 // ---------------------------------------------------------------
 
+/**
+ * One-shot auto-fill for question inputs (short-answer / number / date /
+ * time). An explicit `block.autoFill` key wins; a recognised label is the
+ * fallback. The value stays editable — once the user changes or clears the
+ * field, it is NEVER overwritten again.
+ */
+function QuestionInput({
+  block,
+  interactive,
+  value,
+  autoFill,
+  inputType,
+  placeholder,
+  onChange,
+}: {
+  block: FormBlock;
+  interactive: boolean;
+  value: string;
+  autoFill?: Record<string, string>;
+  inputType: "text" | "number" | "date" | "time";
+  placeholder?: string;
+  onChange: (v: string) => void;
+}) {
+  // Once the user types in (or clears) this field, auto-fill stands down.
+  // State (not a ref) because the value is read during render.
+  const [touched, setTouched] = React.useState(false);
+  const auto = React.useMemo(() => {
+    if (!interactive || !autoFill || touched) return "";
+    if (value && value.trim()) return "";
+    return resolveAutoFillForBlock(block, autoFill);
+  }, [interactive, autoFill, value, touched, block.autoFill, block.label]);
+  // Push the auto-filled value into the form state so it persists on save.
+  React.useEffect(() => {
+    if (auto && value !== auto) onChange(auto);
+  }, [auto]);
+  return (
+    <input
+      type={inputType}
+      disabled={!interactive}
+      min={block.type === "number" ? block.min : undefined}
+      max={block.type === "number" ? block.max : undefined}
+      step={block.type === "number" ? block.step : undefined}
+      placeholder={placeholder || (block.type === "number" ? "0" : "")}
+      value={value || auto}
+      onChange={(e) => {
+        setTouched(true);
+        onChange(e.target.value);
+      }}
+      className="h-10 w-full max-w-md rounded-md border border-border bg-background px-3 text-[14px] disabled:bg-muted/30"
+    />
+  );
+}
+
 function InfoField({
   label,
   placeholder,
@@ -507,13 +558,15 @@ function InfoField({
   className?: string;
 }) {
   // Compute the auto-fill value for this label (if any) when interactive
-  // AND the current value is empty.
+  // AND the current value is empty. Once the user edits or clears the
+  // field, it is never overwritten again.
+  const [touched, setTouched] = React.useState(false);
   const auto = React.useMemo(() => {
-    if (!interactive || !autoFill) return "";
+    if (!interactive || !autoFill || touched) return "";
     if (value && value.trim()) return "";
     if (autoFillKey) return autoFill[autoFillKey] ?? "";
     return resolveAutoFillValue(label, autoFill);
-  }, [interactive, autoFill, value, label, autoFillKey]);
+  }, [interactive, autoFill, value, label, autoFillKey, touched]);
 
   // On mount (or when auto becomes available), push it once into the form
   // state so it persists on submit.
@@ -549,7 +602,10 @@ function InfoField({
         type="text"
         value={effective}
         placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          setTouched(true);
+          onChange(e.target.value);
+        }}
         className="min-w-0 flex-1 border-b border-dashed border-border bg-transparent pb-0.5 text-[13px] text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none"
       />
     </div>
@@ -582,11 +638,13 @@ function FillIn({
 }) {
   // Identity pre-fill applies to fill-in fields too when the builder set a
   // key (label matching is NOT applied to answers — those stay blank).
+  // Like every auto-filled field, it stands down once the user edits it.
+  const [touched, setTouched] = React.useState(false);
   const auto = React.useMemo(() => {
-    if (!interactive || !autoFill || !autoFillKey) return "";
+    if (!interactive || !autoFill || !autoFillKey || touched) return "";
     if (value && value.trim()) return "";
     return autoFill[autoFillKey] ?? "";
-  }, [interactive, autoFill, autoFillKey, value]);
+  }, [interactive, autoFill, autoFillKey, value, touched]);
   React.useEffect(() => {
     if (auto && onAutoFill) onAutoFill(auto);
   }, [auto]);
@@ -630,7 +688,10 @@ function FillIn({
           value={effective}
           placeholder={placeholder}
           rows={3}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            setTouched(true);
+            onChange(e.target.value);
+          }}
           className="w-full resize-y rounded-md border border-border bg-background px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
         />
       ) : (
@@ -639,7 +700,10 @@ function FillIn({
           aria-label={label}
           value={effective}
           placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            setTouched(true);
+            onChange(e.target.value);
+          }}
           className="w-full border-b border-dashed border-border bg-transparent pb-0.5 text-[13px] text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none"
         />
       )}

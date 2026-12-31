@@ -6,6 +6,11 @@ import { useFormDraft } from "@/hooks/use-form-draft";
 import { assignmentAppliesTo } from "@/lib/selectors";
 import { currentAcademicTerm } from "@/lib/academic-term";
 import { configuredTerm } from "@/lib/prototype";
+import {
+  internshipWeekNumber,
+  journalHours,
+} from "@/domain/journal-period";
+import { weekRange } from "@/domain/attendance/hours";
 import * as React from "react";
 import { flushChanges } from "@/client/portal-client";
 import { responseErrors } from "@/lib/prototype";
@@ -57,6 +62,7 @@ import {
   getStudent,
   getSupervisor,
   submissionFor,
+  todayISODate,
 } from "@/lib/selectors";
 type FieldValue = string | Record<string, string>;
 /**
@@ -89,6 +95,7 @@ export function StudentFormWorkspace({
   const startFormResponse = useAppStore((s) => s.startFormResponse);
   const saveSubmissionDraft = useAppStore((s) => s.saveSubmissionDraft);
   const submitFormResponse = useAppStore((s) => s.submitFormResponse);
+  const timeLogs = useAppStore((s) => s.timeLogs);
   // Auto-fill context: resolve the current student + their company + their
   // supervisor. info-field blocks use this to auto-populate (Student Name /
   // Company / Supervisor / Term / Date…) so the student doesn't re-type
@@ -103,6 +110,8 @@ export function StudentFormWorkspace({
     const supervisor = student?.supervisorId
       ? getSupervisor(supervisors, student.supervisorId)
       : undefined;
+    const today = todayISODate();
+    const week = weekRange(today, student?.startDate, student?.endDate);
     return buildFormAutoFillContext({
       studentName: student?.name,
       department: student?.department,
@@ -125,6 +134,17 @@ export function StudentFormWorkspace({
       supervisorName: supervisor?.name,
       supervisorTitle: supervisor?.title,
       cumulativeHours: student?.loggedHours,
+      requiredHours: student?.requiredHours,
+      // Week facts come from attendance: hours THIS week (breaks excluded),
+      // the week's Monday/Sunday and the internship week number.
+      weekHours: student
+        ? journalHours(timeLogs, student.id, today, "weekly").hours
+        : undefined,
+      weekNumber: student
+        ? internshipWeekNumber(student.startDate, today)
+        : undefined,
+      weekStart: week.start,
+      weekEnd: week.end,
       term: context?.cycle || currentAcademicTerm(),
     });
   }, [
@@ -132,6 +152,7 @@ export function StudentFormWorkspace({
     students,
     companies,
     supervisors,
+    timeLogs,
     context?.cycle,
   ]);
   const currentSubmission = React.useMemo(() => {
