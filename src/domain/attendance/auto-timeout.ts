@@ -19,17 +19,23 @@ export const DEFAULT_AUTO_OUT_TIME = "20:00";
  *
  * `requested` is "HH:MM" from the time-in form. When the requested time is
  * not after the time in, the session is scheduled for time in + 8 hours.
+ * `schoolDefault` is the coordinator's configured default ("HH:MM"); it
+ * replaces the built-in 8:00 PM default when valid.
  * The result is capped at time in + 16 hours (never longer than that).
  */
 export function scheduledAutoTimeOut(
   clockInAt: string,
   requested?: string | null,
+  schoolDefault?: string | null,
 ): string {
   const inMs = Date.parse(clockInAt);
   const day = new Date(inMs).toLocaleDateString("en-CA", {
     timeZone: "Asia/Manila",
   });
-  let out = Date.parse(`${day}T${DEFAULT_AUTO_OUT_TIME}:00+08:00`);
+  const defaultTime = /^\d{2}:\d{2}$/.test(schoolDefault ?? "")
+    ? (schoolDefault as string)
+    : DEFAULT_AUTO_OUT_TIME;
+  let out = Date.parse(`${day}T${defaultTime}:00+08:00`);
   if (/^\d{2}:\d{2}$/.test(requested ?? "")) {
     const parsed = Date.parse(`${day}T${requested}:00+08:00`);
     if (Number.isFinite(parsed)) out = parsed;

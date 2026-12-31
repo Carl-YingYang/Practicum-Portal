@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/portal/shared/form-field";
 import { SchoolIdentityCard } from "@/components/portal/shared/school-identity-card";
+import { ReferenceFileCard } from "@/components/portal/shared/reference-file-card";
 import { signOut } from "@/client/portal-client";
 import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import {
@@ -104,6 +105,9 @@ export function StudentProfile() {
 
       {/* Your school — full identity block, cross-platform. */}
       <SchoolIdentityCard variant="full" className="mb-6" />
+
+      {/* School reference document — the coordinator uploads one shared file. */}
+      <ReferenceFileCard className="mb-6" />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* My Account */}

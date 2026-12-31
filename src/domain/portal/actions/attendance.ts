@@ -142,10 +142,14 @@ export function createAttendanceActions(
         clockOutAt: null,
         durationMs: null,
         note,
-        // Scheduled automatic time out (default 8:00 PM, capped at 16 h).
+        // Scheduled automatic time out (school default, capped at 16 h).
         // The server closes the session at this time even if the browser
         // never comes back.
-        autoTimeOutAt: scheduledAutoTimeOut(now, autoTimeOutAt),
+        autoTimeOutAt: scheduledAutoTimeOut(
+          now,
+          autoTimeOutAt,
+          get().schoolIdentity.autoOutTime,
+        ),
         createdAt: now,
       };
       const actorName =

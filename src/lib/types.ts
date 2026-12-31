@@ -103,6 +103,9 @@ export interface SchoolIdentity {
   accentColor?: string;
   /** Single hero image as data URL (JPEG/PNG, ≤ 200KB). Replaces the old 3-image slideshow. */
   heroImage?: string;
+  /** Default automatic time-out ("HH:MM", Philippine time) for forgotten
+   * open sessions. The student can still pick their own when clocking in. */
+  autoOutTime?: string;
   /** Which dashboard cards are visible to students. */
   visibleCards?: {
     timeClock: boolean;

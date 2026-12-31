@@ -251,6 +251,8 @@ const schoolIdentity = z
     /** Prefilled automatically for registering students. */
     defaultSchoolYear: z.string().max(80).optional(),
     defaultRequiredHours: z.number().min(1).max(10000).optional(),
+    /** Default automatic time-out ("HH:MM") for forgotten open sessions. */
+    autoOutTime: timeOfDay.optional(),
   })
   .partial()
   .strict();

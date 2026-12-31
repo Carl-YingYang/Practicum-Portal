@@ -5,6 +5,7 @@ import { useAppStore } from "@/store/use-app-store";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { registerNavigationGuard } from "@/client/navigation-guard";
 import { SectionCard } from "@/components/portal/shared/section-card";
+import { ReferenceFileCard } from "@/components/portal/shared/reference-file-card";
 import { ActionBar } from "@/components/portal/shared/action-bar";
 import {
   runQueuedAction,
@@ -239,10 +240,10 @@ export function SchoolIdentitySettings() {
 
         {/* ============ FORM (second on mobile, left on desktop) ============ */}
         <div className="order-2 space-y-3 lg:order-1">
-          {/* ---- Section 1: Identity ---- */}
+          {/* ---- Section 1: School profile (identity + logo + banner) ---- */}
           <SectionCard
-            title="School Identity"
-            description="Shown in the sidebar and dashboard header."
+            title="School profile"
+            description="The name, logo and banner every student and supervisor sees."
             contentClassName="p-4"
           >
             <div className="space-y-3">
@@ -286,55 +287,112 @@ export function SchoolIdentitySettings() {
                   rows={2}
                 />
               </Field>
+
+              {/* Logo — same card so branding lives in one place. */}
+              <div className="border-t border-border pt-3">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Logo
+                </p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/30">
+                    {draft.logoDataUrl ? (
+                      <img
+                        src={draft.logoDataUrl}
+                        alt="School logo preview"
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <GraduationCap className="h-8 w-8 text-muted-foreground/50" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <UploadButton
+                      accept="image/png,image/jpeg"
+                      onFile={handleLogoUpload}
+                      busy={busy === "logo"}
+                      label="Upload logo"
+                      hint="PNG or JPG, square preferred. Max 5 MB source."
+                    />
+                    {draft.logoDataUrl && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => set("logoDataUrl", undefined)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove logo
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Cover banner — the coordinator-assigned image that shows on
+                  every student's dashboard cover and profile. */}
+              <div className="border-t border-border pt-3">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Cover banner
+                </p>
+                <div className="space-y-3">
+                  <div className="relative aspect-[21/9] w-full overflow-hidden rounded-lg border border-border bg-muted/30">
+                    {draft.heroImage ? (
+                      <>
+                        <img
+                          src={draft.heroImage}
+                          alt="Cover banner preview"
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-slate-950/35" />
+                        <div className="absolute inset-x-0 bottom-0 p-3 text-white">
+                          <p className="text-sm font-bold leading-tight">
+                            {draft.name || "School Name"}
+                          </p>
+                          <p className="text-[11px] text-white/80">
+                            {draft.tagline || "Tagline"}
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground">
+                        <ImageIcon className="h-8 w-8 opacity-40" />
+                        <p className="text-xs">
+                          No banner yet — a plain brand-color cover is used
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <UploadButton
+                      accept="image/png,image/jpeg"
+                      onFile={handleHeroUpload}
+                      busy={busy === "hero"}
+                      label={
+                        draft.heroImage ? "Replace banner" : "Upload banner"
+                      }
+                      hint="PNG or JPG, 21:9 or wider preferred. Compressed to ≤ 200KB."
+                    />
+                    {draft.heroImage && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => set("heroImage", undefined)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           </SectionCard>
 
-          {/* ---- Section 2: Logo ---- */}
+          {/* ---- Section 2: Theme ---- */}
           <SectionCard
-            title="School Logo"
-            description="Square image, optimized to 128×128 PNG."
-            contentClassName="p-4"
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              {/* Preview */}
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/30">
-                {draft.logoDataUrl ? (
-                  <img
-                    src={draft.logoDataUrl}
-                    alt="School logo preview"
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <GraduationCap className="h-8 w-8 text-muted-foreground/50" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1 space-y-2">
-                <UploadButton
-                  accept="image/png,image/jpeg"
-                  onFile={handleLogoUpload}
-                  busy={busy === "logo"}
-                  label="Upload logo"
-                  hint="PNG or JPG, square preferred. Max 5 MB source."
-                />
-                {draft.logoDataUrl && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => set("logoDataUrl", undefined)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Remove logo
-                  </Button>
-                )}
-              </div>
-            </div>
-          </SectionCard>
-
-          {/* ---- Section 3: Theme ---- */}
-          <SectionCard
-            title="Color Theme"
-            description="Secondary school colors for actions, selected navigation and charts. Main surfaces stay white or charcoal."
+            title="Theme"
+            description="Secondary school colors for actions, navigation and charts. Main surfaces stay white or charcoal."
             contentClassName="p-4"
           >
             <div
@@ -469,127 +527,169 @@ export function SchoolIdentitySettings() {
                   />
                 </div>
               )}
-            </div>
-          </SectionCard>
-
-          {/* ---- Section 4: Accent Color ---- */}
-          <SectionCard
-            title="Accent Color"
-            description="Editorial highlight color used on dashboard heroes, charts, and emphasis chips."
-            contentClassName="p-4"
-          >
-            <div className="flex flex-wrap items-center gap-2.5">
-              {ACCENT_SWATCHES.map((sw) => {
-                const active = (draft.accentColor ?? "terracotta") === sw.value;
-                return (
-                  <button
-                    key={sw.value}
-                    type="button"
-                    onClick={() => set("accentColor", sw.value)}
-                    aria-pressed={active}
-                    aria-label={`${sw.label} accent`}
-                    className={cn(
-                      "group flex flex-col items-center gap-1.5 rounded-lg border p-2 transition-all",
-                      active
-                        ? "border-primary ring-1 ring-primary/30 bg-primary/5"
-                        : "border-border hover:border-border/80 hover:bg-muted/30",
-                    )}
-                  >
-                    <span
-                      className="relative flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-black/5"
-                      style={{ backgroundColor: sw.hex }}
-                    >
-                      {active && (
-                        <span className="absolute inset-0 flex items-center justify-center">
-                          <Check
-                            className="h-4 w-4"
-                            style={{ color: contrastingText(sw.hex) }}
-                            strokeWidth={3}
-                          />
+              {/* Accent highlight — same card, one theme decision in one place. */}
+              <div className="border-t border-border pt-3">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Accent color
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {ACCENT_SWATCHES.map((sw) => {
+                    const active =
+                      (draft.accentColor ?? "terracotta") === sw.value;
+                    return (
+                      <button
+                        key={sw.value}
+                        type="button"
+                        onClick={() => set("accentColor", sw.value)}
+                        aria-pressed={active}
+                        aria-label={`${sw.label} accent`}
+                        className={cn(
+                          "group flex flex-col items-center gap-1.5 rounded-lg border p-2 transition-all",
+                          active
+                            ? "border-primary ring-1 ring-primary/30 bg-primary/5"
+                            : "border-border hover:border-border/80 hover:bg-muted/30",
+                        )}
+                      >
+                        <span
+                          className="relative flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-black/5"
+                          style={{ backgroundColor: sw.hex }}
+                        >
+                          {active && (
+                            <span className="absolute inset-0 flex items-center justify-center">
+                              <Check
+                                className="h-4 w-4"
+                                style={{ color: contrastingText(sw.hex) }}
+                                strokeWidth={3}
+                              />
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                    <span className="text-[11px] font-medium text-foreground">
-                      {sw.label}
-                    </span>
-                  </button>
-                );
-              })}
+                        <span className="text-[11px] font-medium text-foreground">
+                          {sw.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Current:{" "}
+                  <span className="font-semibold text-foreground capitalize">
+                    {draft.accentColor ?? "terracotta"}
+                  </span>
+                </p>
+              </div>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Current:{" "}
-              <span className="font-semibold text-foreground capitalize">
-                {draft.accentColor ?? "terracotta"}
-              </span>
-            </p>
           </SectionCard>
 
-          {/* ---- Section 5: Hero Image ---- */}
+          {/* ---- Section 3: Academic setup ---- */}
           <SectionCard
-            title="Hero Image"
-            description="Single wide image for the institution dashboard hero. Optimized to ≤ 200KB JPEG."
+            title="Academic setup"
+            description="Journal reporting, registration lists and the defaults for new students."
             contentClassName="p-4"
           >
-            <div className="space-y-3">
-              {/* 21:9 aspect ratio preview with fade-veil overlay matching the live hero */}
-              <div className="relative aspect-[21/9] w-full overflow-hidden rounded-lg border border-border bg-muted/30">
-                {draft.heroImage ? (
-                  <>
-                    <img
-                      src={draft.heroImage}
-                      alt="Hero preview"
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                    {/* Fade-veil overlay — matches the live hero gradient (darkest at bottom) */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/40" />
-                    {/* Brand text sample */}
-                    <div className="absolute inset-x-0 bottom-0 p-3 text-white">
-                      <p className="text-sm font-bold leading-tight drop-shadow-sm">
-                        {draft.name || "School Name"}
-                      </p>
-                      <p className="text-[11px] text-white/80 drop-shadow-sm">
-                        {draft.tagline || "Tagline"}
-                      </p>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground">
-                    <ImageIcon className="h-8 w-8 opacity-40" />
-                    <p className="text-xs">
-                      No hero image — gradient fallback will be used
-                    </p>
-                  </div>
-                )}
+            <div className="space-y-5">
+              <div>
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Journal frequency
+                </p>
+                <select
+                  id="journal-cadence"
+                  aria-label="Journal frequency"
+                  className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm sm:max-w-sm"
+                  value={draft.journalCadence ?? "weekly"}
+                  onChange={(event) =>
+                    set(
+                      "journalCadence",
+                      event.target.value as SchoolIdentity["journalCadence"],
+                    )
+                  }
+                >
+                  <option value="weekly">Weekly — Monday to Sunday</option>
+                  <option value="twice-weekly">
+                    Twice a week — Monday to Wednesday / Thursday to Sunday
+                  </option>
+                  <option value="daily">Daily</option>
+                </select>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Periods use Philippine time. Journal hours come from completed
+                  attendance.
+                </p>
               </div>
 
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <UploadButton
-                  accept="image/png,image/jpeg"
-                  onFile={handleHeroUpload}
-                  busy={busy === "hero"}
-                  label={
-                    draft.heroImage ? "Replace hero image" : "Upload hero image"
-                  }
-                  hint="PNG or JPG, 21:9 or wider preferred. Compressed to ≤ 200KB."
-                />
-                {draft.heroImage && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => set("heroImage", undefined)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Remove
-                  </Button>
-                )}
+              <div className="border-t border-border pt-4">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Registration lists
+                </p>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="courses-list">Courses</Label>
+                    <ListEditor
+                      id="courses-list"
+                      items={draft.courses ?? []}
+                      placeholder="e.g. BS Information Technology"
+                      onChange={(items) => set("courses", items)}
+                      addLabel="Add course"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="sections-list">Sections</Label>
+                    <ListEditor
+                      id="sections-list"
+                      items={draft.sections ?? []}
+                      placeholder="e.g. BSIT 3-1"
+                      onChange={(items) => set("sections", items)}
+                      addLabel="Add section"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-border pt-4">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Defaults for new students
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="default-school-year">
+                      School year
+                    </Label>
+                    <Input
+                      id="default-school-year"
+                      value={draft.defaultSchoolYear ?? ""}
+                      onChange={(event) =>
+                        set("defaultSchoolYear", event.target.value)
+                      }
+                      placeholder="e.g. 2026-2027, 1st Semester"
+                      className="mt-2"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="default-required-hours">
+                      Required practicum hours
+                    </Label>
+                    <Input
+                      id="default-required-hours"
+                      type="number"
+                      min={1}
+                      max={10000}
+                      value={draft.defaultRequiredHours ?? 500}
+                      onChange={(event) =>
+                        set(
+                          "defaultRequiredHours",
+                          Math.max(1, Number(event.target.value) || 1),
+                        )
+                      }
+                      className="mt-2"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </SectionCard>
 
-          {/* ---- Section 6: Visible Dashboard Cards ---- */}
+          {/* ---- Section 4: Student dashboard ---- */}
           <SectionCard
-            title="Visible Dashboard Cards"
+            title="Student dashboard"
             description="Choose which cards students see on their bento dashboard."
             contentClassName="p-4"
           >
@@ -664,100 +764,38 @@ export function SchoolIdentitySettings() {
               />
             </div>
           </SectionCard>
+
+          {/* ---- Section 5: Time clock ---- */}
+          <SectionCard
+            title="Time clock"
+            description="Sessions left open are closed automatically at this time (Philippine time). Students can pick a different time when they clock in."
+            contentClassName="p-4"
+          >
+            <div className="max-w-xs">
+              <Label htmlFor="auto-out-time">
+                Automatic time out (default)
+              </Label>
+              <Input
+                id="auto-out-time"
+                type="time"
+                value={draft.autoOutTime ?? "20:00"}
+                onChange={(event) =>
+                  set("autoOutTime", event.target.value || undefined)
+                }
+                className="mt-2"
+              />
+              <p className="mt-2 text-xs text-muted-foreground">
+                Never later than 16 hours after clock-in. Forgotten sessions
+                are closed at the scheduled time, never at &quot;now&quot;.
+              </p>
+            </div>
+          </SectionCard>
+
+          {/* ---- Section 6: Reference file ---- */}
+          <ReferenceFileCard canManage />
         </div>
       </div>
 
-      <SectionCard
-        title="Journal schedule"
-        description="Set the reporting frequency for new journal entries. Existing entries keep their original period."
-      >
-        <div className="px-4 pb-4">
-          <Label htmlFor="journal-cadence">Frequency</Label>
-          <select
-            id="journal-cadence"
-            className="mt-2 min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm sm:max-w-sm"
-            value={draft.journalCadence ?? "weekly"}
-            onChange={(event) =>
-              set(
-                "journalCadence",
-                event.target.value as SchoolIdentity["journalCadence"],
-              )
-            }
-          >
-            <option value="weekly">Weekly — Monday to Sunday</option>
-            <option value="twice-weekly">
-              Twice a week — Monday to Wednesday / Thursday to Sunday
-            </option>
-            <option value="daily">Daily</option>
-          </select>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Periods use Philippine time. Journal hours come from completed
-            attendance.
-          </p>
-        </div>
-      </SectionCard>
-      <SectionCard
-        title="Registration lists"
-        description="Students pick their Course and Section from these lists when they sign up with your invite link. School year and required hours below are filled in automatically."
-      >
-        <div className="space-y-5 px-4 pb-4">
-          <div>
-            <Label htmlFor="courses-list">Courses</Label>
-            <ListEditor
-              id="courses-list"
-              items={draft.courses ?? []}
-              placeholder="e.g. BS Information Technology"
-              onChange={(items) => set("courses", items)}
-              addLabel="Add course"
-            />
-          </div>
-          <div>
-            <Label htmlFor="sections-list">Sections</Label>
-            <ListEditor
-              id="sections-list"
-              items={draft.sections ?? []}
-              placeholder="e.g. BSIT 3-1"
-              onChange={(items) => set("sections", items)}
-              addLabel="Add section"
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="default-school-year">
-                School year for new students
-              </Label>
-              <Input
-                id="default-school-year"
-                value={draft.defaultSchoolYear ?? ""}
-                onChange={(event) =>
-                  set("defaultSchoolYear", event.target.value)
-                }
-                placeholder="e.g. 2026-2027, 1st Semester"
-                className="mt-2"
-              />
-            </div>
-            <div>
-              <Label htmlFor="default-required-hours">
-                Required practicum hours
-              </Label>
-              <Input
-                id="default-required-hours"
-                type="number"
-                min={1}
-                max={10000}
-                value={draft.defaultRequiredHours ?? 500}
-                onChange={(event) =>
-                  set(
-                    "defaultRequiredHours",
-                    Math.max(1, Number(event.target.value) || 1),
-                  )
-                }
-                className="mt-2"
-              />
-            </div>
-          </div>
-        </div>
-      </SectionCard>
       <ActionBar>
         <AlertDialog>
           <AlertDialogTrigger asChild>

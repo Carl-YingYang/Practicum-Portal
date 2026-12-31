@@ -507,6 +507,7 @@ export function authorizeCommand(
       "heroImage",
       "visibleCards",
       "journalCadence",
+      "autoOutTime",
       "courses",
       "sections",
       "defaultSchoolYear",
