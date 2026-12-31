@@ -136,13 +136,24 @@ export function useNotifications(): NotificationItem[] {
           },
         });
     }
+    // One "new form assignment" notification per FORM, not per assignment
+    // row: a form assigned to everyone and to specific people would
+    // otherwise notify the same person twice.
+    const assignmentByForm = new Map<
+      string,
+      (typeof state.formAssignments)[number]
+    >();
     for (const a of state.formAssignments.filter((a) =>
       assignmentAppliesTo(a, actor),
     )) {
+      const known = assignmentByForm.get(a.formId);
+      if (!known || a.createdAt < known.createdAt) assignmentByForm.set(a.formId, a);
+    }
+    for (const a of assignmentByForm.values()) {
       const form = state.formDocuments.find((f) => f.id === a.formId);
       if (form?.status === "published")
         items.push({
-          id: `assignment:${a.id}`,
+          id: `assignment:${form.id}`,
           category: "info",
           icon: FileText,
           title: "New form assignment",

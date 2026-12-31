@@ -349,7 +349,7 @@ function FormGroup({
       <div className="flex flex-col gap-3">
         {rows.map((r) => (
           <StudentFormCard
-            key={r.assignmentId ?? r.form.id}
+            key={`${r.form.id}:${r.assignmentId ?? "shared"}`}
             {...r}
             onOpen={() => onOpen(r.form.id, r.assignmentId)}
           />

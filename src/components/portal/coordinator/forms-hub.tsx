@@ -75,6 +75,7 @@ import {
   type FormDocument,
   type FormSubmission,
   type FormSubmissionStatus,
+  type User,
   FORM_CATEGORY_LABELS,
 } from "@/lib/types";
 import { useAccountUsers } from "@/lib/use-account-users";
@@ -190,6 +191,7 @@ export function FormsHub() {
           submissions,
           supervisors,
           students,
+          portalUsers,
         );
         totalAssigned += st.assigned;
         totalSubmitted += st.submitted;
@@ -199,7 +201,7 @@ export function FormsHub() {
         : Math.round((totalSubmitted / totalAssigned) * 100);
     })();
     return { published, pending, approved, responseRate };
-  }, [forms, submissions, assignments, supervisors, students]);
+  }, [forms, submissions, assignments, supervisors, students, portalUsers]);
 
   async function handleFormAction(
     form: FormDocument,
@@ -581,6 +583,7 @@ export function FormsHub() {
                   submissions={submissions}
                   supervisors={supervisors}
                   students={students}
+                  users={portalUsers}
                   pending={pending}
                   onAction={(a) => void run(() => handleFormAction(form, a))}
                 />
@@ -616,6 +619,7 @@ export function FormsHub() {
                     ),
                     supervisors,
                     students,
+                    portalUsers,
                   );
                   const targetLabel = a.target === "all_supervisors"
                       ? "All supervisors"
@@ -1023,6 +1027,7 @@ function FormCard({
   submissions,
   supervisors,
   students,
+  users,
   onAction,
   pending,
 }: {
@@ -1032,6 +1037,7 @@ function FormCard({
   submissions: FormSubmission[];
   supervisors: ReturnType<typeof useAppStore.getState>["supervisors"];
   students: ReturnType<typeof useAppStore.getState>["students"];
+  users: User[];
   onAction: (
     a:
       | "edit"
@@ -1060,6 +1066,7 @@ function FormCard({
     submissions,
     supervisors,
     students,
+    users,
   );
   const formAssignments = assignmentsForForm(assignments, form.id);
   if (form.trashedAt)

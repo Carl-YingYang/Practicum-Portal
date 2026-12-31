@@ -542,8 +542,12 @@ export function assignmentAppliesTo(
 }
 
 /**
- * Published forms assigned to `user`, with the (first) matching assignment.
- * De-duplicated by form id (picks the assignment with the earliest due date).
+ * Published forms assigned to `user`, one row per form per person.
+ * Plain (non-report) assignments collapse to the single best row for that
+ * form — earliest non-empty due date wins, an empty date never sorts first —
+ * so a form assigned both to everyone and to specific people shows ONE card.
+ * Report assignments (`reportId`) stay separate: every report requirement is
+ * its own card.
  */
 export function assignedFormsForUser(
   forms: FormDocument[],
@@ -554,10 +558,24 @@ export function assignedFormsForUser(
     .filter((f) => f.status === "published")
     .flatMap((form) => {
       const matches = assignments
-        .filter((a) => a.formId === form.id && assignmentAppliesTo(a, user))
-        .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""));
-      return matches.map((assignment) => ({ form, assignment }));
+        .filter((a) => a.formId === form.id && assignmentAppliesTo(a, user));
+      const plain = matches
+        .filter((a) => !a.reportId)
+        .sort(
+          (a, b) =>
+            dueDateOrder(a.dueDate) - dueDateOrder(b.dueDate) ||
+            (a.dueDate ?? "").localeCompare(b.dueDate ?? "") ||
+            a.createdAt.localeCompare(b.createdAt),
+        );
+      return [...plain.slice(0, 1), ...matches.filter((a) => a.reportId)].map(
+        (assignment) => ({ form, assignment }),
+      );
     });
+}
+
+/** Empty due dates sort last so a dated assignment always wins. */
+function dueDateOrder(due: string | null | undefined): number {
+  return due ? 0 : 1;
 }
 
 /** All submissions belonging to a user, newest first. */
@@ -626,7 +644,10 @@ export function pendingSubmissionsForCoordinator(
  * Response stats for a single form: how many responses are expected vs
  * received / approved / sent back. Used by the coordinator Forms hub cards.
  *
- * Expected (`assigned`) is derived from the assignments + the live cohort:
+ * Expected (`assigned`) is derived from the assignments + the live cohort as
+ * the UNION of recipients — a form assigned to everyone AND to specific
+ * people counts each person once. Pass `users` (the account users) so
+ * specific-user ids resolve to the same person the bulk targets cover:
  *  - all_students   → active students count
  *  - all_supervisors → for evaluation/ojt forms (supervisor fills one per
  *    intern), the count of active students with a supervisor; otherwise the
@@ -639,6 +660,7 @@ export function formResponseStats(
   submissions: FormSubmission[],
   supervisors: Supervisor[],
   students: Student[],
+  users: User[] = [],
 ): {
   assigned: number;
   submitted: number;
@@ -650,22 +672,32 @@ export function formResponseStats(
   const activeSupervisors = supervisors.filter((s) => s.status === "active");
   const isPerIntern = form.category === "evaluation" || form.category === "ojt";
 
-  let assigned = 0;
-  if (formAssignments.length === 0) {
-    assigned = 0;
-  } else {
-    const counts = formAssignments.map((a) => {
-      if (a.target === "all_students") return activeStudents.length;
-      if (a.target === "all_supervisors") {
-        return isPerIntern
-          ? activeStudents.filter((s) => s.supervisorId).length
-          : activeSupervisors.length;
-      }
-      // specific_users
-      return a.targetUserIds.length;
-    });
-    assigned = counts.reduce((sum, n) => sum + n, 0);
+  // One key per person. With the account users list, specific-user ids
+  // resolve to the same key the bulk targets use, so overlaps never inflate
+  // the expected count. Without it, bulk recipients key on profile ids and
+  // specific ids stand alone (best effort).
+  const profileKeyOf = (accountId: string): string => {
+    const u = users.find((x) => x.id === accountId);
+    if (u?.studentId) return `student:${u.studentId}`;
+    if (u?.supervisorId) return `supervisor:${u.supervisorId}`;
+    if (u?.coordinatorId) return `coordinator:${u.coordinatorId}`;
+    return `user:${accountId}`;
+  };
+  const recipients = new Set<string>();
+  for (const a of formAssignments) {
+    if (a.target === "all_students")
+      for (const s of activeStudents) recipients.add(`student:${s.id}`);
+    else if (a.target === "all_supervisors") {
+      const group = isPerIntern
+        ? activeStudents.filter((s) => s.supervisorId)
+        : activeSupervisors;
+      for (const p of group)
+        recipients.add(
+          isPerIntern ? `student:${p.id}` : `supervisor:${p.id}`,
+        );
+    } else for (const id of a.targetUserIds) recipients.add(profileKeyOf(id));
   }
+  const assigned = recipients.size;
 
   const formSubs = submissionsForForm(submissions, form.id);
   const submitted = formSubs.filter(
