@@ -59,11 +59,13 @@ const { startServer } = require("./server-harness.cjs");
       (await anonymous.get("/api/preferences/notifications")).status(),
       401,
     );
+    // Sound defaults ON; the volume slider and Test sound button no longer
+    // exist, so the stored shape is { sound, readIds, seenIds, v2 }.
     const preferences = {
       sound: true,
-      volume: 0.5,
       readIds: [],
       seenIds: [],
+      v2: true,
     };
     assert.equal(
       (
@@ -86,17 +88,38 @@ const { startServer } = require("./server-harness.cjs");
       true,
     );
     // Preferences are per-account: the supervisor keeps their own values.
+    // An untouched supervisor account still has OLD-format preferences
+    // (sound: false was the old default); GET migrates them once to sound
+    // on, and a deliberate mute afterwards is respected.
+    const supervisorBefore = await (
+      await supervisor.get("/api/preferences/notifications")
+    ).json();
+    assert.equal(supervisorBefore.sound, true, "old default migrates to on");
+    assert.equal(supervisorBefore.v2, true, "migration marks the new format");
+    assert.equal(
+      (
+        await supervisor.post("/api/preferences/notifications", {
+          data: {
+            ...supervisorBefore,
+            sound: false,
+            accountId: sup.id,
+          },
+        })
+      ).status(),
+      200,
+    );
     assert.deepEqual(
       (await (await supervisor.get("/api/preferences/notifications")).json())
         .sound,
       false,
+      "a deliberate mute after migration is respected",
     );
     const repeatLogin = await context();
     await login(repeatLogin, "student");
     assert.deepEqual(
       (await (await repeatLogin.get("/api/preferences/notifications")).json())
-        .volume,
-      0.5,
+        .sound,
+      true,
     );
     const scenarios = (await (await anonymous.get("/api/auth/session")).json())
       .demoAccounts;

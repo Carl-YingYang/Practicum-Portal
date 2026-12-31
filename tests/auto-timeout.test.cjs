@@ -225,3 +225,31 @@ test("the server closes an overdue session when the next command runs", () => {
     1,
   );
 });
+
+test("the command schema accepts the JSON-transport clockIn forms", () => {
+  // JSON turns a missing middle argument into null — the schema must
+  // accept both undefined and null in optional slots, and still reject a
+  // malformed "HH:MM".
+  const { validateCommandArguments } = load("src/server/command-schema.ts");
+  const run = (args) => {
+    try {
+      validateCommandArguments({
+        action: "clockIn",
+        args: structuredClone(args),
+        ids: [],
+        requestId: "r",
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  assert.equal(run(["s1", "student", null, "17:30"]), true);
+  assert.equal(run(["s1", "student", undefined, "17:30"]), true);
+  assert.equal(run(["s1", "student", "focus time", "17:30"]), true);
+  assert.equal(run(["s1", "student", null]), true);
+  assert.equal(run(["s1", "student"]), true);
+  assert.equal(run(["s1", "student", null, null]), true);
+  assert.equal(run(["s1", "student", null, "25:99"]), false);
+  assert.equal(run(["s1", "student", null, "9am"]), false);
+});

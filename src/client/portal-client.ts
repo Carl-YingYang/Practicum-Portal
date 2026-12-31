@@ -344,7 +344,14 @@ for (const action of mutationNames) {
         generated = null;
       }
       const cleanArgs = [...args];
-      while (cleanArgs.at(-1) === undefined) cleanArgs.pop();
+      // Trailing blanks are dropped: JSON turns a missing argument into
+      // null, and the server schema treats a trailing null the same as an
+      // absent one.
+      while (
+        cleanArgs.length &&
+        (cleanArgs.at(-1) === undefined || cleanArgs.at(-1) === null)
+      )
+        cleanArgs.pop();
       if (action === "updateSchoolIdentity") {
         const patch = cleanArgs[0] as Record<string, unknown>;
         for (const key of ["logoDataUrl", "bannerDataUrl", "heroImage"])

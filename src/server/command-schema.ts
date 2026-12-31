@@ -27,8 +27,13 @@ const department = z.enum([
   "Other",
 ]);
 const optionalText = text.optional();
+/** Optional slot that may also arrive as null — JSON transport turns a
+ * missing middle argument into null, and .optional() only accepts
+ * undefined. */
+const optionalNullableText = text.nullish();
 /** "HH:MM" 24-hour wall-clock time (the value of <input type="time">). */
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const optionalTimeOfDay = timeOfDay.nullish();
 const studentFields = {
   studentNumber: id,
   name: z.string().min(1).max(120),
@@ -441,8 +446,8 @@ const schemas: Partial<Record<MutationName, z.ZodType>> = {
   approveJournal: z.tuple([id]),
   rejectJournal: z.tuple([id, z.string().trim().min(1).max(3000)]),
   clockIn: z
-    .tuple([id, role, optionalText, timeOfDay.optional()])
-    .or(z.tuple([id, role, optionalText]))
+    .tuple([id, role, optionalNullableText, optionalTimeOfDay])
+    .or(z.tuple([id, role, optionalNullableText]))
     .or(z.tuple([id, role])),
   clockOut: z.tuple([id, optionalText]).or(z.tuple([id])),
   startBreak: z.tuple([id]),
