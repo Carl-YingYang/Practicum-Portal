@@ -1,22 +1,37 @@
 "use client";
-import { fetchLinkRequests } from "@/client/link-requests-cache";
+import {
+  fetchLinkRequests,
+  invalidateLinkRequests,
+} from "@/client/link-requests-cache";
 
 import * as React from "react";
 import { useActionRunner } from "@/components/portal/shared/action-feedback";
+import { ConfirmDialog } from "@/components/portal/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
 import { Badge } from "@/components/portal/shared/badges";
-import { Link2, Send } from "lucide-react";
+import { Link2, Send, X } from "lucide-react";
 import { useAppStore } from "@/store/use-app-store";
 
 interface RequestRow {
   id: string;
   status?: string;
   createdAt: string;
+  supervisorName?: string;
 }
+
+const STATUS_LABELS: Record<
+  string,
+  { label: string; tone: "emerald" | "red" | "amber" | "slate" }
+> = {
+  accepted: { label: "Accepted", tone: "emerald" },
+  declined: { label: "Declined", tone: "red" },
+  pending: { label: "Waiting", tone: "amber" },
+  cancelled: { label: "Cancelled", tone: "slate" },
+};
 
 /** Student page: connect to a supervisor with their personal code. Works
  * whether or not the student already has a supervisor (one at a time). */
@@ -36,6 +51,9 @@ export function StudentConnect() {
   const runAction = useActionRunner();
   const [requests, setRequests] = React.useState<RequestRow[]>([]);
   const [error, setError] = React.useState("");
+  const [cancelTarget, setCancelTarget] = React.useState<RequestRow | null>(
+    null,
+  );
 
   const me = students.find((s) => s.id === currentUser?.studentId);
   const mySupervisor = supervisors.find((s) => s.id === me?.supervisorId);
@@ -89,6 +107,28 @@ export function StudentConnect() {
       setError("Request not sent. Use Try again in the message.");
     }
     setBusy(false);
+  }
+
+  async function cancelRequest(row: RequestRow) {
+    setCancelTarget(null);
+    const ok = await runAction({
+      working: "Cancelling your request...",
+      success: "Request cancelled. You can send a new one any time.",
+      errorHint:
+        "The request was not cancelled. Check your connection, then try again.",
+      action: async () => {
+        const response = await fetch("/api/link-requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "cancel", requestId: row.id }),
+        });
+        const data = await response.json();
+        if (!response.ok)
+          throw new Error(data?.error ?? "Could not cancel the request.");
+        invalidateLinkRequests();
+      },
+    });
+    if (ok) void load();
   }
 
   return (
@@ -149,34 +189,56 @@ export function StudentConnect() {
       {requests.length > 0 && (
         <SectionCard className="mt-5" title="Your requests">
           <ul className="space-y-2 text-sm">
-            {requests.map((r) => (
-              <li
-                key={r.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-3 py-2"
-              >
-                <span className="min-w-0 truncate text-muted-foreground">
-                  {new Date(r.createdAt).toLocaleDateString()}
-                </span>
-                <Badge
-                  tone={
-                    r.status === "accepted"
-                      ? "emerald"
-                      : r.status === "declined"
-                        ? "red"
-                        : "amber"
-                  }
+            {requests.map((r) => {
+              const meta = STATUS_LABELS[r.status ?? ""] ?? {
+                label: r.status ?? "Unknown",
+                tone: "slate" as const,
+              };
+              const waiting = (r.status ?? "") === "pending";
+              return (
+                <li
+                  key={r.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-3 py-2"
                 >
-                  {r.status === "accepted"
-                    ? "Accepted"
-                    : r.status === "declined"
-                      ? "Declined"
-                      : "Pending"}
-                </Badge>
-              </li>
-            ))}
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">
+                      {r.supervisorName ?? "Supervisor"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      asked {new Date(r.createdAt).toLocaleDateString()}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Badge tone={meta.tone}>{meta.label}</Badge>
+                    {waiting && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8"
+                        onClick={() => setCancelTarget(r)}
+                      >
+                        <X className="size-3.5" /> Cancel
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </SectionCard>
       )}
+
+      <ConfirmDialog
+        open={!!cancelTarget}
+        onOpenChange={(v) => !v && setCancelTarget(null)}
+        title="Cancel this request?"
+        description={`Your ask to join ${cancelTarget?.supervisorName ?? "the supervisor"} stays unanswered and you can send a new request right away.`}
+        confirmLabel="Cancel request"
+        destructive
+        onConfirm={() => {
+          if (cancelTarget) return cancelRequest(cancelTarget);
+        }}
+      />
 
       {!mySupervisor && (
         <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground">

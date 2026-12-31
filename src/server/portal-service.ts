@@ -354,6 +354,25 @@ export async function executeCommand(account: PortalAccount, body: unknown) {
           for (const journal of next.journals)
             if (!data.journals.some((j) => j.id === journal.id))
               journal.cadence = data.schoolIdentity.journalCadence ?? "weekly";
+        // A student who got, changed or lost a supervisor through the
+        // coordinator must never keep a stale pending link request — it is
+        // closed in THIS transaction, together with the assignment change.
+        if (command.action === "updateStudent") {
+          const studentId = command.args[0] as string;
+          const before =
+            data.students.find((s) => s.id === studentId)?.supervisorId ?? null;
+          const after =
+            next.students.find((s) => s.id === studentId)?.supervisorId ?? null;
+          if (before !== after)
+            await tx.portalLinkRequest.updateMany({
+              where: {
+                schoolId: account.schoolId,
+                studentId,
+                status: "pending",
+              },
+              data: { status: "cancelled", decidedAt: new Date() },
+            });
+        }
         next.students = recalculateHours(next.students, next.timeLogs);
         await syncAccounts(tx, next, account.schoolId, data);
         await writeSchoolState(tx, school.id, school.revision, next);

@@ -9,12 +9,14 @@ import {
   requireAccount,
 } from "@/server/security";
 import { dbRateLimit } from "@/server/rate-limit";
-import { requestSupervisorLink, decideSupervisorLink } from "@/server/links";
+import { requestSupervisorLink, decideSupervisorLink, cancelSupervisorLink } from "@/server/links";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Student: send a join request; Supervisor: see pending requests. */
+/** Student: send a join request and see their own history; Supervisor: see
+ * pending requests. The student's list resolves supervisor names so each
+ * state reads clearly: waiting for WHO, declined, cancelled, connected. */
 async function GETInner(request: Request) {
   try {
     checkOrigin(request);
@@ -25,7 +27,26 @@ async function GETInner(request: Request) {
         orderBy: { createdAt: "desc" },
         take: 10,
       });
-      return Response.json({ requests });
+      const stateRow = await db.portalSchool.findUnique({
+        where: { id: account.schoolId },
+        select: { stateJson: true },
+      });
+      const supervisors = stateRow
+        ? (
+            JSON.parse(stateRow.stateJson) as {
+              supervisors: { id: string; name: string }[];
+            }
+          ).supervisors
+        : [];
+      const nameById = new Map(supervisors.map((s) => [s.id, s.name]));
+      return Response.json({
+        requests: requests.map((r) => ({
+          id: r.id,
+          status: r.status,
+          createdAt: r.createdAt,
+          supervisorName: nameById.get(r.supervisorId) ?? "your supervisor",
+        })),
+      });
     }
     if (account.role === "supervisor") {
       const requests = await db.portalLinkRequest.findMany({
@@ -72,15 +93,16 @@ export async function GET(...args: Parameters<typeof GETInner>) {
 }
 
 
-/** Actions: student "join" with a supervisor code; supervisor
- * "accept"/"decline" on a pending request. All checks are server-side. */
+/** Actions: student "join" with a supervisor code and "cancel" on their own
+ * pending request; supervisor "accept"/"decline" on a pending request. All
+ * checks are server-side. */
 async function POSTInner(request: Request) {
   try {
     checkOrigin(request);
     const account = await requireAccount();
     const parsed = z
       .object({
-        action: z.enum(["join", "accept", "decline"]),
+        action: z.enum(["join", "accept", "decline", "cancel"]),
         code: z.string().max(24).optional(),
         requestId: z.string().max(64).optional(),
       })
@@ -107,6 +129,22 @@ async function POSTInner(request: Request) {
         message: "Request sent. Your supervisor will confirm it shortly.",
       });
     }
+    if (action === "cancel") {
+      if (account.role !== "student")
+        throw new HttpError(403, "Only students cancel their own requests.");
+      if (!parsed.data.requestId)
+        throw new HttpError(400, "Choose the request to cancel first.");
+      await cancelSupervisorLink(
+        account.schoolId,
+        account.profileId ?? "",
+        parsed.data.requestId,
+      );
+      return Response.json({
+        ok: true,
+        status: "cancelled",
+        message: "Request cancelled. You can send a new one any time.",
+      });
+    }
     if (account.role !== "supervisor")
       throw new HttpError(403, "Only supervisors can review join requests.");
     if (!parsed.data.requestId)
@@ -123,9 +161,11 @@ async function POSTInner(request: Request) {
       ok: true,
       status: updated?.status,
       message:
-        action === "accept"
-          ? "Student added to your intern list."
-          : "Request declined.",
+        updated?.status === "closed"
+          ? "The student already has a supervisor — the request was closed."
+          : action === "accept"
+            ? "Student added to your intern list."
+            : "Request declined.",
     });
   } catch (error) {
     return failure(error);

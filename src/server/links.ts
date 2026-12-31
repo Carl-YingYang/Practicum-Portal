@@ -205,7 +205,12 @@ export async function regenerateSupervisorCode(schoolId: string, supervisorId: s
 /** A student joins a supervisor by personal code: creates a pending request
  * the supervisor accepts or declines. Server-side checks: student must not
  * already have a supervisor, the supervisor must be active, one open request
- * per student, and a small rate limit per IP. */
+ * per student, and a small rate limit per IP.
+ *
+ * A pending request must never trap the student: if their only open request
+ * is stale (the supervisor became unavailable or they already have a
+ * supervisor by another route) it is closed here instead of blocking, and a
+ * unique index makes double clicks / double tabs impossible. */
 export async function requestSupervisorLink(
   schoolId: string,
   studentProfileId: string,
@@ -237,21 +242,53 @@ export async function requestSupervisorLink(
   if (!supervisor || supervisor.status !== "active")
     throw new HttpError(403, "That supervisor is not available right now.");
   const supervisorProfileId = supervisor.profileId ?? supervisor.id;
-  const open = await db.portalLinkRequest.findFirst({
-    where: { studentId: studentProfileId, status: "pending" },
-    select: { id: true },
+  // Close stale pending requests instead of blocking on them: a request
+  // whose supervisor went away, or one that lost its meaning (the student
+  // already has a supervisor) is cancelled so the student can move on.
+  const stale = await db.portalLinkRequest.findFirst({
+    where: { schoolId, studentId: studentProfileId, status: "pending" },
+    select: { id: true, supervisorId: true },
   });
-  if (open)
-    throw new HttpError(
-      409,
-      "You already have a request waiting. Your supervisor will respond soon.",
-    );
-  const data = await db.portalSchool.findUnique({
+  if (stale) {
+    const staleSupervisor = await db.portalAccount.findFirst({
+      where: {
+        schoolId,
+        profileId: stale.supervisorId,
+        role: "supervisor",
+      },
+      select: { status: true },
+    });
+    const data = await db.portalSchool.findUnique({
+      where: { id: schoolId },
+      select: { stateJson: true },
+    });
+    const me = data
+      ? (
+          JSON.parse(data.stateJson) as {
+            students: { id: string; supervisorId: string | null }[];
+          }
+        ).students.find((s) => s.id === studentProfileId)
+      : undefined;
+    const staleSupervisorGone =
+      !staleSupervisor || staleSupervisor.status !== "active";
+    const alreadyLinked = Boolean(me?.supervisorId);
+    if (staleSupervisorGone || alreadyLinked) {
+      await db.portalLinkRequest.updateMany({
+        where: { id: stale.id, status: "pending" },
+        data: { status: "cancelled", decidedAt: new Date() },
+      });
+    } else
+      throw new HttpError(
+        409,
+        "You already have a request waiting. Cancel it below or wait for an answer.",
+      );
+  }
+  const state = await db.portalSchool.findUnique({
     where: { id: schoolId },
     select: { stateJson: true },
   });
-  if (!data) throw new HttpError(503, "School records are unavailable.");
-  const parsed = JSON.parse(data.stateJson) as {
+  if (!state) throw new HttpError(503, "School records are unavailable.");
+  const parsed = JSON.parse(state.stateJson) as {
     students: { id: string; supervisorId: string | null }[];
     supervisors: { id: string; capacity?: number }[];
   };
@@ -274,21 +311,59 @@ export async function requestSupervisorLink(
       409,
       "That supervisor's list is full. Please choose another supervisor code.",
     );
-  return db.portalLinkRequest.create({
-    data: {
-      id: randomUUID(),
-      schoolId,
-      studentId: studentProfileId,
-      // The supervisor's PROFILE id — placements, capacity and the
-      // supervisor's own request list all key on profile ids.
-      supervisorId: supervisor.profileId ?? supervisor.id,
-      status: "pending",
-    },
+  try {
+    return await db.portalLinkRequest.create({
+      data: {
+        id: randomUUID(),
+        schoolId,
+        studentId: studentProfileId,
+        // The supervisor's PROFILE id — placements, capacity and the
+        // supervisor's own request list all key on profile ids.
+        supervisorId: supervisor.profileId ?? supervisor.id,
+        status: "pending",
+      },
+    });
+  } catch (error) {
+    // P2002 = the one-pending-request-per-student unique index caught a
+    // double click or a second tab. Same verdict as the pre-check above.
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "P2002"
+    )
+      throw new HttpError(
+        409,
+        "You already have a request waiting. Cancel it below or wait for an answer.",
+      );
+    throw error;
+  }
+}
+
+/** The student takes their own pending request back. Only the request's
+ * owner can cancel it, and only while it is still pending. */
+export async function cancelSupervisorLink(
+  schoolId: string,
+  studentProfileId: string,
+  requestId: string,
+) {
+  const row = await db.portalLinkRequest.findUnique({
+    where: { id: requestId },
   });
+  if (!row || row.schoolId !== schoolId || row.studentId !== studentProfileId)
+    throw new HttpError(404, "That request is not in your list.");
+  const cancelled = await db.portalLinkRequest.updateMany({
+    where: { id: requestId, status: "pending" },
+    data: { status: "cancelled", decidedAt: new Date() },
+  });
+  if (cancelled.count !== 1)
+    throw new HttpError(409, "That request was already handled.");
+  return { status: "cancelled" as const };
 }
 
 /** Supervisor accepts or declines. Accepting links the student (capacity and
- * re-checks enforced again server-side). */
+ * re-checks enforced again server-side). Returns "closed" when the request
+ * was settled without a decision (the student already has a supervisor). */
 export async function decideSupervisorLink(
   schoolId: string,
   supervisorProfileId: string,
@@ -307,6 +382,24 @@ export async function decideSupervisorLink(
   const account = await db.portalAccount.findUnique({ where: { id: accountId } });
   if (!account || account.status !== "active")
     throw new HttpError(403, "Your account cannot review requests right now.");
+  // A student who is disabled or completed cannot be linked — the request
+  // is closed here so it never blocks anyone again.
+  if (decision === "accept") {
+    const studentAccount = await db.portalAccount.findFirst({
+      where: { schoolId, profileId: row.studentId, role: "student" },
+      select: { status: true },
+    });
+    if (!studentAccount || studentAccount.status !== "active") {
+      await db.portalLinkRequest.updateMany({
+        where: { id: requestId, status: "pending" },
+        data: { status: "cancelled", decidedAt: new Date() },
+      });
+      throw new HttpError(
+        409,
+        "That student's account is not available, so the request was closed.",
+      );
+    }
+  }
   // Everything below succeeds or fails together: the request status, the
   // student's supervisor link + company, the revision bump and the activity
   // entry all live in ONE transaction guarded by the school write lock.
@@ -349,11 +442,18 @@ export async function decideSupervisorLink(
     const student = fresh.students.find((s) => s.id === row.studentId);
     if (!student)
       throw new HttpError(404, "The student record is not available.");
-    if (student.supervisorId)
-      throw new HttpError(
-        409,
-        "The student already has a supervisor. No change was made.",
-      );
+    if (student.supervisorId) {
+      // The coordinator linked the student while this request was pending.
+      // Close the request in THIS transaction (committed below) — leaving
+      // it pending would block the student from every future request. The
+      // row is already claimed by THIS transaction's first update (no
+      // longer 'pending'), so match on id only.
+      await tx.portalLinkRequest.updateMany({
+        where: { id: requestId },
+        data: { status: "cancelled", decidedAt: new Date() },
+      });
+      return { status: "closed" as const };
+    }
     const load = fresh.students.filter(
       (s) => s.supervisorId === supervisorProfileId,
     ).length;
@@ -369,6 +469,17 @@ export async function decideSupervisorLink(
     student.supervisorId = supervisorProfileId;
     // Same company the coordinator assignment would set.
     student.companyId = supervisorProfile?.companyId ?? student.companyId;
+    // The student is linked: any OTHER pending request they had anywhere is
+    // closed in the same transaction — accepting one request answers them all.
+    await tx.portalLinkRequest.updateMany({
+      where: {
+        schoolId,
+        studentId: row.studentId,
+        status: "pending",
+        id: { not: requestId },
+      },
+      data: { status: "cancelled", decidedAt: new Date() },
+    });
     fresh.activity?.unshift?.({
       id: randomUUID(),
       type: "supervisor_linked",
