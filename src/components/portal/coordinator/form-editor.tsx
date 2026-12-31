@@ -411,49 +411,50 @@ export function FormEditor({ formId }: { formId?: string }) {
             </details>
           )}
         </div>
-        {editorTab === "code" && (
-          <FormCodeTab
-            form={form}
-            onApply={(blocks) => setFormBlocks(form.id, blocks)}
-            className="mx-auto w-full max-w-3xl"
-          />
+        {/* Undo/Redo/export belong to the visual builder only — in code mode
+            they would float detached under the code box. */}
+        {editorTab === "visual" && (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={
+                  pending ||
+                  editorHistory.busy ||
+                  form.status !== "draft" ||
+                  !editorHistory.canUndo
+                }
+                onClick={() => void editorHistory.undo()}
+              >
+                Undo
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={
+                  pending ||
+                  editorHistory.busy ||
+                  form.status !== "draft" ||
+                  !editorHistory.canRedo
+                }
+                onClick={() => void editorHistory.redo()}
+              >
+                Redo
+              </Button>
+              <FormExportActions form={form} values={previewValues} sample />
+            </div>
+            {editorHistory.error && (
+              <p role="alert" className="text-sm text-destructive">
+                {editorHistory.error}
+              </p>
+            )}
+          </>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={
-              pending ||
-              editorHistory.busy ||
-              form.status !== "draft" ||
-              !editorHistory.canUndo
-            }
-            onClick={() => void editorHistory.undo()}
-          >
-            Undo
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={
-              pending ||
-              editorHistory.busy ||
-              form.status !== "draft" ||
-              !editorHistory.canRedo
-            }
-            onClick={() => void editorHistory.redo()}
-          >
-            Redo
-          </Button>
-          <FormExportActions form={form} values={previewValues} sample />
-        </div>
-        {editorHistory.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {editorHistory.error}
-          </p>
-        )}
-        {/* Sticky editor toolbar */}
-        <div className="sticky top-16 z-20 -mx-4 border-b border-border/60 bg-background/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
+        {/* Sticky editor toolbar — visual builder only. In code mode a plain
+            row renders above the code box so nothing scrolls under it. */}
+        {editorTab === "visual" ? (
+          <div className="sticky top-16 z-20 -mx-4 border-b border-border/60 bg-background/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
@@ -543,6 +544,73 @@ export function FormEditor({ formId }: { formId?: string }) {
             </div>
           </div>
         </div>
+        ) : (
+          /* Code mode: the same actions as a plain row ABOVE the code box —
+             nothing is sticky, so nothing covers the code while scrolling. */
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={back}
+              className="gap-1 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" /> Exit
+            </Button>
+            <div className="hidden h-5 w-px bg-border/70 sm:block" />
+            <div className="flex items-center gap-1.5">
+              <FormStatusBadge status={form.status} />
+              {form.version > 0 && (
+                <span className="text-[11px] text-muted-foreground">
+                  v{form.version}
+                </span>
+              )}
+            </div>
+            <div className="flex w-full flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto">
+              <Button
+                size="sm"
+                disabled={pending || form.status !== "draft"}
+                aria-busy={pending}
+                onClick={() => setConfirmation("publish")}
+                className="gap-1.5"
+              >
+                <Send className="h-3.5 w-3.5" />{" "}
+                {pending
+                  ? "Saving…"
+                  : liveForm?.draftDirty
+                    ? "Publish update"
+                    : "Publish"}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-11"
+                    aria-label="Form actions"
+                    disabled={pending}
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem
+                    disabled={pending}
+                    onClick={() => setConfirmation("archive")}
+                  >
+                    <Archive className="mr-2 h-3.5 w-3.5" /> Archive form
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        )}
+        {editorTab === "code" && (
+          <FormCodeTab
+            form={form}
+            onApply={(blocks) => setFormBlocks(form.id, blocks)}
+            className="mx-auto w-full max-w-3xl"
+          />
+        )}
 
         <p
           role={actionError ? "alert" : "status"}
@@ -1338,33 +1406,33 @@ function BlockInlineEditor({
             />
           )}
           {needsScale && (
-            <div className="flex flex-wrap items-center gap-2 text-[12px]">
-              <label className="flex items-center gap-1">
-                Min
+            <div className="grid grid-cols-3 gap-2 text-[12px]">
+              <label className="space-y-1">
+                <span className="block">Min</span>
                 <input
                   type="number"
                   value={block.min ?? 1}
                   onChange={(e) => onChange({ min: Number(e.target.value) })}
-                  className="h-8 w-16 rounded-md border border-border bg-background px-2"
+                  className="h-8 w-full rounded-md border border-border bg-background px-2"
                 />
               </label>
-              <label className="flex items-center gap-1">
-                Max
+              <label className="space-y-1">
+                <span className="block">Max</span>
                 <input
                   type="number"
                   value={block.max ?? 5}
                   onChange={(e) => onChange({ max: Number(e.target.value) })}
-                  className="h-8 w-16 rounded-md border border-border bg-background px-2"
+                  className="h-8 w-full rounded-md border border-border bg-background px-2"
                 />
               </label>
-              <label className="flex items-center gap-1">
-                Step
+              <label className="space-y-1">
+                <span className="block">Step</span>
                 <input
                   type="number"
                   step="0.5"
                   value={block.step ?? 1}
                   onChange={(e) => onChange({ step: Number(e.target.value) })}
-                  className="h-8 w-16 rounded-md border border-border bg-background px-2"
+                  className="h-8 w-full rounded-md border border-border bg-background px-2"
                 />
               </label>
             </div>

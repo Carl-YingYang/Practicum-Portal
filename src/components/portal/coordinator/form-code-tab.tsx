@@ -219,7 +219,7 @@ export function FormCodeTab({
         }}
         spellCheck={false}
         rows={18}
-        className="resize-y font-mono text-[12.5px] leading-relaxed"
+        className="h-[60vh] max-h-[560px] min-h-[320px] resize-y overflow-y-auto font-mono text-[12.5px] leading-relaxed field-sizing-fixed"
         aria-label="Form code (JSON)"
       />
       {error && (
