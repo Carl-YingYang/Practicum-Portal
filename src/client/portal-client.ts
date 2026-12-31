@@ -1,10 +1,15 @@
 "use client";
-import { createPortalStore } from "@/domain/portal/engine";
+import {
+  createPortalStore,
+  type AppState,
+} from "@/domain/portal/engine";
 import {
   mutationNames,
   dataKeys,
   type PortalData,
 } from "@/domain/portal/snapshot";
+import { defaultSchoolIdentity } from "@/lib/mock-data";
+import { DEFAULT_EVALUATION_SHEETS } from "@/domain/evaluations/sheets";
 import { roleHomeView } from "@/lib/nav";
 import type { User, FirstLoginPasswordResult } from "@/lib/types";
 import { toast } from "sonner";
@@ -15,19 +20,20 @@ export const portalStore = createPortalStore(() => {
   generated?.push(id);
   return id;
 });
-const emptyCollections = {
-  students: [],
-  supervisors: [],
-  coordinators: [],
-  companies: [],
-  journals: [],
-  timeLogs: [],
-  evaluations: [],
-  activity: [],
-  formDocuments: [],
-  formAssignments: [],
-  formSubmissions: [],
-};
+// Sign out / account switch resets EVERY data key — branding, theme,
+// evaluation sheets, placement groups included. Derived from dataKeys so a
+// future collection can never be left holding the previous organization's
+// records in the same browser.
+const emptyCollections = Object.fromEntries(
+  dataKeys.map((key) => [
+    key,
+    key === "schoolIdentity"
+      ? structuredClone(defaultSchoolIdentity)
+      : key === "evaluationSheets"
+        ? structuredClone(DEFAULT_EVALUATION_SHEETS)
+        : [],
+  ]),
+) as unknown as Pick<AppState, (typeof dataKeys)[number]>;
 portalStore.setState(emptyCollections);
 interface ServerState {
   revision?: number;

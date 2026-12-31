@@ -677,8 +677,12 @@ export function scopedData(data: PortalData, actor: User): PortalData {
             ["submitted", "under_review", "approved"].includes(s.status),
         )),
   );
+  // Every PortalData field is listed EXPLICITLY — the return used to start
+  // with ...data, so any newly added collection was shared with students and
+  // supervisors by default. A new field must now be added here on purpose.
+  // schools / schoolIdentity / evaluationSheets are the organization's OWN
+  // branding and templates (the state row belongs to this school alone).
   return {
-    ...data,
     students,
     supervisors,
     coordinators: [],
@@ -687,6 +691,9 @@ export function scopedData(data: PortalData, actor: User): PortalData {
         students.some((s) => s.companyId === c.id) ||
         supervisors.some((s) => s.companyId === c.id),
     ),
+    schools: data.schools,
+    schoolIdentity: data.schoolIdentity,
+    evaluationSheets: data.evaluationSheets,
     // Draft journals belong to the student alone until submitted —
     // supervisors and coordinators never receive them from the server.
     journals: data.journals.filter(
