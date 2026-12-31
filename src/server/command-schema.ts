@@ -79,7 +79,9 @@ const coordinatorFields = {
 const journalInput = z
   .object({
     date,
-    hours: z.number().finite().min(0),
+    /** Optional: absent means "use completed attendance" (the server
+     * resolves it). Present means the student corrected the number. */
+    hours: z.number().finite().min(0).optional(),
     tasks: text,
     learnings: text,
   })

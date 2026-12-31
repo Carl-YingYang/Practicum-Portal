@@ -100,7 +100,8 @@ export function authorizeCommand(
             : journal
       ) as {
         date: string;
-        hours: number;
+        /** Absent (old client / direct API) means "use attendance". */
+        hours?: number;
         tasks: string;
         learnings: string;
         submit?: boolean;
@@ -113,12 +114,32 @@ export function authorizeCommand(
       // week picker sends Monday already; the server snaps any stray date
       // so an old client cannot bypass the rule.
       if (cadence === "weekly") payload.date = weekMonday(payload.date);
-      payload.hours = journalHours(
+      const attendanceHours = journalHours(
         data.timeLogs,
         actor.studentId!,
         payload.date,
         cadence,
       ).hours;
+      if (payload.hours === undefined) {
+        // No hours sent — completed attendance stays the source of truth.
+        payload.hours = attendanceHours;
+      } else {
+        // The student corrected the auto-filled number (a missed clock-in,
+        // a forgotten break, a typo). Keep the correction inside the
+        // physical hours of the period; the supervisor still reviews it.
+        const period = journalPeriod(payload.date, cadence);
+        const days =
+          Math.round(
+            (new Date(period.end).getTime() -
+              new Date(period.start).getTime()) /
+              86400000,
+          ) + 1;
+        if (payload.hours > days * 24)
+          throw new HttpError(
+            400,
+            `Rendered hours for this period cannot exceed ${days * 24}.`,
+          );
+      }
       if (["createJournal", "updateJournalDraft"].includes(action)) {
         // One journal per student per period, in ANY status — create and
         // update are the two doors a duplicate could come through.
@@ -149,7 +170,7 @@ export function authorizeCommand(
         )
           throw new HttpError(
             400,
-            "Complete your entry and log attendance for this period first.",
+            "Complete Tasks Performed, Learnings and Rendered Hours before submitting.",
           );
         const period = journalPeriod(payload.date, cadence);
         if (
@@ -395,6 +416,25 @@ export function authorizeCommand(
       }
     }
     if (action === "deleteSharedProject") exists(data.sharedProjects, a[0]);
+    return;
+  }
+  // A student may correct typos in their own identity details — the same
+  // fields that auto-fill journals, forms and exports. Placement, status
+  // and account-control fields stay coordinator-managed.
+  if (action === "updateStudent" && actor.role === "student") {
+    if (a[0] !== actor.studentId) deny();
+    const fields = a[1] as Record<string, unknown>;
+    const allowed = [
+      "name",
+      "studentNumber",
+      "course",
+      "section",
+      "position",
+    ];
+    if (Object.keys(fields).some((key) => !allowed.includes(key)))
+      deny(
+        "You can correct your name, student number, course, section and position. Ask your coordinator about placement changes.",
+      );
     return;
   }
   if (!coordinator) deny();

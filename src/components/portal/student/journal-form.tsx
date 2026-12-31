@@ -60,6 +60,9 @@ export function JournalForm() {
       ),
     tasks: existing?.tasks ?? "",
     learnings: existing?.learnings ?? "",
+    // A saved draft keeps the hours it was saved with; a new entry follows
+    // the attendance auto-fill until the student corrects it.
+    hours: existing ? String(existing.hours) : undefined,
   };
   const {
     form,
@@ -85,7 +88,12 @@ export function JournalForm() {
     form.date || today,
     cadence,
   );
-  const payload = { ...form, hours: context.hours };
+  // Attendance stays the default; a typed correction (missed clock-in,
+  // forgotten break) wins. Same rule the server applies.
+  const manual = form.hours?.trim() ?? "";
+  const effectiveHours =
+    manual && Number.isFinite(Number(manual)) ? Number(manual) : context.hours;
+  const payload = { ...form, hours: effectiveHours };
   if (!student) return null;
   const myJournals = journalsForStudent(state.journals, student.id).sort(
     (a, b) => b.date.localeCompare(a.date),
@@ -399,11 +407,16 @@ export function JournalForm() {
                 <Input
                   className="mt-1.5 min-h-11"
                   id="jrnl-hours"
-                  readOnly
-                  value={context.hours}
+                  type="number"
+                  min={0}
+                  step={0.25}
+                  value={form.hours ?? String(context.hours)}
+                  disabled={Boolean(locked) || busy}
+                  onChange={(event) => update({ hours: event.target.value })}
                 />
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  Completed attendance in this period
+                  Auto-filled from completed attendance — type the correct
+                  number if it doesn't match.
                 </p>
               </div>
               <div className="rounded-lg bg-primary/5 p-3">
@@ -411,7 +424,7 @@ export function JournalForm() {
                   Cumulative through this period
                 </p>
                 <p className="mt-1 text-xl font-semibold">
-                  {context.cumulativeHours}
+                  {context.cumulativeHours - context.hours + effectiveHours}
                   <span className="text-sm font-normal text-muted-foreground">
                     {" "}
                     / {student.requiredHours}h
@@ -429,10 +442,10 @@ export function JournalForm() {
                 </p>
               </div>
             </div>
-            {context.hours === 0 && (
+            {effectiveHours === 0 && (
               <p className="mt-3 text-xs text-muted-foreground">
-                No completed attendance for this period yet. Save a draft or
-                choose a period with attendance.
+                No completed attendance for this period yet. You can type your
+                rendered hours yourself, or choose a period with attendance.
               </p>
             )}
             {existing?.status === "rejected" && (
@@ -533,7 +546,7 @@ export function JournalForm() {
           {busy ? "Saving…" : "Save Draft"}
         </Button>
         <Button
-          disabled={busy || Boolean(locked) || !form.date || context.hours <= 0}
+          disabled={busy || Boolean(locked) || !form.date || effectiveHours <= 0}
           onClick={() => {
             if (!form.tasks.trim() || !form.learnings.trim()) {
               setError(

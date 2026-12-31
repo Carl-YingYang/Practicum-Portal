@@ -181,6 +181,7 @@ export interface AppState {
       Pick<
         Student,
         | "name"
+        | "studentNumber"
         | "email"
         | "course"
         | "section"

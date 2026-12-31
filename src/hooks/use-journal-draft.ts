@@ -13,6 +13,9 @@ export interface JournalDraftValues {
   date: string;
   tasks: string;
   learnings: string;
+  /** Manual rendered hours, as typed in the input. Undefined = follow the
+   * attendance auto-fill; once set, the student's correction wins. */
+  hours?: string;
 }
 
 /** Local keepsake of what you typed, so a drop in connection never loses it. */
@@ -25,8 +28,13 @@ function readLocal(key: string): JournalDraftValues | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as JournalDraftValues;
     if (!parsed || typeof parsed !== "object") return null;
-    if (!parsed.tasks && !parsed.learnings) return null;
-    return { date: parsed.date ?? "", tasks: parsed.tasks ?? "", learnings: parsed.learnings ?? "" };
+    if (!parsed.tasks && !parsed.learnings && !parsed.hours) return null;
+    return {
+      date: parsed.date ?? "",
+      tasks: parsed.tasks ?? "",
+      learnings: parsed.learnings ?? "",
+      hours: parsed.hours ?? "",
+    };
   } catch {
     return null;
   }
@@ -149,6 +157,11 @@ export function useJournalDraft(
             snapped,
             cadence,
           ).hours;
+          // The attendance total stays the default; a correction the student
+          // typed (a missed clock-in, a typo) wins over it.
+          const manual = values.hours?.trim() ?? "";
+          const rendered =
+            manual && Number.isFinite(Number(manual)) ? Number(manual) : hours;
           const id = draftId.current;
           const target = portalStore
             .getState()
@@ -157,14 +170,14 @@ export function useJournalDraft(
             state.updateJournalDraft(target.id, {
               ...values,
               date: snapped,
-              hours,
+              hours: rendered,
             });
           else
             draftId.current = state.createJournal({
               studentId,
               ...values,
               date: snapped,
-              hours,
+              hours: rendered,
               submit: false,
             });
           await flushChanges();

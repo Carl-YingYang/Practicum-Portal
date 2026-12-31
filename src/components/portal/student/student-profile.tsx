@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/portal/layout/page-header";
 import { SectionCard } from "@/components/portal/shared/section-card";
 import { ProgressRing } from "@/components/portal/shared/progress-ring";
 import { useAppStore } from "@/store/use-app-store";
+import { flushChanges } from "@/client/portal-client";
 import {
   getCompany,
   getStudent,
@@ -14,17 +15,22 @@ import {
 } from "@/lib/selectors";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/portal/shared/form-field";
 import { SchoolIdentityCard } from "@/components/portal/shared/school-identity-card";
 import { signOut } from "@/client/portal-client";
 import { useActionRunner } from "@/components/portal/shared/action-feedback";
 import {
   Building2,
+  BriefcaseBusiness,
   GraduationCap,
+  Hash,
   LogOut,
   Mail,
+  Pencil,
   ShieldCheck,
   User,
-  Hash,
+  X,
 } from "lucide-react";
 
 export function StudentProfile() {
@@ -32,8 +38,17 @@ export function StudentProfile() {
   const students = useAppStore((s) => s.students);
   const companies = useAppStore((s) => s.companies);
   const supervisors = useAppStore((s) => s.supervisors);
+  const updateStudent = useAppStore((s) => s.updateStudent);
   const logout = useAppStore((s) => s.logout);
   const runAction = useActionRunner();
+  const [editing, setEditing] = React.useState(false);
+  const [draft, setDraft] = React.useState({
+    name: "",
+    studentNumber: "",
+    course: "",
+    section: "",
+    position: "",
+  });
 
   const student = getStudent(students, currentUser?.studentId);
   if (!student || !currentUser) return null;
@@ -41,6 +56,44 @@ export function StudentProfile() {
   const company = getCompany(companies, student.companyId);
   const supervisor = getSupervisor(supervisors, student.supervisorId);
   const pct = hoursPercent(student);
+
+  // Only the details the student owns. Company, supervisor and required
+  // hours describe the placement — the coordinator manages those.
+  function startEdit() {
+    if (!student) return;
+    setDraft({
+      name: student.name,
+      studentNumber: student.studentNumber,
+      course: student.course,
+      section: student.section ?? "",
+      position: student.position ?? "",
+    });
+    setEditing(true);
+  }
+  const detailsReady =
+    draft.name.trim().length > 0 &&
+    draft.studentNumber.trim().length > 0 &&
+    draft.course.trim().length > 0;
+  async function saveDetails() {
+    if (!student) return;
+    const ok = await runAction({
+      working: "Saving your details...",
+      success: "Details saved. Journals, forms and exports will use them.",
+      errorHint:
+        "Your correction was not saved. Check your connection, then try again.",
+      action: async () => {
+        updateStudent(student.id, {
+          name: draft.name.trim(),
+          studentNumber: draft.studentNumber.trim(),
+          course: draft.course.trim(),
+          section: draft.section.trim(),
+          position: draft.position.trim(),
+        });
+        await flushChanges();
+      },
+    });
+    if (ok) setEditing(false);
+  }
 
   return (
     <>
@@ -79,50 +132,142 @@ export function StudentProfile() {
                 </span>
               </div>
 
-              {/* Details grid */}
-              <dl className="grid flex-1 grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                <DetailItem
-                  icon={User}
-                  label="Full name"
-                  value={student.name}
-                />
-                <DetailItem
-                  icon={Mail}
-                  label="Email"
-                  value={student.email}
-                  mono
-                />
-                <DetailItem
-                  icon={Hash}
-                  label="Student number"
-                  value={student.studentNumber}
-                  mono
-                />
-                <DetailItem
-                  icon={GraduationCap}
-                  label="Course"
-                  value={student.course}
-                />
-                <DetailItem
-                  icon={Building2}
-                  label="Company"
-                  value={company?.name ?? "—"}
-                />
-                <DetailItem
-                  icon={ShieldCheck}
-                  label="Supervisor"
-                  value={supervisor?.name ?? "Unassigned"}
-                />
-                <DetailItem
-                  label="Required hours"
-                  value={`${student.requiredHours}h`}
-                />
-                <DetailItem
-                  label="Hours logged"
-                  value={`${student.loggedHours}h (${pct}%)`}
-                />
-              </dl>
+              {/* Details grid — editable identity, read-only placement */}
+              {editing ? (
+                <div className="flex-1">
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                    <FormField label="Full name" required>
+                      <Input
+                        value={draft.name}
+                        maxLength={120}
+                        onChange={(e) =>
+                          setDraft({ ...draft, name: e.target.value })
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Student number" required>
+                      <Input
+                        value={draft.studentNumber}
+                        maxLength={150}
+                        onChange={(e) =>
+                          setDraft({ ...draft, studentNumber: e.target.value })
+                        }
+                      />
+                    </FormField>
+                    <FormField label="Course" required>
+                      <Input
+                        value={draft.course}
+                        maxLength={30000}
+                        onChange={(e) =>
+                          setDraft({ ...draft, course: e.target.value })
+                        }
+                      />
+                    </FormField>
+                    <FormField
+                      label="Section"
+                      hint="Optional — e.g. BSCS 3-1"
+                    >
+                      <Input
+                        value={draft.section}
+                        maxLength={30000}
+                        onChange={(e) =>
+                          setDraft({ ...draft, section: e.target.value })
+                        }
+                      />
+                    </FormField>
+                    <FormField
+                      label="Position"
+                      hint="Your role at the company"
+                    >
+                      <Input
+                        value={draft.position}
+                        maxLength={30000}
+                        onChange={(e) =>
+                          setDraft({ ...draft, position: e.target.value })
+                        }
+                      />
+                    </FormField>
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Company, supervisor and required hours are set by your
+                    coordinator — ask them about placement changes.
+                  </p>
+                  <div className="mt-4 flex gap-2">
+                    <Button onClick={() => void saveDetails()} disabled={!detailsReady}>
+                      Save details
+                    </Button>
+                    <Button variant="ghost" onClick={() => setEditing(false)}>
+                      <X className="size-4" />
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <dl className="grid flex-1 grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                  <DetailItem
+                    icon={User}
+                    label="Full name"
+                    value={student.name}
+                  />
+                  <DetailItem
+                    icon={Mail}
+                    label="Email"
+                    value={student.email}
+                    mono
+                  />
+                  <DetailItem
+                    icon={Hash}
+                    label="Student number"
+                    value={student.studentNumber}
+                    mono
+                  />
+                  <DetailItem
+                    icon={GraduationCap}
+                    label="Course"
+                    value={student.course}
+                  />
+                  <DetailItem
+                    label="Section"
+                    value={student.section || "—"}
+                  />
+                  <DetailItem
+                    icon={BriefcaseBusiness}
+                    label="Position"
+                    value={student.position || "—"}
+                  />
+                  <DetailItem
+                    icon={Building2}
+                    label="Company"
+                    value={company?.name ?? "—"}
+                  />
+                  <DetailItem
+                    icon={ShieldCheck}
+                    label="Supervisor"
+                    value={supervisor?.name ?? "Unassigned"}
+                  />
+                  <DetailItem
+                    label="Required hours"
+                    value={`${student.requiredHours}h`}
+                  />
+                  <DetailItem
+                    label="Hours logged"
+                    value={`${student.loggedHours}h (${pct}%)`}
+                  />
+                </dl>
+              )}
             </div>
+            {!editing && (
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <Button variant="outline" onClick={startEdit}>
+                  <Pencil className="size-4" />
+                  Edit personal details
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Spotted a typo? Fix it here — every journal, form and
+                  download pre-fills from these details.
+                </p>
+              </div>
+            )}
           </SectionCard>
         </div>
 
@@ -142,18 +287,18 @@ export function StudentProfile() {
               className="mt-4 w-full"
               onClick={() => {
                 void runAction({
-  confirm: {
-    title: "Sign out?",
-    description:
-      "Unsaved changes are saved first, then you return to the sign-in page.",
-    confirmLabel: "Sign out",
-  },
-  working: "Saving your changes and signing out...",
-  success: "Signed out.",
-  action: () => signOut(),
-  errorHint:
-    "You are still signed in. Check your connection, then try again.",
-})
+                  confirm: {
+                    title: "Sign out?",
+                    description:
+                      "Unsaved changes are saved first, then you return to the sign-in page.",
+                    confirmLabel: "Sign out",
+                  },
+                  working: "Saving your changes and signing out...",
+                  success: "Signed out.",
+                  action: () => signOut(),
+                  errorHint:
+                    "You are still signed in. Check your connection, then try again.",
+                });
               }}
             >
               <LogOut className="h-4 w-4" /> Sign out
